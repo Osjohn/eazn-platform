@@ -1,89 +1,69 @@
-"""Offline UI smoke test. Only synthetic values reach the DOM."""
-import os
-from pathlib import Path
 from playwright.sync_api import sync_playwright
-
-root = Path(__file__).resolve().parents[1]
-rows, facts, errors, profile = [], [], [], []
-
-
-def fake_api(route):
-    request = route.request
-    path = request.url.split("?")[0]
-    assert path.startswith("https://project.example.invalid/")
-    if path.endswith("/realtime.js"):
-        return route.fulfill(path=root / "frontend/realtime.js", content_type="application/javascript")
-    data = []
-    if "token" in path:
-        data = {"access_token": "simulated"}
-    elif "profiles" in path:
-        if request.method == "POST":
-            profile[:] = [request.post_data_json]
-        data = profile
-    elif "memories" in path:
-        if request.method == "POST":
-            facts.append(request.post_data_json)
-        if request.method == "DELETE":
-            facts.clear()
-        data = facts
-    elif "turns" in path:
-        if request.method == "POST":
-            rows.append(dict(**request.post_data_json, reply="An API lets two programs exchange information using agreed rules. A calendar app can ask a weather service for tomorrow’s forecast."))
-        data = rows
-    route.fulfill(json=data, headers={"Access-Control-Allow-Origin": "*",
-                                      "Access-Control-Allow-Headers": "authorization,apikey,content-type,prefer",
-                                      "Access-Control-Allow-Methods": "*"})
-
-
+from pathlib import Path
+import mimetypes
+import os
+def shot(name):
+ if os.getenv("CAPTURE")=="1" and name in ("login1360","hello1360"):
+  page.evaluate("document.fonts.ready")
+  target="signin" if name.startswith("login") else "conversation"
+  page.screenshot(path="docs/screenshots/"+target+".png")
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
-    page = browser.new_page(viewport={"width": 1160, "height": 860})
-    page.set_default_timeout(5000)
-    page.on("pageerror", lambda err: errors.append(str(err)))
-    page.route("**/*", fake_api)
-    origin = "https://project.example.invalid/"
-    page.route(origin, lambda route: route.fulfill(path=root / "frontend/index.html", content_type="text/html"))
-    for suffix, expected in [
-        ("#type=signup&access_token=synthetic-test", "Email confirmed"),
-        ("?error_code=otp_expired", "invalid or expired"),
-    ]:
-        callback = browser.new_page()
-        callback.route("**/*", lambda route: route.fulfill(path=root / "frontend/index.html", content_type="text/html"))
-        callback.goto(origin + suffix)
-        assert expected in callback.inner_text("#status")
-        assert callback.url == origin
-        assert callback.is_visible("#login") and callback.is_hidden("#desk")
-        callback.close()
-    page.goto(origin)
-
-    def snapshot(name):
-        if os.getenv("CAPTURE") == "1":
-            page.screenshot(path=root / f"docs/screenshots/{name}.png", full_page=True)
-
-    snapshot("signin")
-    page.fill("#email", "demo@example.org")
-    page.fill("#pass", "simulated-only")
-    page.click("#auth button.primary")
-    page.wait_for_selector("#feed article")
-    page.fill("#alias", "Alex")
-    page.click("#profile button")
-    page.fill("#topic", "Communication style")
-    page.fill("#fact", "Short answers with an example")
-    page.click("#memory button")
-    page.wait_for_selector("#facts button")
-    page.fill("#message", "What is an API?")
-    page.click("#queue")
-    page.get_by_text("An API lets").wait_for()
-    snapshot("conversation")
-    page.click("#fresh")
-    page.get_by_text("Start a conversation.", exact=False).wait_for()
-    assert "weather service" not in page.inner_text("#feed")
-    assert "Short answers" in page.inner_text("#facts")
-    page.click("#facts button")
-    page.wait_for_selector("#facts button", state="hidden")
-    page.set_viewport_size({"width": 375, "height": 812})
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    page.click("#logout")
-    assert not page.inner_text("#feed") and not errors, errors
-    browser.close()
-    print("Offline UI checks passed")
+ b=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+ for w,h in [(1360,860),(390,844)]:
+  page=b.new_page(viewport=dict(width=w,height=h),permissions=['clipboard-write','clipboard-read'])
+  page.set_default_timeout(2600)
+  errors=[];rows=[];facts=[];profile=[dict(display_name='Alex')]
+  page.on('pageerror',lambda e:errors.append(str(e)[:130]))
+  def handle(r):
+   url=r.request.url.split('?')[0]
+   if url.startswith('https://example.org/'):
+    path='frontend/'+(url[20:] or 'index.html')
+    return r.fulfill(path=path,content_type=mimetypes.guess_type(path)[0])
+   data=[]
+   if 'token' in url:data=dict(access_token='simulated')
+   if 'profiles' in url:
+    if r.request.method=='POST':profile[:]=[r.request.post_data_json]
+    data=profile
+   if 'memories' in url:
+    if r.request.method=='POST':facts.append(r.request.post_data_json)
+    if r.request.method=='DELETE':facts.clear()
+    data=facts
+   if 'eazn_turns' in url:
+    if r.request.method=='POST':rows.insert(0,dict(**r.request.post_data_json,attempts=1,reply='## A plan for today\n\nStart with **one important task** before opening your inbox.\n\n- Review your calendar.\n- Block 45 minutes for deep work.\n\n<img src=x onerror=alert(1)>[unsafe](javascript:alert(1))'))
+    data=rows
+   r.fulfill(json=data,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,apikey,content-type,prefer','Access-Control-Allow-Methods':'*'})
+  page.route('**/*',handle)
+  page.goto('https://example.org/')
+  tag=str(w)
+  for fragment,expected in [("#type=signup&access_token=synthetic","Email confirmed"),("#error_code=otp_expired","invalid or expired")]:
+   page.goto("about:blank")
+   page.goto("https://example.org/"+fragment)
+   assert expected in page.inner_text("#status") and page.url=="https://example.org/"
+  page.reload()
+  shot('login' +tag);print('errors',errors,flush=True)
+  page.click('#mode');assert page.is_visible('#signup');page.click('#mode')
+  page.fill('#email','test@example.org');page.fill('#pass','synthetic-only')
+  page.click('#reveal');page.click('#reveal');page.click('#enter')
+  page.get_by_text('Hello, Alex.').wait_for()
+  shot('hello'+tag)
+  page.click('.ideas button:first-child');assert page.input_value('#message')
+  page.fill('#message','How should I prioritize my work today?')
+  page.click('#queue');page.wait_for_selector('.markdown strong')
+  assert not page.locator('.markdown img,.markdown a[href]').count()
+  page.click('header .theme');shot('chat'+tag)
+  page.click('[aria-label="Copy response"]');page.wait_for_selector('.lucide-check')
+  page.click('[aria-label="Regenerate response"]');page.wait_for_selector('#feed article:nth-child(4)')
+  page.click('.memory');page.fill('#alias','Riley');page.click('#profile button')
+  page.fill('#topic','Style');page.fill('#fact','Simple');page.click('#memory button');page.wait_for_selector('#facts button')
+  page.click('#facts button');assert page.input_value('#fact')=='Simple'
+  page.on('dialog',lambda d:d.accept());page.click('#facts button:last-child')
+  page.wait_for_selector('#facts button',state='hidden');page.click('#settings .close')
+  if w<760:page.click('#expand')
+  page.click('#fresh');page.get_by_text('Hello, Riley.').wait_for()
+  if w<760:page.click('#expand')
+  page.fill('#search','prioritize');page.click('#threads button:visible');page.wait_for_selector('.markdown')
+  assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+  page.click('header .prefs');page.click('#logout');page.wait_for_selector('#login')
+  assert not errors,errors
+  print('passed',tag);page.close()
+ b.close()

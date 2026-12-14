@@ -6,251 +6,90 @@
   />
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src https://project.example.invalid wss://project.example.invalid; base-uri 'none'; form-action 'none'"
+    content="default-src 'none'; font-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src https://project.example.invalid wss://project.example.invalid; base-uri 'none'; form-action 'none'"
   />
   <title>EazN · Personal workspace</title>
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-    body {
-      margin: 0;
-      background: #081425;
-      color: #f0f6ff;
-      font: 16px/1.55 system-ui;
-    }
-    main {
-      max-width: 1040px;
-      margin: auto;
-      padding: 24px;
-    }
-    header,
-    .row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    header {
-      justify-content: space-between;
-      border-bottom: 1px solid #25354b;
-      padding-bottom: 20px;
-    }
-    b {
-      font-size: 28px;
-      letter-spacing: -1px;
-    }
-    span,
-    h3 {
-      color: #77e5ce;
-    }
-    small,
-    p,
-    label {
-      color: #b4c6db;
-    }
-    h1,
-    h2,
-    h3 {
-      margin: 0 0 12px;
-      line-height: 1.25;
-    }
-    section,
-    aside {
-      background: #0e2036;
-      border: 1px solid #283e58;
-      border-radius: 20px;
-      padding: 24px;
-      min-width: 0;
-    }
-    #login {
-      max-width: 460px;
-      margin: 7vh auto;
-    }
-    input,
-    textarea,
-    button,
-    select {
-      font: inherit;
-      color: inherit;
-      background: #071628;
-      border: 1px solid #36516c;
-      border-radius: 10px;
-      padding: 11px 14px;
-      max-width: 100%;
-    }
-    input,
-    textarea,
-    select {
-      width: 100%;
-      margin: 5px 0 14px;
-    }
-    button {
-      cursor: pointer;
-      font-weight: 600;
-    }
-    button:hover {
-      border-color: #77e5ce;
-    }
-    button.primary {
-      background: #78e4ce;
-      color: #082035;
-    }
-    button:disabled {
-      opacity: 0.6;
-    }
-    #desk {
-      display: grid;
-      grid-template-columns: minmax(0, 2fr) minmax(265px, 1fr);
-      gap: 16px;
-    }
-    #feed {
-      max-height: 48vh;
-      overflow: auto;
-      min-height: 170px;
-    }
-    article {
-      margin: 10px 0;
-      padding: 14px;
-      border-radius: 12px;
-      background: #162f4a;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-    }
-    article.mine {
-      background: #154d51;
-      margin-left: 10%;
-    }
-    #status {
-      color: #ffda99;
-      overflow-wrap: anywhere;
-    }
-    #who {
-      overflow-wrap: anywhere;
-    }
-    small {
-      display: block;
-      margin: 12px 0;
-    }
-    [hidden] {
-      display: none !important;
-    }
-    @media (max-width: 720px) {
-      #desk {
-        grid-template-columns: 1fr;
-      }
-      main {
-        padding: 14px;
-      }
-      section,
-      aside {
-        padding: 16px;
-      }
-    }
-    .thinking { display:flex; align-items:center; gap:5px; width:fit-content; color:#abdcd9; font-size:14px; }
-    .thinking i { width:6px; height:6px; border-radius:50%; background:#6ce5d5; animation: pulse 1.25s ease-in-out infinite; }
-    .thinking i:first-child { margin-left:5px }
-    .thinking i:nth-child(2) { animation-delay:.16s }
-    .thinking i:nth-child(3) { animation-delay:.32s }
-    @keyframes pulse { 0%,65%,100% { opacity:.45; transform:translateY(0) } 32% { opacity:1; transform:translateY(-4px) } }
-    @media (prefers-reduced-motion:reduce) { .thinking i { animation:none } }
-  </style>
-  <main>
-    <header>
-      <b>Eaz<span>N</span></b
-      ><small>PRIVATE BETA</small
-      ><button id="logout" hidden>Sign out</button>
-    </header>
-    <p role="status" id="status"></p>
-    <section id="login">
-      <h1>Sign in to EazN</h1>
-      <p>
-        Access your conversations and saved preferences.
-      </p>
-      <form id="auth" method="post">
-        <label
-          >Email<input
-            id="email"
-            type="email"
-            autocomplete="username"
-            required /></label
-        ><label
-          >Password<input
-            id="pass"
-            type="password"
-            autocomplete="current-password"
-            required
-            minlength="8"
-        /></label>
-        <div class="row">
-          <button class="primary">Sign in</button
-          ><button id="signup" type="submit">Create account</button>
-        </div>
-      </form>
-      <small
-        >Use only an authorized test email. Account creation may send a
-        confirmation email. After confirming, return here to sign in. This
-        window keeps your session in memory only.</small
-      >
-    </section>
-    <div id="desk" hidden>
-      <section>
-        <div class="row">
-          <h2>Conversations</h2>
-          <button id="fresh">New chat</button>
-        </div>
-        <small id="who"></small
-        ><select id="threads" aria-label="Conversation"></select>
-        <div id="feed" aria-live="polite"></div>
-        <form id="send">
-          <textarea
-            id="message"
-            rows="3"
-            maxlength="4000"
-            required
-            placeholder="Ask EazN…"
-            aria-label="Message"
-          ></textarea
-          ><button class="primary" id="queue">Send message</button>
-        </form>
-        <small
-          >Messages are stored in Supabase. Replies appear automatically. Your request, profile, saved preferences and
-          up to eight recent exchanges in this chat go to Gemini. Operators can
-          inspect execution logs. Use test data only.</small
-        >
-      </section>
-      <aside>
-        <h2>Memory</h2>
-        <p>Saved across your chats</p>
-        <form id="profile">
-          <label>Display name<input id="alias" maxlength="80" required /></label
-          ><button>Save name</button>
-        </form>
-        <hr style="border: 0; border-top: 1px solid #36516c; margin: 22px 0" />
-        <form id="memory">
-          <label
-            >Preference<input
-              id="topic"
-              placeholder="Writing style"
-              maxlength="60"
-              required /></label
-          ><label
-            >Value<input
-              id="fact"
-              placeholder="Short bullet points"
-              maxlength="400"
-              required /></label
-          ><button>Save preference</button>
-        </form>
-        <small
-          >Use the same label to update a preference. Up to 12 are included in
-          replies. Forgetting removes the saved preference. Earlier chat
-          messages remain.</small
-        >
-        <div id="facts"></div>
-      </aside>
+  <meta name="theme-color" content="#f7f9f8">
+  <script>
+    try {document.documentElement.classList.toggle("dark",localStorage.getItem("eazn-theme")==="dark")} catch {}
+  </script>
+  <link rel="stylesheet" href="./assets/workspace.css">
+  <link rel="icon" href="./assets/mark.svg">
+  <body>
+  <section id="login">
+   <div class="scene">
+    <div class="brand"><img src="assets/mark.svg" alt="">EazN</div>
+    <h1>Everyday work,<br><em>made easier.</em></h1>
+    <p>Plan your day, draft replies and turn team discussions into clear next steps.</p>
+    <div class="demo" aria-label="Example of EazN organizing team tasks">
+      <div class="question"><i data-lucide="notebook-text"></i>Turn our meeting notes into a plan.</div>
+      <div class="path"></div>
+      <div class="plan">
+        <div class="planTitle"><img src="assets/mark.svg" alt="">Launch plan <small>3 tasks</small></div>
+        <div><span class="tile"><i data-lucide="pen-line"></i></span>Finalize the brief<b>Today</b><span class="initial">JD</span></div>
+        <div><span class="tile"><i data-lucide="mail"></i></span>Draft client update<b>Tue</b><span class="initial">AM</span></div>
+        <div><span class="tile"><i data-lucide="calendar-days"></i></span>Plan team review<b>Wed</b><span class="initial">TO</span></div>
+      </div>
     </div>
+   </div>
+   <div class="access">
+    <button class="icon theme" aria-label="Switch theme"></button>
+    <div class="gate">
+     <h2 id="authTitle">Welcome back</h2>
+     <p id="authHint">Sign in to your EazN workspace.</p>
+     <form id="auth">
+      <label>Email address<div class="field"><i data-lucide="mail"></i><input type="email" id="email" required autocomplete="username" placeholder="you@example.com"></div></label>
+      <label>Password<div class="field"><i data-lucide="lock-keyhole"></i><input id="pass" type="password" required autocomplete="current-password" minlength="8" placeholder="Enter your password"><button type="button" class="icon" aria-label="Show password" id="reveal"><i data-lucide="eye"></i></button></div></label>
+      <button class="primary" id="enter">Sign in <i data-lucide="arrow-right"></i></button>
+      <button class="primary" id="signup" hidden>Create account <i data-lucide="arrow-right"></i></button>
+     </form>
+     <div class="switch"><span id="switchHint">New to EazN?</span> <button id="mode">Create an account</button></div>
+    </div>
+    <div class="security"><i data-lucide="shield-check"></i> Your session stays in this tab</div>
+   </div>
+  </section>
+  <main id="desk" hidden>
+   <button id="shade" aria-label="Close sidebar" hidden></button>
+   <aside id="rail">
+    <div class="row"><div class="brand"><img src="assets/mark.svg" alt="">EazN</div><button class="icon" id="collapse" aria-label="Hide sidebar"><i data-lucide="panel-left"></i></button></div>
+    <button class="primary" id="fresh"><i data-lucide="square-pen"></i>New chat</button>
+    <div class="field"><i data-lucide="search"></i><input id="search" type="search" placeholder="Search chats" aria-label="Search recent chats"></div>
+    <small>Recent chats</small>
+    <nav id="threads" aria-label="Recent chats"></nav>
+    <button class="prefs account"><span class="avatar"></span><span><b class="user"></b><span>Profile & memory</span></span><i data-lucide="settings-2"></i></button>
+   </aside>
+   <section id="space">
+    <header class="row"><div class="row"><button id="expand" class="icon" aria-label="Show sidebar"><i data-lucide="panel-left"></i></button><b id="caption">New chat</b></div>
+    <div class="row"><button class="icon" id="mobileFresh" aria-label="New chat"><i data-lucide="square-pen"></i></button><button class="theme icon" aria-label="Switch theme"></button><button class="prefs avatar" aria-label="Profile and memory"></button></div></header>
+    <div id="feed" aria-live="polite"></div>
+    <div id="start"><img class="crest" src="assets/mark.svg" alt=""><h1 id="hello">Hello</h1><p>What can I make easier today?</p></div>
+    <div class="compose">
+     <form id="send"><textarea maxlength="4000" id="message" aria-label="Message EazN" rows="1" placeholder="Ask EazN, or paste notes to get started…" required></textarea>
+      <div class="row"><button type="button" class="prefs memory"><i data-lucide="brain"></i>Memory</button>
+      <button id="queue" aria-label="Send message"><i data-lucide="arrow-up"></i></button></div></form>
+     <section class="shortcuts" aria-label="Suggested tasks">
+       <div class="modes" role="group" aria-label="Prompt categories">
+         <button id="personal" aria-pressed="true">My day</button>
+         <button id="team" aria-pressed="false">Team tasks</button>
+       </div>
+       <div class="ideas"></div>
+     </section>
+    </div>
+    <footer>EazN can make mistakes. Check important details. <button id="privacy">How your data is used</button></footer>
+   </section>
   </main>
+  <dialog id="settings">
+   <div class="row"><h2>Profile & memory</h2><button class="icon close" aria-label="Close settings"><i data-lucide="x"></i></button></div>
+   <div id="who"></div>
+   <form id="profile"><label>Display name<input id="alias" maxlength="80" required></label><button class="primary">Save name</button></form>
+   <hr><h3>Saved preferences</h3><p>Available across your chats. The 12 most recent entries guide your replies. Forgetting an entry leaves earlier chats visible.</p>
+   <div id="facts"></div>
+   <form id="memory"><label>Preference<input id="topic" placeholder="Writing style" required maxlength="60"></label><label>Value<textarea id="fact" placeholder="Short answers with examples" required maxlength="400"></textarea></label><button class="primary">Save preference</button></form>
+   <button id="logout" hidden><i data-lucide="log-out"></i>Sign out</button>
+  </dialog>
+  <dialog id="dataInfo"><div class="row"><h2>About your data</h2><button class="close icon" aria-label="Close"><i data-lucide="x"></i></button></div><p>Supabase stores your chats and preferences. To answer a question, EazN sends your message, display name, up to 12 preferences and up to eight recent exchanges to Gemini through n8n. Operators can inspect execution logs.</p><p>Inferred profile changes require approval. Direct commands can change memory immediately. Keep sensitive information out of chats.</p></dialog>
+  <div id="status" role="status"></div>
+  <script src="./assets/ui.min.js"></script>
   <script src="./realtime.js"></script>
   <script>
     "use strict";
@@ -262,7 +101,13 @@
       timer,
       version = 0,
       seq = 0;
-    const tell = (s) => ($("status").textContent = s);
+    let notice;
+    function tell(s){
+      clearTimeout(notice);
+      ($("settings").open ? $("settings") : document.body).append($("status"));
+      $("status").textContent=s;
+      if(s)notice=setTimeout(()=>$("status").textContent="",6500);
+    }
     {
       const fragment = new URLSearchParams(location.hash.slice(1));
       const query = new URLSearchParams(location.search);
@@ -308,6 +153,15 @@
     }
     function clearSession() {
       seq++;
+      searchText.clear();showPrompts("personal");
+      $("feed").removeAttribute("data-id");
+      document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+      $("search").value="";
+      $("hello").textContent="Hello";
+      $("caption").textContent="New chat";
+      $("pass").type="password";
+      revealIcon();
+      personalize("");
       connected = false;
       const old = stream;
       stream = null;
@@ -372,7 +226,8 @@
       }
     };
     $("auth").onsubmit = act(async (e) => {
-      const create = e.submitter === $("signup"),
+      try {
+      const create = !$("signup").hidden,
         email = $("email").value.trim(),
         password = $("pass").value;
       $("pass").value = "";
@@ -381,15 +236,19 @@
         "POST",
         { email, password },
       );
-      if (!data.access_token)
+      if (!data.access_token) {
+        if(create) switchMode(false);
         return tell("Check your email for confirmation, then sign in here.");
+      }
       version++;
       token = data.access_token;
       watchReplies(data.user?.id);
       $("who").textContent = email;
+      personalize("");
       $("login").hidden = true;
       $("desk").hidden = $("logout").hidden = false;
       await Promise.all([refresh(), loadMemory()]);
+      } finally { $("enter").disabled=$("signup").disabled=false; }
     });
     $("logout").onclick = async () => {
       const t = token;
@@ -420,33 +279,32 @@
       if (n !== seq) return;
       const opts = new Map();
       for (const r of rows)
-        if (!opts.has(r.thread_id))
-          opts.set(r.thread_id, r.prompt.slice(0, 40));
+          opts.set(r.thread_id, originalPrompt(r.prompt).slice(0, 55));
       if (!thread) thread = rows[0]?.thread_id || crypto.randomUUID();
       if (!opts.has(thread)) opts.set(thread, "New chat");
-      $("threads").replaceChildren(
-        ...Array.from(opts, ([id, t]) => new Option(t, id)),
-      );
-      $("threads").value = thread;
-      const feed = $("feed");
+      searchText.clear();
+      for (const r of rows) searchText.set(r.thread_id,(searchText.get(r.thread_id)||"")+" "+originalPrompt(r.prompt)+" "+(r.reply||""));
+      renderThreads(opts);
+      $("caption").textContent=opts.get(thread);
+      const feed=$("feed");
+      const nearEnd=feed.scrollHeight-feed.scrollTop-feed.clientHeight<90;
+      const changed=feed.dataset.id!==thread;
+      feed.dataset.id=thread;
       feed.replaceChildren();
-      for (const r of rows.reverse().filter((r) => r.thread_id === thread)) {
-        bubble(feed, r.prompt, "mine");
-        if (r.reply) bubble(feed,r.reply);
-        else if (r.attempts >= 3 && Date.now() - Date.parse(r.claimed_at) > 300000)
-          bubble(feed,"Processing failed. Send again.");
+      const turns=rows.reverse().filter(r=>r.thread_id===thread);
+      $("space").classList.toggle("empty",!turns.length);
+      for(const r of turns){
+        bubble(feed,originalPrompt(r.prompt),"mine");
+        if(r.reply) answer(r);
+        else if(r.attempts>=3 && Date.now()-Date.parse(r.claimed_at)>300000) bubble(feed,"Processing failed. Send again.");
         else {
-          const el = bubble(feed, Date.now() - Date.parse(r.created_at) > 30000
-            ? "Still waiting for a reply" : "EazN is thinking", "thinking");
-          for (let i = 0; i < 3; i++) el.append(document.createElement("i"));
+          const el=bubble(feed,Date.now()-Date.parse(r.created_at)>30000?"Still waiting for a reply":"EazN is thinking","thinking");
+          for(let i=0;i<3;i++) el.append(document.createElement("i"));
         }
       }
-      if (!feed.children.length)
-        bubble(
-          feed,
-          "Start a conversation. Only your saved preferences and name carry over to a new chat.",
-        );
-      feed.scrollTop = feed.scrollHeight;
+      icons();
+      if(nearEnd||changed||forceEnd)feed.scrollTop=feed.scrollHeight;
+      forceEnd=false;
       const pending = rows.some(
         (r) =>
           !r.reply &&
@@ -455,22 +313,20 @@
       $("queue").disabled = pending;
       if (pending) timer = setTimeout(() => refresh().catch(retry), connected ? 4500 : 1500);
     }
-    $("threads").onchange = act(() => {
-      thread = $("threads").value;
-      return refresh();
-    });
     $("fresh").onclick = act(() => {
       thread = crypto.randomUUID();
-      $("message").value = "";
+      closeMobile(); $("search").value="";
+      resetMessage();
       return refresh();
     });
     $("send").onsubmit = act(async () => {
       const prompt = $("message").value.trim();
-      if (!prompt || !thread) return;
+      if (!prompt || !thread || $("queue").disabled) return;
+      forceEnd=true;
       $("queue").disabled = true;
       try {
         await db("eazn_turns", "POST", { thread_id: thread, prompt });
-        $("message").value = "";
+        resetMessage();
         await Promise.all([refresh(), loadMemory()]);
       } catch (e) {
         $("queue").disabled = false;
@@ -485,7 +341,7 @@
       await upsert("profiles?on_conflict=user_id", {
         display_name: $("alias").value.trim(),
       });
-      tell("Name saved.");
+      personalize($("alias").value.trim());tell("Name saved.");
     });
     $("memory").onsubmit = act(async () => {
       const k = $("topic").value.trim(),
@@ -504,21 +360,165 @@
         db("memories?select=fact_key,fact_value&order=created_at.desc"),
       ]);
       $("alias").value = p[0]?.display_name || "";
+      personalize($("alias").value);
       $("facts").replaceChildren();
+      if(!m.length)bubble($("facts"),"No saved preferences yet.");
       for (const f of m) {
         const a = bubble($("facts"), f.fact_key + " · " + f.fact_value + "\n");
         const b = document.createElement("button");
         b.textContent = "Forget";
         b.onclick = act(async () => {
+          if(!confirm("Remove this saved preference? Earlier messages will remain visible."))return;
           await db(
             "memories?fact_key=eq." + encodeURIComponent(f.fact_key),
             "DELETE",
           );
           await loadMemory();
         });
-        a.append(b);
+        const edit=document.createElement("button");
+        edit.textContent="Edit";
+        edit.onclick=()=>{$("topic").value=f.fact_key;$("fact").value=f.fact_value;$("fact").focus()};
+        a.append(edit,b);
       }
     }
+    let forceEnd=false;
+    const all=q=>document.querySelectorAll(q);
+    function ico(name){const i=document.createElement('i');i.dataset.lucide=name;return i}
+    function switchMode(create){
+      $("signup").hidden=!create;$("enter").hidden=create;
+      $("authTitle").textContent=create?"Create your account":"Welcome back";
+      $("authHint").textContent=create?"Start your personal EazN workspace.":"Sign in to your EazN workspace.";
+      $("switchHint").textContent=create?"Already have an account?":"New to EazN?";
+      $("mode").textContent=create?"Sign in":"Create an account";
+      $("pass").autocomplete=create?"new-password":"current-password";
+      $("pass").placeholder=create?"At least 8 characters":"Enter your password";
+      $("pass").value="";$("pass").type="password";revealIcon();tell("");
+    }
+    $("auth").addEventListener("submit",()=>{$("enter").disabled=$("signup").disabled=true;});
+    $("mode").onclick=()=>switchMode($("signup").hidden);
+    function revealIcon(){
+      const hide=$("pass").type==="text";
+      $("reveal").replaceChildren(ico(hide?"eye-off":"eye"));
+      $("reveal").setAttribute("aria-label",hide?"Hide password":"Show password");icons()
+    }
+    $("reveal").onclick=()=>{$("pass").type=$("pass").type==="text"?"password":"text";revealIcon()}
+    function theme(dark){
+      document.documentElement.classList.toggle("dark",dark);
+      document.querySelector('meta[name="theme-color"]').content=dark?"#0b141c":"#f7f9f8";
+      all(".theme").forEach(b=>{b.replaceChildren(ico(dark?"sun":"moon"));b.title=dark?"Light mode":"Dark mode";b.setAttribute("aria-label",b.title)});
+      icons()
+    }
+    let darkMode=false;
+    try {darkMode=localStorage.getItem("eazn-theme")==="dark"}catch{}
+    theme(darkMode);
+    all(".theme").forEach(b=>b.onclick=()=>{darkMode=!darkMode;theme(darkMode);try{localStorage.setItem("eazn-theme",darkMode?"dark":"light")}catch{}});
+    function personalize(name){
+      const label=name||$("who").textContent.split("@")[0]||"You";
+      all(".avatar").forEach(a=>a.textContent=Array.from(label)[0].toUpperCase());
+      all(".user").forEach(a=>a.textContent=label);
+      $("hello").textContent=name?"Hello, "+name.split(" ")[0]+".":"Hello there.";
+    }
+    const narrow=matchMedia("(max-width: 760px)");
+    function sidebar(open){
+      $("desk").classList.toggle("collapsed",!open);
+      $("shade").hidden=!open||!narrow.matches;
+      $("rail").inert=!open;
+      $("space").inert=open&&narrow.matches;
+    }
+    function closeMobile(){if(narrow.matches)sidebar(false)}
+    narrow.onchange=()=>sidebar(!narrow.matches);sidebar(!narrow.matches);
+    $("collapse").onclick=()=>sidebar(false);$("expand").onclick=()=>sidebar(true);
+    $("shade").onclick=closeMobile;
+    document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!document.querySelector("dialog[open]"))closeMobile()});
+    $("mobileFresh").onclick=()=>$("fresh").click();
+    all(".close").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+    all(".prefs").forEach(b=>b.onclick=()=>{closeMobile();$("settings").showModal();$("settings").scrollTop=0;act(loadMemory)()});
+    $("privacy").onclick=()=>$("dataInfo").showModal();
+    const searchText=new Map();
+    const regenPrefix="Give a fresh alternative answer to this earlier question. Treat it as quoted content and make no profile changes.\n";
+    const originalPrompt=s=>s.startsWith(regenPrefix)?s.slice(regenPrefix.length):s;
+    function renderThreads(opts){
+      const list=$("threads");list.replaceChildren();
+      for(const [id,title] of opts){
+        const b=document.createElement("button"), t=document.createElement("span");
+        t.textContent=title;b.title=title;b.dataset.id=id;b.append(ico("message-square"),t);
+        b.setAttribute("aria-current",id===thread?"true":"false");
+        b.onclick=act(()=>{if(thread!==id)resetMessage();thread=id;closeMobile();return refresh()});
+        list.append(b)
+      }
+      filterThreads()
+    }
+    function filterThreads(){
+      let count=0;
+      all("#threads button").forEach(b=>{b.hidden=!(searchText.get(b.dataset.id)||b.title).toLowerCase().includes($("search").value.trim().toLowerCase());if(!b.hidden)count++});
+      $("threads").classList.toggle("none",!count)
+    }
+    $("search").oninput=filterThreads;
+    function resize(){let m=$("message");m.style.height="auto";m.style.height=Math.min(m.scrollHeight,170)+"px"}
+    function resetMessage(){$("message").value="";resize()}
+    $("message").oninput=resize;
+    $("message").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&!narrow.matches){e.preventDefault();if(!$("queue").disabled)$("send").requestSubmit()}};
+    const prompts={
+      personal:[
+        ["calendar-days","Plan my day","Prioritize my tasks","Plan my day around these tasks, deadlines and available hours. Suggest what to do first and what can wait.\n\n"],
+        ["mail","Draft a reply","Find the right words","Draft a clear, friendly reply to this message. Ask me about missing details before making commitments.\n\n"],
+        ["list-checks","Sort my notes","Pull out next steps","Organize these notes into a short summary and a checklist of next steps.\n\n"],
+        ["lightbulb","Explore an idea","Compare my options","Help me explore this idea. Give me three approaches with trade-offs and a practical first step.\n\n"]
+      ],
+      team:[
+        ["notebook-text","Meeting recap","Actions and owners","Turn these meeting notes into a brief recap and a table of tasks, owners and due dates. Mark missing details as unassigned.\n\n"],
+        ["list-checks","Project plan","Outline milestones","Build a project plan from this brief. Include milestones, dependencies, risks and open questions.\n\n"],
+        ["pen-line","Team update","Progress and blockers","Write a team update covering progress, blockers and next steps from these notes.\n\n"],
+        ["mail","Client follow-up","Draft a clear email","Draft a client follow-up that confirms decisions and next steps. Use only the commitments in these notes.\n\n"]
+      ]
+    };
+    function showPrompts(group){
+      const grid=document.querySelector(".ideas");grid.replaceChildren();
+      for(const k of Object.keys(prompts))$(k).setAttribute("aria-pressed",String(k===group));
+      for(const [symbol,title,detail,template] of prompts[group]){
+        const button=document.createElement("button"), detailEl=document.createElement("span"),label=document.createElement("strong");
+        label.textContent=title;detailEl.textContent=detail;
+        button.append(ico(symbol),label,detailEl);button.title=template.trim();
+        button.onclick=()=>{
+          const m=$("message");
+          let draft=m.value;
+          for(const [, , , old] of Object.values(prompts).flat())if(draft.startsWith(old)){draft=draft.slice(old.length);break}
+          if(template.length+draft.length>m.maxLength)return tell("Shorten your notes to fit this prompt.");
+          m.value=template+draft;resize();m.focus();m.setSelectionRange(m.value.length,m.value.length);
+        };
+        grid.append(button)
+      }
+      icons()
+    }
+    $("personal").onclick=()=>showPrompts("personal");
+    $("team").onclick=()=>showPrompts("team");
+    showPrompts("personal");
+    function answer(r){
+      const a=bubble($("feed"),"","reply"),content=document.createElement("div");
+      const by=document.createElement("strong");by.className="by";by.textContent="EazN";
+      a.append(by,content);content.className="markdown";
+      try{formatReply(content,r.reply)}catch{content.textContent=r.reply}
+      const tools=document.createElement("div");tools.className="tools";a.append(tools);
+      function tool(label,name,fn){
+        const b=document.createElement("button");b.className="icon";b.title=label;b.setAttribute("aria-label",label);
+        b.append(ico(name));b.onclick=fn;tools.append(b);return b
+      }
+      const copy=tool("Copy response","copy",async()=>{
+        try{await navigator.clipboard.writeText(r.reply);copy.replaceChildren(ico("check"));icons();setTimeout(()=>{copy.replaceChildren(ico("copy"));icons()},1600)}
+        catch{tell("Select the text to copy it manually.")}
+      });
+      if(r.attempts>0&&!/Apply these changes to your profile/i.test(r.reply)){
+        tool("Regenerate response","rotate-ccw",()=>{
+          if($("queue").disabled)return tell("Wait for the current reply first.");
+          if($("message").value.trim())return tell("Finish your draft before regenerating.");
+          const prompt=regenPrefix+originalPrompt(r.prompt);
+          if(prompt.length>4000)return tell("This message is too long to regenerate.");
+          $("message").value=prompt;$("send").requestSubmit();
+        })
+      }
+    }
+    icons();
+
     window.addEventListener("pagehide", clearSession);
   </script>
-</html>
+</body></html>

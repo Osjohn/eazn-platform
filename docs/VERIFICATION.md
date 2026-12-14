@@ -1,5 +1,11 @@
 # Verification ledger · v0.1.0 candidate
 
+## Account management · 15 December 2026
+
+The project owner confirmed that a reset email arrived from `noreply@eazn.com.ng`, the reset worked, a remembered session survived a browser restart, and a password change in settings allowed sign-in with the new password.
+
+Run `python tests/accounts.py` and `python tests/ui.py` from the repository root with Playwright 1.48+ and Chromium. These tests intercept network requests and use synthetic credentials at desktop and mobile widths. They cover recovery, expired links, rejected current passwords, session persistence, sign-out, chat and memory. They send no email.
+
 ## Observed private runs
 
 | Scenario | Result | Boundary |

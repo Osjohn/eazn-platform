@@ -225,3 +225,23 @@ html,body{min-height:100%;margin:0}
 @media(max-width:360px){.ideas button{font-size:11px;padding:8px 5px}}
 @media(max-width:520px){.scene h1 br{display:block}.scene h1 em:before{content:none}}
 .dark #status:not(:empty){background:#25434b;color:#eef9f8;border:1px solid #48666d}
+#accessOptions{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:16px;flex-wrap:wrap}
+#accessOptions label{display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--muted);font-weight:600;cursor:pointer}
+#rememberDevice{width:16px;height:16px;margin:0;accent-color:var(--main)}
+#forgot,#backLogin{font-size:13px;color:var(--main);padding:4px 0;font-weight:750}
+#forgot:hover,#backLogin:hover{background:transparent;text-decoration:underline}
+#accessOptions + #enter{margin-top:20px}
+#recover .primary,#reset .primary{width:100%;margin-top:22px;min-height:50px}
+#reset label+label{margin-top:18px}
+#backLogin{display:block;margin:18px auto 0}
+#authHint{overflow-wrap:anywhere}
+#settings details{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:18px 0;padding:14px 0}
+#settings details+hr{display:none}
+#settings summary{cursor:pointer;font-size:15px;font-weight:750}
+#change{margin-top:15px}
+#change .primary{margin-top:6px}
+#settings #status:not(:empty){width:85%}
+#accessOptions:has(input:checked) label{color:var(--main)}
+.gate form[aria-busy=true]{opacity:.72;pointer-events:none}
+.gate:has(#reset:not([hidden])) #authHint{margin-bottom:22px}
+@media(max-width:380px){#accessOptions label,#forgot{font-size:12px}}

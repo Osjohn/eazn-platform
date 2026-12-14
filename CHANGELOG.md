@@ -1,5 +1,9 @@
 # Changelog
 
+## 15 December 2026
+
+- Added email recovery, password changes with current-password verification and opt-in persistent sessions. Added offline browser tests for account management.
+
 ## Hosted chat milestone
 
 - Activated the multi-user worker and verified automatic responses. The separate editor workflow remains private.

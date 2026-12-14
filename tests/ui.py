@@ -11,6 +11,7 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
  for w,h in [(1360,860),(390,844)]:
   page=b.new_page(viewport=dict(width=w,height=h),permissions=['clipboard-write','clipboard-read'])
+  page.route_web_socket('**/*',lambda w:None)
   page.set_default_timeout(2600)
   errors=[];rows=[];facts=[];profile=[dict(display_name='Alex')]
   page.on('pageerror',lambda e:errors.append(str(e)[:130]))
@@ -20,7 +21,7 @@ with sync_playwright() as pw:
     path='frontend/'+(url[20:] or 'index.html')
     return r.fulfill(path=path,content_type=mimetypes.guess_type(path)[0])
    data=[]
-   if 'token' in url:data=dict(access_token='simulated')
+   if 'token' in url:data=dict(access_token='simulated',refresh_token='fake',token_type='bearer',expires_in=3600,user=dict(id='fixture',email='test@example.org'))
    if 'profiles' in url:
     if r.request.method=='POST':profile[:]=[r.request.post_data_json]
     data=profile
@@ -31,7 +32,7 @@ with sync_playwright() as pw:
    if 'eazn_turns' in url:
     if r.request.method=='POST':rows.insert(0,dict(**r.request.post_data_json,attempts=1,reply='## A plan for today\n\nStart with **one important task** before opening your inbox.\n\n- Review your calendar.\n- Block 45 minutes for deep work.\n\n<img src=x onerror=alert(1)>[unsafe](javascript:alert(1))'))
     data=rows
-   r.fulfill(json=data,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,apikey,content-type,prefer','Access-Control-Allow-Methods':'*'})
+   r.fulfill(json=data,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*,authorization','Access-Control-Allow-Methods':'*'})
   page.route('**/*',handle)
   page.goto('https://example.org/')
   tag=str(w)

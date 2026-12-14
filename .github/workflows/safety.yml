@@ -1,0 +1,26 @@
+name: Repository safety checks
+on:
+  push:
+    branches: [main, "development/**"]
+  pull_request:
+
+jobs:
+  basic-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Check for committed dotenv files
+        shell: bash
+        run: |
+          if git ls-files | grep -E '(^|/)\.env($|\.[^/]+$)' | grep -v -E '(^|/)\.env\.example$'; then
+            echo "ERROR: Do not commit environment credential files."
+            exit 1
+          fi
+      - name: Verify expected starter files
+        shell: bash
+        run: |
+          test -f docs/ARCHITECTURE.md
+          test -f docs/ROADMAP.md
+          test -f prompts/central-agent.md
+          test -f .env.example

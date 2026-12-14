@@ -1,24 +1,23 @@
-# EazN MVP Roadmap
+# MVP roadmap
 
-The 8–12 development-day target is an **estimate**, not a guaranteed delivery schedule or enterprise certification.
+This table tracks the original repository workstreams. Some workstreams overlap. The next implementation task is structured intent routing.
 
-| Phase | Goal | Acceptance criteria |
-| --- | --- | --- |
-| 1. Central AI | Understand instructions and classify tasks | Structured intent output; refuses to fabricate execution |
-| 2. Productivity | Email/calendar/tasks/documents | Read-only baseline, approval gates for writes, failure tests |
-| 3. Data | Persistent state and history | Scoped records, migrations, audit trail |
-| 4. Interface | Branded web dashboard | Authenticated chat, task activity, pending approvals |
-| 5. Backend | Validated API and workflows | Input validation, idempotency, integration tests |
-| 6. Security | Tenant isolation and RBAC | Negative authorization tests, secret handling checks |
-| 7. QA & deployment | Demonstrable MVP | Documented tests, monitoring, private pilot |
+| Workstream | Evidence today | Remaining acceptance criteria |
+|---|---|---|
+| 1. Central AI | Private Gemini chat and honest handling of missing integrations | Validate structured intents, ambiguous requests and multi-step plans |
+| 2. Productivity | Drafting and task extraction from supplied text | Read-only integrations, write approvals and failure handling |
+| 3. Data | PostgreSQL memory, profiles, scoped turns and baseline migration | Retention, audit trail and recovery |
+| 4. Interface | Local HTML, confirmed sign-in, chat and explicit memory controls | Hosted UI, correct production redirects and pending approval views |
+| 5. Backend | Postgres event, scoped claim, lease-checked reply | Durable wake-up, retry scheduling, rate limits and monitoring |
+| 6. Security | User-level row isolation and restricted database login | Organisation isolation, RBAC, credential rotation and log policy |
+| 7. QA and deployment | Private live tests and repeatable local checks | External sign-up, pilot review and explicit deployment approval |
 
-## Day 1 definition of done
-- [x] Public repository exists.
-- [x] Development branch created.
-- [ ] Architecture and prompt contracts reviewed.
-- [ ] n8n test workflow imported and exercised.
-- [ ] Five behavioural test cases pass.
-- [ ] Owner approves promotion to main.
+## Release gates
 
-## Important
-Never commit API keys, tokens, real client records, log dumps or production environment files. Do not activate live webhooks or publish workflows without owner approval.
+- [x] Private editor workflow exercised with Gemini.
+- [x] Authenticated UI and preference recall exercised across threads.
+- [x] Isolation and replay checks exercised with synthetic identities.
+- [ ] Validate domain verification, SMTP delivery and a second independent mailbox.
+- [ ] Reimport both sanitized templates into an isolated n8n sandbox.
+- [ ] Owner review and merge approval.
+- [ ] Separate approval before publishing or activating workflows.

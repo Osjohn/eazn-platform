@@ -221,3 +221,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Private EazN configuration and raw exports
+.env.*
+!.env.example
+frontend/local.html
+private/
+*.pem
+*.key
+node_modules

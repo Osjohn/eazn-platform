@@ -1,0 +1,47 @@
+# Verification ledger · v0.1.0 candidate
+
+## Observed private runs
+
+| Scenario | Result | Boundary |
+|---|---|---|
+| Identity and task extraction | Returned both assignees and deadlines | Supplied notes only |
+| Meeting and email request | Reported unavailable tools and offered a draft | No external action |
+| Editor memory | Recalled a synthetic fact in session and returned UNKNOWN in a new session | Six stored messages across two sessions |
+| Two synthetic accounts sharing a thread identifier | Both returned their own saved nickname | Synthetic database users, not two mailbox signups |
+| Empty queue | No model request | Manual predecessor to the event worker |
+| Automatic trigger | One authenticated test insert produced one saved reply | Temporary listener |
+| First real signup | Confirmation and sign-in succeeded despite a localhost redirect error | One real account |
+| Listener timeout | Queued request was recovered with a fresh notification | One saved answer without resubmission |
+| New conversation | Recalled the preferred name and language style and gave an accessible explanation | Explicit saved preferences, not automatic fact extraction |
+
+## Reproduce the offline checks
+
+Run from the repository root. Use a disposable Python environment for the optional browser dependencies.
+
+```sh
+python tests/check.py
+python -m pip install playwright
+python -m playwright install chromium
+python tests/ui.py
+```
+
+The first script checks tracked files for common credential patterns, documentation links, inactive workflows, connection topology and SQL parameter binding. It supplements the existing repository safety workflow. It cannot detect every secret.
+
+The browser test intercepts requests with fixtures. Set CHROMIUM_PATH to an installed Chromium executable if necessary. Set CAPTURE=1 to regenerate [sign-in](screenshots/signin.png) and [conversation](screenshots/conversation.png) screenshots. These images show synthetic UI states. They contain no private dashboard captures or live transcripts.
+
+## Database checks
+
+For a disposable local run with Node.js 20 or later, use the following commands in a clean checkout.
+
+```sh
+npm install --no-save --no-package-lock @electric-sql/pglite@0.3.14
+node tests/database.mjs
+```
+
+Apply [the baseline](../database/001_private_prototype.sql) to a new Supabase sandbox. Run [the transactional suite](../tests/isolation.sql) as the database owner in a dedicated SQL session. It requires an empty queue, creates two fixtures, checks read and delete isolation, preference scope, pending uniqueness, rejected blank replies, replay protection and fresh-thread behavior, then rolls back. Roll back manually if the client aborts on error.
+
+The candidate passed on disposable PGlite PostgreSQL with simulated Supabase roles and auth.uid(). This covers SQL behavior. It does not test production Auth, the pooler or live email delivery. The checked-in workflows are sanitized reconstructions. Complete a fresh n8n import and [behavioural run](PHASE1-IMPORT-TEST.md) before release.
+
+## Next live test
+
+With two independently confirmed test accounts, save distinct communication styles. Start a test listener for each submission. Ask both accounts the same question in new chats. Require distinct matching preferences, no cross-account history and no fabricated external action. Test a forgotten preference in a new thread so the original conversation cannot supply the answer.

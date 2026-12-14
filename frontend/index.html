@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://project.example.invalid; base-uri 'none'; form-action 'none'"
+  />
+  <title>EazN · Personal workspace</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #081425;
+      color: #f0f6ff;
+      font: 16px/1.55 system-ui;
+    }
+    main {
+      max-width: 1040px;
+      margin: auto;
+      padding: 24px;
+    }
+    header,
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header {
+      justify-content: space-between;
+      border-bottom: 1px solid #25354b;
+      padding-bottom: 20px;
+    }
+    b {
+      font-size: 28px;
+      letter-spacing: -1px;
+    }
+    span,
+    h3 {
+      color: #77e5ce;
+    }
+    small,
+    p,
+    label {
+      color: #b4c6db;
+    }
+    h1,
+    h2,
+    h3 {
+      margin: 0 0 12px;
+      line-height: 1.25;
+    }
+    section,
+    aside {
+      background: #0e2036;
+      border: 1px solid #283e58;
+      border-radius: 20px;
+      padding: 24px;
+      min-width: 0;
+    }
+    #login {
+      max-width: 460px;
+      margin: 7vh auto;
+    }
+    input,
+    textarea,
+    button,
+    select {
+      font: inherit;
+      color: inherit;
+      background: #071628;
+      border: 1px solid #36516c;
+      border-radius: 10px;
+      padding: 11px 14px;
+      max-width: 100%;
+    }
+    input,
+    textarea,
+    select {
+      width: 100%;
+      margin: 5px 0 14px;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover {
+      border-color: #77e5ce;
+    }
+    button.primary {
+      background: #78e4ce;
+      color: #082035;
+    }
+    button:disabled {
+      opacity: 0.6;
+    }
+    #desk {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(265px, 1fr);
+      gap: 16px;
+    }
+    #feed {
+      max-height: 48vh;
+      overflow: auto;
+      min-height: 170px;
+    }
+    article {
+      margin: 10px 0;
+      padding: 14px;
+      border-radius: 12px;
+      background: #162f4a;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    article.mine {
+      background: #154d51;
+      margin-left: 10%;
+    }
+    #status {
+      color: #ffda99;
+      overflow-wrap: anywhere;
+    }
+    #who {
+      overflow-wrap: anywhere;
+    }
+    small {
+      display: block;
+      margin: 12px 0;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 720px) {
+      #desk {
+        grid-template-columns: 1fr;
+      }
+      main {
+        padding: 14px;
+      }
+      section,
+      aside {
+        padding: 16px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <b>Eaz<span>N</span></b
+      ><small>PRIVATE PROTOTYPE &nbsp; / &nbsp; CHAT</small
+      ><button id="logout" hidden>Sign out</button>
+    </header>
+    <p role="status" id="status"></p>
+    <section id="login">
+      <h1>Your workspace</h1>
+      <p>
+        Use your EazN account. Your Supabase dashboard password is separate.
+      </p>
+      <form id="auth" method="post">
+        <label
+          >Email<input
+            id="email"
+            type="email"
+            autocomplete="username"
+            required /></label
+        ><label
+          >Password<input
+            id="pass"
+            type="password"
+            autocomplete="current-password"
+            required
+            minlength="8"
+        /></label>
+        <div class="row">
+          <button class="primary">Sign in</button
+          ><button id="signup" type="submit">Create account</button>
+        </div>
+      </form>
+      <small
+        >Use only an authorized test email. Account creation may send a
+        confirmation email. After confirming, return here to sign in. This
+        window keeps your session in memory only.</small
+      >
+    </section>
+    <div id="desk" hidden>
+      <section>
+        <div class="row">
+          <h2>Conversations</h2>
+          <button id="fresh">New chat</button>
+        </div>
+        <small id="who"></small
+        ><select id="threads" aria-label="Conversation"></select>
+        <div id="feed" aria-live="polite"></div>
+        <form id="send">
+          <textarea
+            id="message"
+            rows="3"
+            maxlength="4000"
+            required
+            placeholder="Ask EazN…"
+            aria-label="Message"
+          ></textarea
+          ><button class="primary" id="queue">Send message</button>
+        </form>
+        <small
+          >Messages are stored in Supabase. Automatic replies require workflow
+          02 to be active. During private testing, start the test listener
+          before sending a message. Your request, profile, saved preferences and
+          up to eight recent exchanges in this chat go to Gemini. Operators can
+          inspect execution logs. Use test data only.</small
+        >
+      </section>
+      <aside>
+        <h2>Memory</h2>
+        <p>Saved across your chats</p>
+        <form id="profile">
+          <label>Display name<input id="alias" maxlength="80" required /></label
+          ><button>Save name</button>
+        </form>
+        <hr style="border: 0; border-top: 1px solid #36516c; margin: 22px 0" />
+        <form id="memory">
+          <label
+            >Preference<input
+              id="topic"
+              placeholder="Writing style"
+              maxlength="60"
+              required /></label
+          ><label
+            >Value<input
+              id="fact"
+              placeholder="Short bullet points"
+              maxlength="400"
+              required /></label
+          ><button>Save preference</button>
+        </form>
+        <small
+          >Use the same label to update a preference. Up to 12 are included in
+          replies. Forgetting removes the saved preference. Earlier chat
+          messages remain.</small
+        >
+        <div id="facts"></div>
+      </aside>
+    </div>
+  </main>
+  <script>
+    "use strict";
+    const $ = (id) => document.getElementById(id),
+      base = "https://project.example.invalid",
+      key = "YOUR_PUBLISHABLE_KEY";
+    let token = "",
+      thread = "",
+      timer,
+      version = 0,
+      seq = 0;
+    const tell = (s) => ($("status").textContent = s);
+    function clearSession() {
+      version++;
+      clearTimeout(timer);
+      token = "";
+      thread = "";
+      $("login").hidden = false;
+      $("desk").hidden = $("logout").hidden = true;
+      document.querySelectorAll("form").forEach((f) => f.reset());
+      for (let id of ["feed", "facts", "threads", "who"])
+        $(id).replaceChildren();
+      $("queue").disabled = false;
+      tell("");
+    }
+    async function api(path, method = "GET", body, extra = {}) {
+      const v = version;
+      const r = await fetch(base + path, {
+        method,
+        headers: {
+          apikey: key,
+          ...(token ? { Authorization: "Bearer " + token } : {}),
+          "Content-Type": "application/json",
+          ...extra,
+        },
+        body: body ? JSON.stringify(body) : undefined,
+        cache: "no-store",
+      });
+      const data = await r.text();
+      if (v !== version) throw Error("Session changed.");
+      let obj;
+      try {
+        obj = data ? JSON.parse(data) : null;
+      } catch {
+        throw Error("Unexpected server response.");
+      }
+      if (!r.ok) {
+        if (r.status === 401 && token) {
+          clearSession();
+          throw Error("Session expired. Sign in again.");
+        }
+        throw Error(
+          r.status === 409
+            ? "A request is already waiting. Let it finish first."
+            : obj?.msg ||
+                obj?.message ||
+                obj?.error_description ||
+                "Request failed.",
+        );
+      }
+      return obj;
+    }
+    const db = (path, ...a) => api("/rest/v1/" + path, ...a);
+    const act = (fn) => async (e) => {
+      e?.preventDefault();
+      tell("");
+      try {
+        await fn(e);
+      } catch (x) {
+        tell(x.message);
+      }
+    };
+    $("auth").onsubmit = act(async (e) => {
+      const create = e.submitter === $("signup"),
+        email = $("email").value.trim(),
+        password = $("pass").value;
+      $("pass").value = "";
+      const data = await api(
+        "/auth/v1/" + (create ? "signup" : "token?grant_type=password"),
+        "POST",
+        { email, password },
+      );
+      if (!data.access_token)
+        return tell("Check your email for confirmation, then sign in here.");
+      version++;
+      token = data.access_token;
+      $("who").textContent = email;
+      $("login").hidden = true;
+      $("desk").hidden = $("logout").hidden = false;
+      await Promise.all([refresh(), loadMemory()]);
+    });
+    $("logout").onclick = async () => {
+      const t = token;
+      clearSession();
+      try {
+        const r = await fetch(base + "/auth/v1/logout?scope=local", {
+          method: "POST",
+          headers: { apikey: key, Authorization: "Bearer " + t },
+        });
+        if (!r.ok) throw Error();
+      } catch {
+        tell("Local session cleared. Server sign-out could not be verified.");
+      }
+    };
+    const bubble = (parent, s, cls = "") => {
+      const el = document.createElement("article");
+      el.textContent = s;
+      el.className = cls;
+      parent.append(el);
+      return el;
+    };
+    async function refresh() {
+      clearTimeout(timer);
+      const n = ++seq;
+      const rows = await db(
+        "eazn_turns?select=thread_id,prompt,reply,created_at,attempts,claimed_at&order=created_at.desc&limit=200",
+      );
+      if (n !== seq) return;
+      const opts = new Map();
+      for (const r of rows)
+        if (!opts.has(r.thread_id))
+          opts.set(r.thread_id, r.prompt.slice(0, 40));
+      if (!thread) thread = rows[0]?.thread_id || crypto.randomUUID();
+      if (!opts.has(thread)) opts.set(thread, "New chat");
+      $("threads").replaceChildren(
+        ...Array.from(opts, ([id, t]) => new Option(t, id)),
+      );
+      $("threads").value = thread;
+      const feed = $("feed");
+      feed.replaceChildren();
+      for (const r of rows.reverse().filter((r) => r.thread_id === thread)) {
+        bubble(feed, r.prompt, "mine");
+        bubble(
+          feed,
+          r.reply ||
+            (r.attempts >= 3 && Date.now() - Date.parse(r.claimed_at) > 300000
+              ? "Processing failed. Send again."
+              : "Message queued. Waiting for EazN…"),
+        );
+      }
+      if (!feed.children.length)
+        bubble(
+          feed,
+          "Start a conversation. Only your saved preferences and name carry over to a new chat.",
+        );
+      feed.scrollTop = feed.scrollHeight;
+      const pending = rows.some(
+        (r) =>
+          !r.reply &&
+          (r.attempts < 3 || Date.now() - Date.parse(r.claimed_at) < 300000),
+      );
+      $("queue").disabled = pending;
+      if (pending) timer = setTimeout(act(refresh), 5000);
+    }
+    $("threads").onchange = act(() => {
+      thread = $("threads").value;
+      return refresh();
+    });
+    $("fresh").onclick = act(() => {
+      thread = crypto.randomUUID();
+      $("message").value = "";
+      return refresh();
+    });
+    $("send").onsubmit = act(async () => {
+      const prompt = $("message").value.trim();
+      if (!prompt || !thread) return;
+      $("queue").disabled = true;
+      try {
+        await db("eazn_turns", "POST", { thread_id: thread, prompt });
+        $("message").value = "";
+        await refresh();
+      } catch (e) {
+        $("queue").disabled = false;
+        throw e;
+      }
+    });
+    const upsert = (path, data) =>
+      db(path, "POST", data, {
+        Prefer: "resolution=merge-duplicates,return=minimal",
+      });
+    $("profile").onsubmit = act(async () => {
+      await upsert("profiles?on_conflict=user_id", {
+        display_name: $("alias").value.trim(),
+      });
+      tell("Name saved.");
+    });
+    $("memory").onsubmit = act(async () => {
+      const k = $("topic").value.trim(),
+        v = $("fact").value.trim();
+      if (!k || !v) return;
+      await upsert("memories?on_conflict=user_id,fact_key", {
+        fact_key: k,
+        fact_value: v,
+      });
+      $("memory").reset();
+      await loadMemory();
+    });
+    async function loadMemory() {
+      const [p, m] = await Promise.all([
+        db("profiles?select=display_name"),
+        db("memories?select=fact_key,fact_value&order=created_at.desc"),
+      ]);
+      $("alias").value = p[0]?.display_name || "";
+      $("facts").replaceChildren();
+      for (const f of m) {
+        const a = bubble($("facts"), f.fact_key + " · " + f.fact_value + "\n");
+        const b = document.createElement("button");
+        b.textContent = "Forget";
+        b.onclick = act(async () => {
+          await db(
+            "memories?fact_key=eq." + encodeURIComponent(f.fact_key),
+            "DELETE",
+          );
+          await loadMemory();
+        });
+        a.append(b);
+      }
+    }
+    window.addEventListener("pagehide", clearSession);
+  </script>
+</html>

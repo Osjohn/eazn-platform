@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased · 14 December 2026
+
+- Added explicit chat commands for saving, updating, listing and removing personal preferences. The interface refreshes the Memory panel after sending.
+- Verified branded signup delivery, second-account sign-in and separate recall across two accounts.
+- Added transactional tests for command handling and account isolation.
+
 ## v0.1.0 candidate · 14 December 2026
 
 1. Established the private Chat Trigger, AI Agent and Gemini prototype. Tested identity, task extraction and handling of unavailable tools.

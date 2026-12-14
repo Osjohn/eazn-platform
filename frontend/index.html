@@ -415,7 +415,7 @@
       try {
         await db("eazn_turns", "POST", { thread_id: thread, prompt });
         $("message").value = "";
-        await refresh();
+        await Promise.all([refresh(), loadMemory()]);
       } catch (e) {
         $("queue").disabled = false;
         throw e;

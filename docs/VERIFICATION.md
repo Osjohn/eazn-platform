@@ -14,6 +14,18 @@
 | Listener timeout | Queued request was recovered with a fresh notification | One saved answer without resubmission |
 | New conversation | Recalled the preferred name and language style and gave an accessible explanation | Explicit saved preferences, not automatic fact extraction |
 
+## Memory milestone
+
+| Scenario | Observed result |
+|---|---|
+| Second mailbox | Received a branded confirmation email and signed in |
+| Two accounts in separate new conversations | Each recalled its own preferences without surfacing the other account’s details in those replies |
+| Explicit commands | A saved profession persisted across chats. Updating communication style preserved the profession without adding another style entry |
+| Deletion | A temporary preference was saved and removed. Both original preferences remained |
+| Transactional checks | Save, update, recall and removal passed in a rolled-back database transaction. Local fixtures also tested cross-account deletion and combined labels |
+
+These checks cover the tested cases. Password recovery and hosted redirects remain unverified.
+
 ## Reproduce the offline checks
 
 Run from the repository root. Use a disposable Python environment for the optional browser dependencies.
@@ -38,7 +50,7 @@ npm install --no-save --no-package-lock @electric-sql/pglite@0.3.14
 node tests/database.mjs
 ```
 
-Apply [the baseline](../database/001_private_prototype.sql) to a new Supabase sandbox. Run [the transactional suite](../tests/isolation.sql) as the database owner in a dedicated SQL session. It requires an empty queue, creates two fixtures, checks read and delete isolation, preference scope, pending uniqueness, rejected blank replies, replay protection and fresh-thread behavior, then rolls back. Roll back manually if the client aborts on error.
+Apply [the baseline](../database/001_private_prototype.sql) and then [memory commands](../database/002_memory_commands.sql) to a new Supabase sandbox. Run [memory tests](../tests/memory.sql) in that empty sandbox. Run [the transactional suite](../tests/isolation.sql) as the database owner in a dedicated SQL session. It requires an empty queue, creates two fixtures, checks read and delete isolation, preference scope, pending uniqueness, rejected blank replies, replay protection and fresh-thread behavior, then rolls back. Roll back manually if the client aborts on error.
 
 The candidate passed on disposable PGlite PostgreSQL with simulated Supabase roles and auth.uid(). This covers SQL behavior. It does not test production Auth, the pooler or live email delivery. The checked-in workflows are sanitized reconstructions. Complete a fresh n8n import and [behavioural run](PHASE1-IMPORT-TEST.md) before release.
 

@@ -17,7 +17,8 @@ This table tracks the original repository workstreams. Some workstreams overlap.
 - [x] Private editor workflow exercised with Gemini.
 - [x] Authenticated UI and preference recall exercised across threads.
 - [x] Isolation and replay checks exercised with synthetic identities.
-- [ ] Validate domain verification, SMTP delivery and a second independent mailbox.
+- [x] Verify sending domain, branded signup delivery and second-account sign-in.
+- [ ] Test password recovery and hosted redirects.
 - [ ] Reimport both sanitized templates into an isolated n8n sandbox.
 - [ ] Owner review and merge approval.
 - [ ] Separate approval before publishing or activating workflows.

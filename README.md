@@ -17,11 +17,25 @@ EazN helps people turn notes into tasks, draft text and ask follow-up questions.
 
 The assistant can draft a meeting invitation. It cannot book the meeting or send the invitation. External tools, structured routing, organisation-level permissions and a hosted frontend remain planned.
 
+## Memory commands
+
+Send one command per message. Recognized commands run under the signed-in user’s database permissions and return immediately, even with the n8n listener offline.
+
+| Message | Effect |
+|---|---|
+| `Remember timezone: Africa/Lagos` | Save a labeled preference |
+| `Update timezone: UTC` | Replace the saved value |
+| `I now prefer brief answers.` | Set communication style |
+| `What do you remember about me?` | List saved preferences |
+| `Forget my timezone.` | Remove the preference while retaining chat history |
+
+Use labels up to 60 characters and values up to 400. The parser recognizes specific phrases. Use the Memory panel to resolve overlapping labels. A forgotten fact may still appear in recent chat history. Start a new chat to exclude that history.
+
 ## Private setup
 
 Use an empty Supabase sandbox and a private n8n project. The files here are portable templates and omit live credentials, account IDs, execution data and private URLs.
 
-1. Review [the architecture](docs/ARCHITECTURE.md). Apply [the migration](database/001_private_prototype.sql) once as the sandbox database owner. Run [isolation tests](tests/isolation.sql) **before** posting messages. Do not apply the baseline over an existing deployment.
+1. Review [the architecture](docs/ARCHITECTURE.md). Apply [the migration](database/001_private_prototype.sql) once as the sandbox database owner. Then apply [memory commands](database/002_memory_commands.sql) once. Run [isolation tests](tests/isolation.sql) and [memory tests](tests/memory.sql) **before** posting messages. Do not apply the baseline over an existing deployment.
 2. The migration creates an unprivileged, login-disabled role named `eazn_memory`. Use a secure administrative session to enable LOGIN and set a strong password privately (for example, in psql use `\password eazn_memory` and then `ALTER ROLE eazn_memory LOGIN;`). Keep the password out of SQL history and Git. Use the project's session pooler, database postgres, port 5432, username `eazn_memory.<project-ref>`, required SSL and the provider CA in n8n. Keep certificate validation enabled. Confirm the role's search path resolves `eazn_private.conversations`.
 3. Import [01 · editor chat](workflows/eazn-central-ai.json) or [02 · authenticated worker](workflows/eazn-multi-user.json) using n8n's **Import from File**. Bind the restricted Postgres credential on each database node and a Gemini credential on the model. Check model availability. Keep public chat off. See [editor tests](docs/PHASE1-IMPORT-TEST.md).
 4. For workflow 02, copy [frontend/index.html](frontend/index.html) to the ignored `frontend/local.html`. Replace **both** instances of `https://project.example.invalid` with the sandbox Supabase URL and replace `YOUR_PUBLISHABLE_KEY` with its publishable client key. Never put a service-role key, SMTP password or database password in the frontend.

@@ -14,7 +14,7 @@ try {
     $$;
     grant usage on schema auth to authenticated;
   `);
-  for (const path of ['database/001_private_prototype.sql', 'tests/isolation.sql']) {
+  for (const path of ['database/001_private_prototype.sql', 'database/002_memory_commands.sql', 'tests/isolation.sql', 'tests/memory.sql']) {
     await db.exec(readFileSync(path, 'utf8'));
     console.log(path, 'passed');
   }

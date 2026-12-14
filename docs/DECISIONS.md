@@ -31,4 +31,4 @@ One wake-up processes at most one eligible row. An expired lease can be reclaime
 
 ## Email and domain
 
-A locally configured redirect could fail after email confirmation succeeded. Check confirmation and sign-in separately. The private setup used a verified database connection and added DKIM plus two sending aliases for Resend. DNS publication alone does not prove email delivery. Verify the sending domain, enable SMTP securely, configure the hosted redirect and test signup and recovery with an independent mailbox before launch.
+A locally configured redirect could fail after email confirmation succeeded. Check confirmation and sign-in separately. The private setup used a verified database connection and added DKIM plus two sending aliases for Resend. DNS publication alone does not prove email delivery. A second mailbox received a branded signup message through the verified sending domain and the account signed in. Hosted redirects and recovery still require testing.

@@ -1,50 +1,36 @@
-# EazN Architecture (MVP)
+# EazN architecture
 
-## Mission
-EazN helps individuals and organisations ease into daily operations using AI-assisted task coordination, application integrations and human approval.
+## 01 · Private editor development
 
-## Architecture
+The n8n Chat Trigger forwards chatInput to the Gemini-backed AI Agent. Postgres Chat Memory uses the connected trigger's session ID and the private conversations table. A new session gets separate history. Twenty interactions is the context window, not a deletion policy. This workflow has no verified app identity. Keep it private.
+
+## 02 · Authenticated chat
+
 ```mermaid
-flowchart TD
-  A[WeWeb chat UI] --> B[Authenticated API: FastAPI]
-  B --> C[Authorization and validation]
-  C --> D[n8n orchestration]
-  D --> E[Gemini model]
-  D --> F[Approved email/calendar/task tools]
-  D --> G[Supabase activity records]
-  B --> H[Supabase authentication]
-  F --> I[Confirmation and audit]
+sequenceDiagram
+    participant UI as Local chat
+    participant DB as Supabase
+    participant N as n8n
+    participant G as Gemini
+    UI->>DB: Sign in and insert a prompt
+    DB-->>N: Notify on commit with queued flag
+    N->>DB: Claim oldest eligible request
+    DB-->>N: Lease and scoped context
+    N->>G: Request, profile, preferences and recent turns
+    G-->>N: Reply
+    N->>DB: Save with matching lease
+    UI->>DB: Poll for own replies
+    DB-->>UI: Return visible turns
 ```
 
-## First milestone
-- Chat-triggered, **private** n8n prototype using synthetic prompts.
-- Gemini-assisted classification into: information, email, calendar, tasks, documents, or unsupported.
-- No external write actions in initial prototype.
-- Explicit uncertainty handling: report unavailable integrations instead of implying completion.
+### Trust boundaries
 
-## MVP modules
-1. AI intent classification and task routing.
-2. Gmail reading, drafting, and approved sending.
-3. Calendar availability, event proposals, and approved booking.
-4. Task tracking and reminders.
-5. Document retrieval and summaries.
-6. Supabase users, organisations, audit logs and approvals.
-7. Web UI and secured API.
+- Supabase Auth supplies the user ID. Row-level policies compare it with the row owner. Client inserts specify only thread ID and prompt. Clients cannot set the reply or lease.
+- The browser holds its access token in memory, loads up to 200 recent turns and polls every five seconds while pending. Signing out clears the local view. Sign in again after expiry. The prototype has no automatic token refresh.
+- A Postgres notification carries only a queue flag. A session connection listens on `eazn_turn_ready_v1`. The worker uses two restricted, schema-qualified functions. The role has no direct access to authenticated profile, preference or turn tables. It can process queued work across users, so protect the credential and execution logs.
+- The claim function locks one eligible row, skipping locked rows. It returns a lease and bounded context. Both user ID and thread ID scope history. Names and saved preferences persist across that user's threads. The separate public chat_history table is reserved and unused by workflow 02.
+- Only the current lease can save a nonblank reply once. The model cannot choose who receives it. Treat retrieved text as untrusted. No email, calendar or financial action tools are connected.
 
-## Required security properties
-- Authenticate users at API boundary; verify server-side permissions before every external action.
-- Restrict each workflow and database query to its organisation and user scope.
-- Never trust model output as authorization; never store secrets in repo files.
-- Require explicit approval for sending email, invitations, destructive changes and sensitive sharing.
-- Protect against prompt injection in emails, files and tool output.
-- Add idempotency keys, rate limits, controlled retries, and structured audit logs.
-- Keep n8n editor and webhooks private during initial development.
+### Planned architecture
 
-## Release stages
-1. Private test using synthetic data.
-2. Limited-user pilot with explicit consent.
-3. Security assessment and production hardening.
-4. Commercial launch only after licensing, privacy and reliability review.
-
-## Status
-Planning and scaffolding only. No deployed integrations or validated live executions yet.
+A hosted interface, a dedicated API if needed, organisation membership, permissions, approval records and validated tool execution remain roadmap items. The current implementation uses local HTML, Supabase APIs and n8n directly. WeWeb and FastAPI are earlier design candidates.

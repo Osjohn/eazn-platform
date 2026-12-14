@@ -1,0 +1,12 @@
+# Changelog
+
+## v0.1.0 candidate · 14 December 2026
+
+1. Established the private Chat Trigger, AI Agent and Gemini prototype. Tested identity, task extraction and handling of unavailable tools.
+2. Replaced temporary session memory with Postgres Chat Memory, a restricted credential and CA-verified TLS.
+3. Added Supabase sign-in, saved preferences, user-specific conversations and a local HTML interface.
+4. Added a separate multi-user worker. Replaced its manual trigger with a Postgres channel listener and verified a synthetic reply through the queue.
+5. Tested a real sign-in, recovered a missed notification and verified preference recall in a fresh conversation.
+6. Registered the project domain and configured the sending DNS records. SMTP delivery verification is outstanding.
+
+This candidate documents private development. No release tag, hosted application or production workflow activation is included.

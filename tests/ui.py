@@ -41,6 +41,17 @@ with sync_playwright() as pw:
     page.route("**/*", fake_api)
     origin = "https://project.example.invalid/"
     page.route(origin, lambda route: route.fulfill(path=root / "frontend/index.html", content_type="text/html"))
+    for suffix, expected in [
+        ("#type=signup&access_token=synthetic-test", "Email confirmed"),
+        ("?error_code=otp_expired", "invalid or expired"),
+    ]:
+        callback = browser.new_page()
+        callback.route("**/*", lambda route: route.fulfill(path=root / "frontend/index.html", content_type="text/html"))
+        callback.goto(origin + suffix)
+        assert expected in callback.inner_text("#status")
+        assert callback.url == origin
+        assert callback.is_visible("#login") and callback.is_hidden("#desk")
+        callback.close()
     page.goto(origin)
 
     def snapshot(name):

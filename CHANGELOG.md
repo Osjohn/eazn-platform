@@ -2,6 +2,9 @@
 
 ## Unreleased · 14 December 2026
 
+- Hosted the beta at [eazn.com.ng](https://eazn.com.ng/) and changed the default signup return address from localhost to HTTPS.
+- Added signup confirmation and expired-link messages, URL cleanup and offline browser tests. Verified hosted sign-in, saved memory retrieval and a new account confirmation.
+
 - Added explicit chat commands for saving, updating, listing and removing personal preferences. The interface refreshes the Memory panel after sending.
 - Verified branded signup delivery, second-account sign-in and separate recall across two accounts.
 - Added transactional tests for command handling and account isolation.

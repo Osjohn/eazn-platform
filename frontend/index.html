@@ -112,6 +112,29 @@
    <button id="logout" hidden><i data-lucide="log-out"></i>Sign out</button>
   </dialog>
   <dialog id="dataInfo"><div class="row"><h2>About your data</h2><button class="close icon" aria-label="Close"><i data-lucide="x"></i></button></div><p>Supabase stores your chats and preferences. To answer a question, EazN sends your message, display name, up to 12 preferences and up to eight recent exchanges to Gemini through n8n. Operators can inspect execution logs.</p><p>Inferred profile changes require approval. Direct commands can change memory immediately. Keep sensitive information out of chats.</p></dialog>
+  <dialog id="draftReview" aria-labelledby="draftHeading">
+    <div class="row"><h2 id="draftHeading"></h2><button class="close icon" aria-label="Discard draft"><i data-lucide="x"></i></button></div>
+    <p id="draftHint"></p>
+    <form id="draftFields" autocomplete="off">
+      <label>Open with<select id="draftProvider"><option value="google">Google</option><option value="office">Microsoft 365</option></select></label>
+      <label id="mailFields">To<input id="draftTo" required type="email" maxlength="254" placeholder="name@example.com"></label>
+      <label><span id="draftLabel"></span><input id="draftSubject" required maxlength="160" pattern=".*\S.*"></label>
+      <fieldset id="eventFields">
+        <label>Starts<input id="draftStart" type="datetime-local" required></label>
+        <label>Ends<input id="draftEnd" type="datetime-local" required></label>
+        <p id="draftZone"></p>
+      </fieldset>
+      <label><span id="bodyLabel"></span><textarea id="draftBody" rows="5"></textarea></label>
+      <button class="primary">Review details</button>
+    </form>
+    <section id="draftPreview" hidden>
+      <strong id="previewSubject"></strong><p id="previewTarget"></p>
+      <div id="previewBody"></div>
+      <button id="handoff" class="primary"></button>
+      <button id="editDraft">Back to editing</button>
+    </section>
+  </dialog>
+  <script src="./assets/drafts.js"></script>
   <div id="status" role="status"></div>
   <script src="./assets/ui.min.js"></script>
   <script src="./assets/auth.js"></script>
@@ -660,6 +683,8 @@
         try{await navigator.clipboard.writeText(r.reply);copy.replaceChildren(ico("check"));icons();setTimeout(()=>{copy.replaceChildren(ico("copy"));icons()},1600)}
         catch{tell("Select the text to copy it manually.")}
       });
+      tool("Draft email","mail",()=>openDraft("email",content.innerText));
+      tool("Plan event","calendar-days",()=>openDraft("event",content.innerText));
       if(r.attempts>0&&!/Apply these changes to your profile/i.test(r.reply)){
         tool("Regenerate response","rotate-ccw",()=>{
           if($("queue").disabled)return tell("Wait for the current reply first.");

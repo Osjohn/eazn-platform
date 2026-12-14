@@ -10,7 +10,7 @@ def shot(name):
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
  for w,h in [(1360,860),(390,844)]:
-  page=b.new_page(viewport=dict(width=w,height=h),permissions=['clipboard-write','clipboard-read'])
+  page=b.new_page(timezone_id='Africa/Lagos',viewport=dict(width=w,height=h),permissions=['clipboard-write','clipboard-read'])
   page.route_web_socket('**/*',lambda w:None)
   page.set_default_timeout(2600)
   errors=[];rows=[];facts=[];profile=[dict(display_name='Alex')]
@@ -52,6 +52,7 @@ with sync_playwright() as pw:
   page.click('#queue');page.wait_for_selector('.markdown strong')
   assert not page.locator('.markdown img,.markdown a[href]').count()
   page.click('header .theme');shot('chat'+tag)
+  from draft_steps import check_drafts; check_drafts(page)
   page.click('[aria-label="Copy response"]');page.wait_for_selector('.lucide-check')
   page.click('[aria-label="Regenerate response"]');page.wait_for_selector('#feed article:nth-child(4)')
   page.click('.memory');page.fill('#alias','Riley');page.click('#profile button')

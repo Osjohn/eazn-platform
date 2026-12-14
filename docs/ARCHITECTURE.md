@@ -33,4 +33,4 @@ sequenceDiagram
 
 ### Planned architecture
 
-A hosted interface, a dedicated API if needed, organisation membership, permissions, approval records and validated tool execution remain roadmap items. The current implementation uses local HTML, Supabase APIs and n8n directly. WeWeb and FastAPI are earlier design candidates.
+A dedicated API if needed, organisation membership, permissions, approval records and validated tool execution remain roadmap items. The hosted static frontend uses Supabase Auth and database APIs. Explicit memory commands complete in PostgreSQL. Other messages wait for a private n8n listener. The same frontend runs locally with sandbox settings. WeWeb and FastAPI are earlier design candidates.

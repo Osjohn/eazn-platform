@@ -1,6 +1,8 @@
 # EazN · Core AI, authentication and persistent memory
 
-**v0.1.0 candidate · Private prototype · No production deployment**
+**[Open EazN](https://eazn.com.ng/) · Hosted beta**
+
+The sign-in page is public. Conversations and preferences require an account. Signup links return to the HTTPS sign-in page. Memory commands work while both n8n workflows remain private and inactive. General AI replies require a supervised test listener.
 
 EazN helps people turn notes into tasks, draft text and ask follow-up questions. A user can save a preferred name or communication style once and start a fresh conversation without carrying over the last conversation's messages.
 
@@ -15,7 +17,7 @@ EazN helps people turn notes into tasks, draft text and ask follow-up questions.
 - **Automatic replies** were tested with an n8n test listener. Both workflows remain unpublished. A queued message can wait indefinitely when the listener is offline.
 - **Memory controls** let a user save, change or forget a preference. Removing one leaves earlier chat messages intact.
 
-The assistant can draft a meeting invitation. It cannot book the meeting or send the invitation. External tools, structured routing, organisation-level permissions and a hosted frontend remain planned.
+The assistant can draft a meeting invitation. It cannot book the meeting or send the invitation. External tools, structured routing, and organisation-level permissions remain planned.
 
 ## Memory commands
 

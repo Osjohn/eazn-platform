@@ -151,14 +151,14 @@
   <main>
     <header>
       <b>Eaz<span>N</span></b
-      ><small>PRIVATE PROTOTYPE &nbsp; / &nbsp; CHAT</small
+      ><small>PRIVATE BETA</small
       ><button id="logout" hidden>Sign out</button>
     </header>
     <p role="status" id="status"></p>
     <section id="login">
-      <h1>Your workspace</h1>
+      <h1>Sign in to EazN</h1>
       <p>
-        Use your EazN account. Your Supabase dashboard password is separate.
+        Access your conversations and saved preferences.
       </p>
       <form id="auth" method="post">
         <label
@@ -257,6 +257,18 @@
       version = 0,
       seq = 0;
     const tell = (s) => ($("status").textContent = s);
+    {
+      const fragment = new URLSearchParams(location.hash.slice(1));
+      const query = new URLSearchParams(location.search);
+      if (location.hash || location.search) {
+        history.replaceState(null, "", location.pathname);
+        if (fragment.has("error") || query.has("error") || fragment.has("error_code") || query.has("error_code"))
+          tell("This link is invalid or expired. Request a new confirmation email.");
+        else if (fragment.get("type") === "signup" && fragment.has("access_token"))
+          tell("Email confirmed. Sign in below to open your workspace.");
+        else tell("Sign in below to continue.");
+      }
+    }
     function clearSession() {
       version++;
       clearTimeout(timer);

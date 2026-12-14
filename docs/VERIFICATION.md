@@ -24,7 +24,16 @@
 | Deletion | A temporary preference was saved and removed. Both original preferences remained |
 | Transactional checks | Save, update, recall and removal passed in a rolled-back database transaction. Local fixtures also tested cross-account deletion and combined labels |
 
-These checks cover the tested cases. Password recovery and hosted redirects remain unverified.
+## Hosted beta · 14 December 2026
+
+| Check | Evidence |
+|---|---|
+| HTTPS | Hosting provider reported active domain and certificate. The sign-in page loaded at [eazn.com.ng](https://eazn.com.ng/). |
+| Signup return | Supabase retained the HTTPS Site URL after reload. A tester followed a fresh confirmation email to the domain and Supabase recorded a newly confirmed account. |
+| Existing account | Supabase recorded a recent sign-in. The tester reported successful recall on the hosted page. |
+| Callback handling | Synthetic success and expired-link cases displayed different messages and cleared callback parameters. Neither opened a signed-in session. |
+
+No password recovery test or always-on AI worker is included. The historical localhost error above predates the hosted configuration.
 
 ## Reproduce the offline checks
 

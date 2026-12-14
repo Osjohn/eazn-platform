@@ -31,4 +31,6 @@ One wake-up processes at most one eligible row. An expired lease can be reclaime
 
 ## Email and domain
 
-A locally configured redirect could fail after email confirmation succeeded. Check confirmation and sign-in separately. The private setup used a verified database connection and added DKIM plus two sending aliases for Resend. DNS publication alone does not prove email delivery. A second mailbox received a branded signup message through the verified sending domain and the account signed in. Hosted redirects and recovery still require testing.
+A locally configured redirect could fail after email confirmation succeeded. Check confirmation and sign-in separately. The private setup used a verified database connection and added DKIM plus two sending aliases for Resend. DNS publication alone does not prove email delivery. A second mailbox received a branded signup message through the verified sending domain and the account signed in. The hosted beta now uses `https://eazn.com.ng` as the Supabase Site URL. The signup request relies on this default. Keep localhost confined to separate sandbox projects.
+
+The frontend clears the query and fragment from browser history, displays a callback message and asks the user to sign in. The message alone does not establish authentication. Supabase verifies the credentials before the workspace opens. Password recovery remains untested.

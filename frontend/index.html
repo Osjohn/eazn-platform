@@ -40,12 +40,26 @@
      <form id="auth">
       <label>Email address<div class="field"><i data-lucide="mail"></i><input type="email" id="email" required autocomplete="username" placeholder="you@example.com"></div></label>
       <label>Password<div class="field"><i data-lucide="lock-keyhole"></i><input id="pass" type="password" required autocomplete="current-password" minlength="8" placeholder="Enter your password"><button type="button" class="icon" aria-label="Show password" id="reveal"><i data-lucide="eye"></i></button></div></label>
+      <div id="accessOptions">
+       <label><input type="checkbox" id="rememberDevice">Stay signed in</label>
+       <button id="forgot" type="button">Forgot password?</button>
+      </div>
       <button class="primary" id="enter">Sign in <i data-lucide="arrow-right"></i></button>
       <button class="primary" id="signup" hidden>Create account <i data-lucide="arrow-right"></i></button>
      </form>
-     <div class="switch"><span id="switchHint">New to EazN?</span> <button id="mode">Create an account</button></div>
+     <form id="recover" hidden>
+      <label>Email address<div class="field"><i data-lucide="mail"></i><input id="recoveryEmail" type="email" autocomplete="username" placeholder="you@example.com" required></div></label>
+      <button class="primary" id="requestLink">Send reset link <i data-lucide="arrow-right"></i></button>
+     </form>
+     <form id="reset" hidden>
+      <label>New password<div class="field"><i data-lucide="lock-keyhole"></i><input id="resetPass" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required></div></label>
+      <label>Confirm new password<div class="field"><i data-lucide="lock-keyhole"></i><input id="repeatReset" type="password" autocomplete="new-password" minlength="8" required></div></label>
+      <button class="primary">Set new password</button>
+     </form>
+     <button id="backLogin" type="button" hidden>Back to sign in</button>
+     <div class="switch" id="switchRow"><span id="switchHint">New to EazN?</span> <button id="mode">Create an account</button></div>
     </div>
-    <div class="security"><i data-lucide="shield-check"></i> Your session stays in this tab</div>
+    <div class="security"><i data-lucide="shield-check"></i> <span id="deviceHint">Your session stays in this tab</span></div>
    </div>
   </section>
   <main id="desk" hidden>
@@ -82,6 +96,16 @@
    <div class="row"><h2>Profile & memory</h2><button class="icon close" aria-label="Close settings"><i data-lucide="x"></i></button></div>
    <div id="who"></div>
    <form id="profile"><label>Display name<input id="alias" maxlength="80" required></label><button class="primary">Save name</button></form>
+   <details id="passwordSettings">
+    <summary>Change password</summary>
+    <form id="change">
+     <label>Current password<input type="password" autocomplete="current-password" id="current" required></label>
+     <label>New password<input type="password" autocomplete="new-password" placeholder="At least 8 characters" id="nextPass" minlength="8" required></label>
+     <label>Confirm new password<input type="password" autocomplete="new-password" id="repeatPass" minlength="8" required></label>
+     <p>After saving, sign in again with your new password.</p>
+     <button class="primary">Update password</button>
+    </form>
+   </details>
    <hr><h3>Saved preferences</h3><p>Available across your chats. The 12 most recent entries guide your replies. Forgetting an entry leaves earlier chats visible.</p>
    <div id="facts"></div>
    <form id="memory"><label>Preference<input id="topic" placeholder="Writing style" required maxlength="60"></label><label>Value<textarea id="fact" placeholder="Short answers with examples" required maxlength="400"></textarea></label><button class="primary">Save preference</button></form>
@@ -90,6 +114,7 @@
   <dialog id="dataInfo"><div class="row"><h2>About your data</h2><button class="close icon" aria-label="Close"><i data-lucide="x"></i></button></div><p>Supabase stores your chats and preferences. To answer a question, EazN sends your message, display name, up to 12 preferences and up to eight recent exchanges to Gemini through n8n. Operators can inspect execution logs.</p><p>Inferred profile changes require approval. Direct commands can change memory immediately. Keep sensitive information out of chats.</p></dialog>
   <div id="status" role="status"></div>
   <script src="./assets/ui.min.js"></script>
+  <script src="./assets/auth.js"></script>
   <script src="./realtime.js"></script>
   <script>
     "use strict";
@@ -108,18 +133,9 @@
       $("status").textContent=s;
       if(s)notice=setTimeout(()=>$("status").textContent="",6500);
     }
-    {
-      const fragment = new URLSearchParams(location.hash.slice(1));
-      const query = new URLSearchParams(location.search);
-      if (location.hash || location.search) {
-        history.replaceState(null, "", location.pathname);
-        if (fragment.has("error") || query.has("error") || fragment.has("error_code") || query.has("error_code"))
-          tell("This link is invalid or expired. Request a new confirmation email.");
-        else if (fragment.get("type") === "signup" && fragment.has("access_token"))
-          tell("Email confirmed. Sign in below to open your workspace.");
-        else tell("Sign in below to continue.");
-      }
-    }
+    const callback=new URLSearchParams(location.hash.slice(1));
+    const queryArgs=new URLSearchParams(location.search);
+    if(location.hash||location.search)history.replaceState(null,"",location.pathname);
     let stream = null, connected = false;
     async function watchReplies(uid) {
       if (!uid || !window.EazNRealtime) return;
@@ -153,6 +169,10 @@
     }
     function clearSession() {
       seq++;
+      active=null;
+      activeId="";
+      $("passwordSettings").open=false;
+      $("deviceHint").textContent="Your session stays in this tab";
       searchText.clear();showPrompts("personal");
       $("feed").removeAttribute("data-id");
       document.querySelectorAll('dialog[open]').forEach(d=>d.close());
@@ -225,44 +245,174 @@
         tell(x.message);
       }
     };
-    $("auth").onsubmit = act(async (e) => {
-      try {
-      const create = !$("signup").hidden,
-        email = $("email").value.trim(),
-        password = $("pass").value;
-      $("pass").value = "";
-      const data = await api(
-        "/auth/v1/" + (create ? "signup" : "token?grant_type=password"),
-        "POST",
-        { email, password },
-      );
-      if (!data.access_token) {
-        if(create) switchMode(false);
-        return tell("Check your email for confirmation, then sign in here.");
-      }
-      version++;
-      token = data.access_token;
-      watchReplies(data.user?.id);
-      $("who").textContent = email;
-      personalize("");
-      $("login").hidden = true;
-      $("desk").hidden = $("logout").hidden = false;
-      await Promise.all([refresh(), loadMemory()]);
-      } finally { $("enter").disabled=$("signup").disabled=false; }
-    });
-    $("logout").onclick = async () => {
-      const t = token;
-      clearSession();
-      try {
-        const r = await fetch(base + "/auth/v1/logout?scope=local", {
-          method: "POST",
-          headers: { apikey: key, Authorization: "Bearer " + t },
-        });
-        if (!r.ok) throw Error();
-      } catch {
-        tell("Local session cleared. Server sign-out could not be verified.");
-      }
+    const deviceKey="eazn-device-v1";
+    let active=null,activeId="",recovery=null,device=null,working=false;
+    function authClient(keep=false,refresh=true){
+      return new EazNAuth({
+        url:base+"/auth/v1",headers:{apikey:key},
+        storageKey:keep?deviceKey:"eazn-temp-"+crypto.randomUUID(),
+        persistSession:keep,autoRefreshToken:refresh,detectSessionInUrl:false,flowType:"implicit"
+      });
+    }
+    const ok=({data,error})=>{if(error)throw error;return data};
+    function showGate(id,title,hint){
+      for(const form of ["auth","recover","reset"])$(form).hidden=form!==id;
+      $("switchRow").hidden=id!=="auth";$("backLogin").hidden=id==="auth";
+      $("deviceHint").textContent=id==="auth"?"Your session stays in this tab":"Use a password unique to EazN";
+      if(id==="auth")switchMode(false);
+      else {$("authTitle").textContent=title;$("authHint").textContent=hint}
+    }
+    function observe(client){
+      client.onAuthStateChange((event,session)=>{
+        if(active!==client)return;
+        if(event==="SIGNED_OUT"||session?.user?.id && session.user.id!==activeId){
+          clearSession();showGate("auth");tell("Your session ended. Sign in again.");return;
+        }
+        if(session?.access_token && session.access_token!==token){
+          token=session.access_token;
+          stream?.setAuth(token).catch(()=>{connected=false});
+        }
+      });
+    }
+    async function enterDesk(client,session){
+      if(!session?.user?.id||!session.access_token)throw Error("Sign in again to continue.");
+      version++;active=client;activeId=session.user.id;token=session.access_token;
+      $("who").textContent=session.user.email||"";
+      $("login").hidden=true;$("desk").hidden=$("logout").hidden=false;
+      personalize("");watchReplies(activeId);
+      try{await Promise.all([refresh(),loadMemory()])}catch(e){tell(e.message)}
+    }
+    async function endSession(client){
+      if(!client)return;
+      try{const {error}=await client.signOut({scope:"local"});if(error)throw error}
+      catch{
+        if(client===device)try{localStorage.removeItem(deviceKey)}catch{}
+        tell("Signed out here. Server sign-out could not be verified.");
+      }finally{await client.stopAutoRefresh()}
+    }
+    function formHandler(id,run){
+      const form=$(id);
+      form.onsubmit=act(async()=>{
+        if(working)return;
+        working=true;
+        form.setAttribute("aria-busy","true");
+        const controls=[...form.querySelectorAll("button"),$("mode"),$("backLogin"),$("logout")];
+        controls.forEach(b=>b.disabled=true);
+        try{await run()}finally{
+          working=false;controls.forEach(b=>b.disabled=false);
+          form.removeAttribute("aria-busy");
+        }
+      })
+    }
+    $("rememberDevice").onchange=()=>$("deviceHint").textContent=$("rememberDevice").checked?"Use this only on a trusted personal device":"Your session stays in this tab";
+    $("forgot").onclick=()=>{
+      tell("");$("pass").value="";$("recoveryEmail").value=$("email").value;
+      showGate("recover","Reset your password","Enter your account email and we’ll send you a reset link.");
+      $("recoveryEmail").focus()
     };
+    $("backLogin").onclick=()=>{
+      const temp=recovery;recovery=null;
+      $("reset").reset();showGate("auth");if(temp)endSession(temp);
+    };
+    formHandler("auth",async()=>{
+      const email=$("email").value.trim(), password=$("pass").value;
+      const create=!$("signup").hidden,keep=!create&&$("rememberDevice").checked;
+      $("pass").value="";
+      if(keep){
+        try{localStorage.setItem("eazn-check","1");localStorage.removeItem("eazn-check")}
+        catch{throw Error("Storage is blocked. Uncheck Stay signed in to use this tab only.")}
+      }
+      const client=keep?device:authClient(false,false);
+      if(!keep)observe(client);
+      const result=create?await client.signUp({email,password}):await client.signInWithPassword({email,password});
+      const data=ok(result);
+      if(!data.session){switchMode(false);return tell("Check your email for confirmation, then sign in here.")}
+      await client.startAutoRefresh();
+      await enterDesk(client,data.session);
+    });
+    $("logout").onclick=async()=>{
+      const prior=active; clearSession();showGate("auth");
+      await endSession(prior);
+    };
+    formHandler("recover",async()=>{
+      const email=$("recoveryEmail").value.trim();
+      const client=authClient(false,false);
+      const {error}=await client.resetPasswordForEmail(email);
+      if(error&&error.status!==400)throw error;
+      $("email").value=email;
+      showGate("recover","Check your inbox","If an account exists for that email, you’ll receive a link to set a new password. Check your spam folder too.");
+      $("recover").hidden=true;
+    });
+    function validateNew(a,b){
+      const password=$(a).value;
+      if(password!==$(b).value)throw Error("The new passwords don’t match.");
+      if(password.trim().length<8)throw Error("Use at least 8 characters.");
+      return password;
+    }
+    formHandler("change",async()=>{
+      const password=validateNew("nextPass","repeatPass"),current=$("current").value;
+      if(password===current)throw Error("Choose a password different from your current one.");
+      const previous=active,email=$("who").textContent;
+      const verifier=authClient(false,false);
+      $("current").value="";
+      try{
+        const {data,error}=await verifier.signInWithPassword({email,password:current});
+        if(error||!activeId||previous!==active||data.session?.user.id!==activeId)
+          throw Error("Couldn’t verify your current password. Check it and try again.");
+        ok(await verifier.updateUser({password,current_password:current}));
+      }finally{await endSession(verifier)}
+      clearSession();showGate("auth");$("email").value=email;
+      await endSession(previous);
+      tell("Password changed. Sign in with your new password.");
+    });
+    formHandler("reset",async()=>{
+      const password=validateNew("resetPass","repeatReset");
+      if(!recovery)throw Error("Request a new reset link.");
+      const client=recovery;
+      const {error}=await client.updateUser({password});
+      if(error){if(error.status===401||error.status===403)return expired();throw error}
+      recovery=null;$("reset").reset();
+      await endSession(client);showGate("auth");
+      tell("Password reset. Sign in with your new password.");
+    });
+    function expired(){
+      recovery=null;$("reset").reset();
+      showGate("recover","Request a fresh link","This link is invalid or expired. Enter your email for another password reset.");
+    }
+    async function boot(){
+      const type=callback.get("type"),problem=callback.has("error")||queryArgs.has("error")||callback.has("error_code")||queryArgs.has("error_code");
+      const access_token=callback.get("access_token"),refresh_token=callback.get("refresh_token");
+      for(const key of [...callback.keys()])callback.delete(key);
+      device=authClient(true);observe(device);
+      if(problem){
+        if(type==="recovery")expired();else tell("This link is invalid or expired. Request a fresh link.");
+        return;
+      }
+      if(type==="signup"&&access_token){tell("Email confirmed. Sign in below to open your workspace.");return}
+      if(type==="recovery"){
+        if(!access_token||!refresh_token)return expired();
+        showGate("reset","Checking reset link…","Please wait.");$("reset").hidden=true;$("backLogin").hidden=true;
+        try{
+          const client=authClient(false,false);
+          const {user}=ok(await client.setSession({access_token,refresh_token}));
+          if(!user?.email)throw Error();
+          recovery=client;
+          showGate("reset","Set a new password","Reset the password for "+user.email+".");
+          $("email").value=user.email;$("resetPass").focus();
+        }catch{expired()}
+        return;
+      }
+      if(access_token||queryArgs.has("code"))return tell("Sign in below to continue.");
+      let saved=false;try{saved=!!localStorage.getItem(deviceKey)}catch{}
+      if(!saved)return;
+      $("auth").hidden=$("switchRow").hidden=true;
+      $("authHint").textContent="Opening your workspace…";
+      const {session}=ok(await device.getSession());
+      if(!session)return showGate("auth");
+      const {data,error}=await device.getUser();
+      if(error||data.user?.id!==session.user.id)return showGate("auth");
+      showGate("auth");await enterDesk(device,session);
+    }
     const bubble = (parent, s, cls = "") => {
       const el = document.createElement("article");
       el.textContent = s;
@@ -385,6 +535,9 @@
     const all=q=>document.querySelectorAll(q);
     function ico(name){const i=document.createElement('i');i.dataset.lucide=name;return i}
     function switchMode(create){
+      $("accessOptions").hidden=create;
+      $("rememberDevice").checked=false;
+      $("deviceHint").textContent="Your session stays in this tab";
       $("signup").hidden=!create;$("enter").hidden=create;
       $("authTitle").textContent=create?"Create your account":"Welcome back";
       $("authHint").textContent=create?"Start your personal EazN workspace.":"Sign in to your EazN workspace.";
@@ -394,7 +547,7 @@
       $("pass").placeholder=create?"At least 8 characters":"Enter your password";
       $("pass").value="";$("pass").type="password";revealIcon();tell("");
     }
-    $("auth").addEventListener("submit",()=>{$("enter").disabled=$("signup").disabled=true;});
+
     $("mode").onclick=()=>switchMode($("signup").hidden);
     function revealIcon(){
       const hide=$("pass").type==="text";
@@ -519,6 +672,9 @@
     }
     icons();
 
+    $("settings").addEventListener("close",()=>{$("change").reset();$("passwordSettings").open=false});
     window.addEventListener("pagehide", clearSession);
+    window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
+    boot().catch(()=>{showGate("auth");tell("Please sign in again.")});
   </script>
 </body></html>

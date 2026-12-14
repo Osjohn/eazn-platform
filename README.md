@@ -6,9 +6,13 @@ The sign-in page is public. Conversations and preferences require an account. Si
 
 EazN helps people turn notes into tasks, draft text and ask follow-up questions. A user can save a preferred name or communication style once and start a fresh conversation without carrying over the last conversation's messages.
 
-![Private chat and memory controls with synthetic data](docs/screenshots/conversation.png)
+![Personal workspace with synthetic data](docs/screenshots/conversation.png)
 
 *Offline browser test with a simulated response. [Sign-in screen](docs/screenshots/signin.png) · [Test evidence](docs/VERIFICATION.md)*
+
+## Workspace
+
+Switch between My day and Team tasks to draft prompts from your notes. Search recent conversations, review saved preferences, switch themes or copy formatted replies. Regeneration submits a new request.
 
 ## What works
 
@@ -42,7 +46,7 @@ Use an empty Supabase sandbox and a private n8n project. The files here are port
 1. Review [the architecture](docs/ARCHITECTURE.md). Apply [the migration](database/001_private_prototype.sql) once as the sandbox database owner. Then apply [memory commands](database/002_memory_commands.sql) once. Then apply [contextual memory](database/003_contextual_memory.sql), [profile responses](database/004_profile_responses.sql) and [reply signals](database/005_reply_signals.sql) in order. Run [context tests](tests/context.sql), [isolation tests](tests/isolation.sql) and [memory tests](tests/memory.sql) **before** posting messages. Do not apply the baseline over an existing deployment.
 2. The migration creates an unprivileged, login-disabled role named `eazn_memory`. Use a secure administrative session to enable LOGIN and set a strong password privately (for example, in psql use `\password eazn_memory` and then `ALTER ROLE eazn_memory LOGIN;`). Keep the password out of SQL history and Git. Use the project's session pooler, database postgres, port 5432, username `eazn_memory.<project-ref>`, required SSL and the provider CA in n8n. Keep certificate validation enabled. Confirm the role's search path resolves `eazn_private.conversations`.
 3. Import [01 · editor chat](workflows/eazn-central-ai.json) or [02 · authenticated worker](workflows/eazn-multi-user.json) using n8n's **Import from File**. Bind the restricted Postgres credential on each database node and a Gemini credential on the model. Check model availability. Keep public chat off. See [editor tests](docs/PHASE1-IMPORT-TEST.md).
-4. For workflow 02, copy [frontend/index.html](frontend/index.html) to the ignored `frontend/local.html`. Keep realtime.js alongside the HTML. Replace all three occurrences of `project.example.invalid` with the sandbox hostname, preserving HTTPS and WSS schemes. Replace any remaining `https://project.example.invalid` with the sandbox Supabase URL and replace `YOUR_PUBLISHABLE_KEY` with its publishable client key. Never put a service-role key, SMTP password or database password in the frontend.
+4. For workflow 02, copy [frontend/index.html](frontend/index.html) to the ignored `frontend/local.html`. Keep realtime.js and the assets directory alongside the HTML. Replace all three occurrences of `project.example.invalid` with the sandbox hostname, preserving HTTPS and WSS schemes. Replace any remaining `https://project.example.invalid` with the sandbox Supabase URL and replace `YOUR_PUBLISHABLE_KEY` with its publishable client key. Never put a service-role key, SMTP password or database password in the frontend.
 5. In the frontend directory run `python -m http.server 3000 --bind 127.0.0.1`. Open `http://127.0.0.1:3000/local.html`. Configure that exact sandbox confirmation redirect in Supabase, use a permitted test address, confirm the email and sign in. External confirmation delivery depends on verified SMTP.
 6. Save a test preference. Start **Execute workflow** on 02 immediately before sending one test message. Expect a reply after the next refresh. Repeat for each editor test. See [recovery guidance](docs/DECISIONS.md) for missed notifications.
 

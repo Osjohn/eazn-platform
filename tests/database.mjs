@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 const db = new PGlite();
 try {
   await db.exec(`
+    create publication supabase_realtime;
     create role authenticated;
     create role anon;
     create schema auth;
@@ -14,7 +15,7 @@ try {
     $$;
     grant usage on schema auth to authenticated;
   `);
-  for (const path of ['database/001_private_prototype.sql', 'database/002_memory_commands.sql', 'tests/isolation.sql', 'tests/memory.sql']) {
+  for (const path of ['database/001_private_prototype.sql', 'database/002_memory_commands.sql', 'database/003_contextual_memory.sql', 'database/004_profile_responses.sql', 'database/005_reply_signals.sql', 'tests/isolation.sql', 'tests/memory.sql', 'tests/context.sql']) {
     await db.exec(readFileSync(path, 'utf8'));
     console.log(path, 'passed');
   }

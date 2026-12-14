@@ -11,6 +11,8 @@ def fake_api(route):
     request = route.request
     path = request.url.split("?")[0]
     assert path.startswith("https://project.example.invalid/")
+    if path.endswith("/realtime.js"):
+        return route.fulfill(path=root / "frontend/realtime.js", content_type="application/javascript")
     data = []
     if "token" in path:
         data = {"access_token": "simulated"}

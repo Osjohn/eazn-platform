@@ -1,5 +1,11 @@
 # Changelog
 
+## Hosted chat milestone
+
+- Activated the multi-user worker and verified automatic responses. The separate editor workflow remains private.
+- Added conversational profile review, same-chat approval and removal with context reset.
+- Added account-scoped reply signals, animated waiting feedback and polling recovery. The bundled Realtime client is @supabase/realtime-js 2.120.0.
+
 ## Unreleased · 14 December 2026
 
 - Hosted the beta at [eazn.com.ng](https://eazn.com.ng/) and changed the default signup return address from localhost to HTTPS.

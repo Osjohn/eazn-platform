@@ -6,7 +6,7 @@
   />
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://project.example.invalid; base-uri 'none'; form-action 'none'"
+    content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src https://project.example.invalid wss://project.example.invalid; base-uri 'none'; form-action 'none'"
   />
   <title>EazN · Personal workspace</title>
   <style>
@@ -147,6 +147,13 @@
         padding: 16px;
       }
     }
+    .thinking { display:flex; align-items:center; gap:5px; width:fit-content; color:#abdcd9; font-size:14px; }
+    .thinking i { width:6px; height:6px; border-radius:50%; background:#6ce5d5; animation: pulse 1.25s ease-in-out infinite; }
+    .thinking i:first-child { margin-left:5px }
+    .thinking i:nth-child(2) { animation-delay:.16s }
+    .thinking i:nth-child(3) { animation-delay:.32s }
+    @keyframes pulse { 0%,65%,100% { opacity:.45; transform:translateY(0) } 32% { opacity:1; transform:translateY(-4px) } }
+    @media (prefers-reduced-motion:reduce) { .thinking i { animation:none } }
   </style>
   <main>
     <header>
@@ -207,9 +214,7 @@
           ><button class="primary" id="queue">Send message</button>
         </form>
         <small
-          >Messages are stored in Supabase. Automatic replies require workflow
-          02 to be active. During private testing, start the test listener
-          before sending a message. Your request, profile, saved preferences and
+          >Messages are stored in Supabase. Replies appear automatically. Your request, profile, saved preferences and
           up to eight recent exchanges in this chat go to Gemini. Operators can
           inspect execution logs. Use test data only.</small
         >
@@ -246,6 +251,7 @@
       </aside>
     </div>
   </main>
+  <script src="./realtime.js"></script>
   <script>
     "use strict";
     const $ = (id) => document.getElementById(id),
@@ -269,7 +275,43 @@
         else tell("Sign in below to continue.");
       }
     }
+    let stream = null, connected = false;
+    async function watchReplies(uid) {
+      if (!uid || !window.EazNRealtime) return;
+      const session = version;
+      try {
+        const socket = new window.EazNRealtime(base.replace("https:", "wss:") + "/realtime/v1", {
+          params: { apikey: key },
+          accessToken: async () => session === version ? token : null,
+        });
+        stream = socket;
+        const valid = () => session === version && socket === stream;
+        const receive = () => {
+          if (valid()) refresh().catch(retry);
+        };
+        await socket.setAuth(token);
+        if (!valid()) return;
+        socket.channel("eazn-replies")
+          .on("postgres_changes", { event:"INSERT", schema:"public", table:"eazn_reply_signals", filter:"user_id=eq."+uid }, receive)
+          .on("postgres_changes", { event:"UPDATE", schema:"public", table:"eazn_reply_signals", filter:"user_id=eq."+uid }, receive)
+          .subscribe(state => {
+            if (!valid()) return;
+            connected = state === "SUBSCRIBED";
+            if (connected) receive();
+            else if ($("queue").disabled) retry();
+          });
+      } catch { connected = false; }
+    }
+    function retry() {
+      clearTimeout(timer);
+      if (token) timer = setTimeout(() => refresh().catch(retry), 1800);
+    }
     function clearSession() {
+      seq++;
+      connected = false;
+      const old = stream;
+      stream = null;
+      if (old) old.disconnect().catch(() => {});
       version++;
       clearTimeout(timer);
       token = "";
@@ -343,6 +385,7 @@
         return tell("Check your email for confirmation, then sign in here.");
       version++;
       token = data.access_token;
+      watchReplies(data.user?.id);
       $("who").textContent = email;
       $("login").hidden = true;
       $("desk").hidden = $("logout").hidden = false;
@@ -389,13 +432,14 @@
       feed.replaceChildren();
       for (const r of rows.reverse().filter((r) => r.thread_id === thread)) {
         bubble(feed, r.prompt, "mine");
-        bubble(
-          feed,
-          r.reply ||
-            (r.attempts >= 3 && Date.now() - Date.parse(r.claimed_at) > 300000
-              ? "Processing failed. Send again."
-              : "Message queued. Waiting for EazN…"),
-        );
+        if (r.reply) bubble(feed,r.reply);
+        else if (r.attempts >= 3 && Date.now() - Date.parse(r.claimed_at) > 300000)
+          bubble(feed,"Processing failed. Send again.");
+        else {
+          const el = bubble(feed, Date.now() - Date.parse(r.created_at) > 30000
+            ? "Still waiting for a reply" : "EazN is thinking", "thinking");
+          for (let i = 0; i < 3; i++) el.append(document.createElement("i"));
+        }
       }
       if (!feed.children.length)
         bubble(
@@ -409,7 +453,7 @@
           (r.attempts < 3 || Date.now() - Date.parse(r.claimed_at) < 300000),
       );
       $("queue").disabled = pending;
-      if (pending) timer = setTimeout(act(refresh), 5000);
+      if (pending) timer = setTimeout(() => refresh().catch(retry), connected ? 4500 : 1500);
     }
     $("threads").onchange = act(() => {
       thread = $("threads").value;

@@ -258,3 +258,10 @@ html,body{min-height:100%;margin:0}
 .providerCard p{margin-bottom:0}
 .providerCard button{background:var(--surface);color:var(--ink);border:1px solid var(--line);padding:9px 14px;margin-top:12px;border-radius:10px;font-weight:600}
 #googleLink{display:block;color:var(--main);margin-top:14px;font-weight:650}
+#googleReads{margin-top:16px;border-block:1px solid var(--line);padding:14px 0}
+#googleReads h3{font-size:15px;margin:0}
+#googleReads button{font-size:13px}
+#googleReads button:disabled{opacity:.55;cursor:default}
+#readResults{list-style:none;padding:0;margin:0}
+#readResults li{background:var(--surface);padding:12px;border-radius:12px;margin-top:10px;overflow-wrap:anywhere;font-size:14px;line-height:1.45}
+#readResults p{white-space:pre-line}

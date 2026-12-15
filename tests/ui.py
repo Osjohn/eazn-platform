@@ -71,6 +71,8 @@ with sync_playwright() as pw:
     if action=='read':assert payload['ticket']=='one-time'
     elif action=='reuse':assert payload['pass']=='opaque-placeholder' and payload['service']=='gmail'
     service=payload['service']
+    if payload.get('options',{}).get('sender')=='LinkedIn':
+     assert payload['options']['count']==10 and payload['options']['filter']=='recent'
     items=[dict(title='<img src=x>Example',text='Private preview',date='1800000000000',**{'from':'Test'})] if service=='gmail' else [dict(title='Demo',start={'date':'2027-01-01'},end={'date':'2027-01-02'})]
     data=dict(service=service,items=items)
     if service=='gmail' and action=='read':
@@ -104,7 +106,7 @@ with sync_playwright() as pw:
    expect(page.locator('#readResults')).to_be_empty()
    expect(page.locator('#googleAction')).to_have_text('Disconnect')
   page.click('#settings .close')
-  for prompt,kind,num,sender in [('Show me my latest 10 emails.','recent',10,''),('Summarize emails I received today.','today',25,''),('Find emails from David last week.','last',25,'David')]:
+  for prompt,kind,num,sender in [('show my most recent 10 mails from linkedln','recent',10,'LinkedIn'),('Show me my latest 10 emails.','recent',10,''),('Summarize emails I received today.','today',25,''),('Find emails from David last week.','last',25,'David')]:
    original=len(rows)
    page.fill('#message',prompt)
    page.click('#queue')

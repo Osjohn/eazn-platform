@@ -55,16 +55,30 @@ with sync_playwright() as pw:
   from draft_steps import check_drafts; check_drafts(page)
   page.click('[aria-label="Copy response"]');page.wait_for_selector('.lucide-check')
   page.click('[aria-label="Regenerate response"]');page.wait_for_selector('#feed article:nth-child(4)')
-  page.click('.memory');page.fill('#alias','Riley');page.click('#profile button')
+  page.click('.memory')
   from playwright.sync_api import expect
+  expect(page.locator('#alias')).to_have_value('Alex');page.fill('#alias','Riley');page.click('#profile button');expect(page.locator('#status')).to_have_text('Name saved.')
   page.click('#connections summary')
   expect(page.locator('#googleState')).to_have_text('Unavailable')
   def mock_status(route):
-   assert route.request.post_data_json=={'action':'status'}
-   route.fulfill(json={'ready':True,'connected':False},headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*,authorization'})
+   payload=route.request.post_data_json
+   action=payload['action']
+   if action in ('review','confirm'):assert payload['ticket']=='one-time'
+   data={'status':dict(ready=True,connected=False),'start':dict(ticket='one-time',url='https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=https://project.example.invalid/functions/v1/google-oauth-callback'),'review':dict(review='fixture@example.org'),'confirm':dict(connected=True,email='fixture@example.org'),'disconnect':dict(ready=True,connected=False)}[action]
+   route.fulfill(json=data,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*,authorization'})
   page.route('**/functions/v1/google-connection',mock_status)
   page.click('#googleAction')
   expect(page.locator('#googleAction')).to_have_text('Connect Google')
+  page.click('#googleAction')
+  expect(page.locator('#googleLink')).to_be_visible()
+  page.click('#googleAction')
+  expect(page.locator('#googleInfo')).to_contain_text('fixture@example.org')
+  expect(page.locator('#googleLink')).to_be_hidden()
+  page.click('#googleAction')
+  expect(page.locator('#googleState')).to_have_text('Connected')
+  page.once('dialog',lambda d:d.accept())
+  page.click('#googleAction')
+  expect(page.locator('#googleState')).to_have_text('Not connected')
   page.click('#connections summary')
   expect(page.locator('#googleState')).to_have_text('Not checked')
   page.fill('#topic','Style');page.fill('#fact','Simple');page.click('#memory button');page.wait_for_selector('#facts button')

@@ -1,0 +1,6 @@
+[functions.google-connection]
+# The handler validates the bearer token with Supabase Auth.
+verify_jwt = false
+[functions.google-oauth-callback]
+# Google redirects here without a Supabase token.
+verify_jwt = false

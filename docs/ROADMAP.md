@@ -29,3 +29,9 @@ This table tracks the original repository workstreams. Some workstreams overlap.
 Select Draft email or Plan event under a reply. Review the edited content and choose Google or Microsoft 365. Opening a provider includes the reviewed fields in a URL, which can remain in history. Avoid sensitive content. Verify the destination account and the populated fields before sending or saving. Closing the review discards the local form. The original chat stays in history.
 
 Offline browser tests intercept the handoff. Live provider rendering remains unverified. No mailbox access, availability checks, invitations or automatic writes are enabled. Future direct access requires individual consent and a separate connection per user. Start with Google, then Microsoft 365.
+
+## Google identity testing
+
+Apply database/006_google_identity.sql once. Access to both tables is limited to the backend. RLS deliberately has no client policies. Deploy both functions with the shared module. The callback accepts Google's public redirect. The connection handler verifies the bearer token via Supabase Auth before accessing records. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Edge Function Secrets. Register the deployed google-oauth-callback URL as the redirect.
+
+The original tab holds a temporary proof in memory. The user confirms the verified email before a link is saved. Requests expire after ten minutes and stale rows are cleared at the next connection start. Disconnect removes the local link. No Google tokens are persisted. This does not sign users into EazN or authorize mailbox or calendar operations. Run node tests/google.mjs and the browser suites with synthetic accounts. Real Google verification requires a designated tester.

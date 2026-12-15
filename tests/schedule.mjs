@@ -13,3 +13,9 @@ const result=view.summarize([event(0,60),event(30,90),event(40,45),event(90,120)
 assert.equal(result.overlaps.size,3);
 assert.match(result.lines[1],/^2h /);
 console.log('Calendar routing, dates, nested overlaps, free and all-day exclusions passed');
+const query='Do I have any conflicting meetings tomorrow?';
+assert.equal(view.parse(query),'tomorrow');
+assert.equal(view.conflictsOnly(query),true);
+assert.equal(view.conflictsOnly('Show my schedule tomorrow'),false);
+assert.equal(view.meetingTime(new Date(2026,11,16,10),new Date(2026,11,16,11)),'Dec 16, 2026, 10:00 AM – 11:00 AM');
+assert.equal(view.meetingTime(new Date(2026,11,16,23),new Date(2026,11,17,1)),'Dec 16, 2026, 11:00 PM – Dec 17, 2026, 1:00 AM');

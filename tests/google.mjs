@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createGoogle} from '../supabase/functions/_shared/google.js';
 const origin='https://eazn.com.ng', base='https://example.invalid';
 const {connection,callback}=createGoogle(k=>({SUPABASE_URL:base,SUPABASE_SERVICE_ROLE_KEY:'fixture',GOOGLE_CLIENT_ID:'test.apps.googleusercontent.com',GOOGLE_CLIENT_SECRET:'fixture'}[k]));
+let query;
 let granted='',subject='google-user',reads=0;
 let rows=[],links=[],verified=false;
 globalThis.fetch=async (url,options)=>{
@@ -17,7 +18,7 @@ globalThis.fetch=async (url,options)=>{
   assert.equal(options.headers.Authorization,'Bearer fake');
   reads++;
   if(u.pathname.endsWith('/messages')){
-   assert.deepEqual(u.searchParams.getAll('labelIds'),['INBOX','UNREAD']);
+   query=u.searchParams;
    return json({messages:[{id:'example'}]});
   }
   if(u.pathname.endsWith('/messages/example')){
@@ -85,8 +86,25 @@ for(const service of ['gmail','calendar']){
  rows[0].expires_at=expiry;
  assert.equal(before,reads);
  const result=await request('read',ticket);
+ if(service==='gmail')assert.deepEqual(query.getAll('labelIds'),['INBOX']);
  assert.equal(result.items[0].title,service==='gmail'?'Test':'Meeting');
  assert.equal(rows.length,0);
  assert.ok((await request('read',ticket)).pending);
 }
 console.log('Read-only scopes, identity matching, encrypted storage, expiry and replay passed');
+const now=Math.floor(Date.now()/1000);
+for(const filter of ['recent','unread','important','today','week','last']){
+ const options={filter,count:10,after:now-86400,before:now,sender:filter==='last'?'David':''};
+ const request=async(action,ticket)=>(await connection(new Request(base,{method:'POST',headers:{origin,authorization:'Bearer one'},body:JSON.stringify({action,ticket,service:'gmail',options})}))).json();
+ const {url,ticket}=await request('start');
+ const params=new URL(url).searchParams;
+ granted=params.get('scope');
+ assert.equal((await callback(new Request(base+'?code=demo&state='+params.get('state')))).status,200);
+ const result=await request('read',ticket);
+ assert.equal(result.items.length,1);
+ assert.equal(query.get('maxResults'),'10');
+ assert.deepEqual(query.getAll('labelIds'),['unread','important'].includes(filter)?['INBOX',filter.toUpperCase()]:['INBOX']);
+ if(['today','week','last'].includes(filter))assert.equal(query.get('q'),(filter==='last'?'from:"David" ':'')+'after:'+(now-86401)+' before:'+now);
+ else assert.equal(query.get('q'),null);
+}
+console.log('Gmail label, count, date and sender queries passed');

@@ -265,3 +265,10 @@ html,body{min-height:100%;margin:0}
 #readResults{list-style:none;padding:0;margin:0}
 #readResults li{background:var(--surface);padding:12px;border-radius:12px;margin-top:10px;overflow-wrap:anywhere;font-size:14px;line-height:1.45}
 #readResults p{white-space:pre-line}
+#mailOptions{min-width:0;padding:12px;margin:15px 0 0;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+#mailOptions legend{font-size:14px;font-weight:700;padding:0 6px}
+.mailRow{display:grid;grid-template-columns:minmax(0,1fr) 80px;gap:12px}
+#mailOptions :is(input,select){width:100%;box-sizing:border-box;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px;margin:5px 0 12px;min-height:40px;font:inherit}
+#mailOptions .mailCheck{display:flex;align-items:center;gap:9px}
+#mailOptions #mailSummary{margin:0;width:17px;height:17px;min-height:0;accent-color:var(--main)}
+#readResults .mailDigest{white-space:pre-line;border-left:3px solid var(--main)}

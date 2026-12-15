@@ -21,7 +21,7 @@ async function protect(secret,row,value,open=false){
  const data=await crypto.subtle.encrypt(params,key,bytes(value));
  return btoa(String.fromCharCode(...iv,...new Uint8Array(data)));
 }
-async function preview(service,token){
+async function preview(service,token,options={}){
  const get=async url=>{
   const res=await http(url,{headers:{Authorization:'Bearer '+token}});
   if(!res.ok)throw Error('Google read failed');
@@ -29,12 +29,31 @@ async function preview(service,token){
  };
  if(service==='gmail'){
   const base='https://gmail.googleapis.com/gmail/v1/users/me/messages';
-  const result=await get(base+'?labelIds=INBOX&labelIds=UNREAD&maxResults=5&fields=messages(id)');
-  return Promise.all((result.messages||[]).slice(0,5).map(async ({id})=>{
-   const m=await get(base+'/'+encodeURIComponent(id)+'?format=metadata&metadataHeaders=From&metadataHeaders=Subject&fields=snippet,internalDate,payload(headers)');
-   const header=name=>m.payload?.headers?.find(h=>h.name.toLowerCase()===name)?.value||'';
-   return {title:header('subject')||'(No subject)',from:header('from'),text:(m.snippet||'').slice(0,240),date:m.internalDate};
-  }));
+  const {filter='recent',count=5,sender='',after,before}=options;
+  if(!['recent','unread','today','week','important','last'].includes(filter) ||
+    !Number.isInteger(count)||count<1||count>25||typeof sender!=='string'||
+    !/^[\p{L}\p{M}\d ._@+'’-]{0,100}$/u.test(sender))throw Error('Invalid inbox options');
+  const params=new URLSearchParams({labelIds:'INBOX',maxResults:String(count),fields:'messages(id),nextPageToken'});
+  if(filter==='unread'||filter==='important')params.append('labelIds',filter.toUpperCase());
+  const q=[];
+  if(sender.trim())q.push('from:"'+sender.trim()+'"');
+  if(['today','week','last'].includes(filter)){
+   if(!Number.isSafeInteger(after)||!Number.isSafeInteger(before)||before<=after||
+      before-after>8*86400||Math.abs(Date.now()/1000-after)>16*86400)throw Error('Invalid dates');
+   q.push('after:'+(after-1),'before:'+before);
+  }
+  if(q.length)params.set('q',q.join(' '));
+  const result=await get(base+'?'+params);
+  const ids=(result.messages||[]).slice(0,count);
+  const items=[];
+  for(let i=0;i<ids.length;i+=5){
+   items.push(...await Promise.all(ids.slice(i,i+5).map(async ({id})=>{
+    const m=await get(base+'/'+encodeURIComponent(id)+'?format=metadata&metadataHeaders=From&metadataHeaders=Subject&fields=snippet,internalDate,labelIds,payload(headers)');
+    const header=name=>m.payload?.headers?.find(h=>h.name.toLowerCase()===name)?.value||'';
+    return {title:header('subject')||'(No subject)',from:header('from'),text:(m.snippet||'').slice(0,300),date:m.internalDate,unread:m.labelIds?.includes('UNREAD')||false};
+   })));
+  }
+  return {items:items.sort((a,b)=>Number(b.date)-Number(a.date)),more:!!result.nextPageToken};
  }
  if(service!=='calendar')throw Error();
  const now=Date.now();
@@ -68,7 +87,7 @@ export function createGoogle(env){
    if(!auth.ok)return json({},401);
    const {id}=await auth.json();
    if(!id)return json({},401);
-   const {action,ticket,service='identity'}=await req.json();
+   const {action,ticket,service='identity',options}=await req.json();
    if(!['identity','gmail','calendar'].includes(service))return json({},400);
    const mine={user_id:'eq.'+id};
    if(action==='disconnect'){
@@ -84,7 +103,8 @@ export function createGoogle(env){
        expires_at:'gt.'+new Date().toISOString(),subject:'eq.'+link.subject},'DELETE');
      if(!row)return json({pending:true});
      const token=await protect(client_secret,row,row.sealed,true);
-     return json({service,items:await preview(service,token)});
+     const data=await preview(service,token,options);
+     return json(service==='gmail'?{service,...data}:{service,items:data});
     }
     if(action!=='start')return json({},400);
    }else if(link)return json({connected:true,email:link.email});

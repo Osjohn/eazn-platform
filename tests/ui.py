@@ -95,6 +95,23 @@ with sync_playwright() as pw:
    page.click('#endPreview')
    expect(page.locator('#readResults')).to_be_empty()
    expect(page.locator('#googleAction')).to_have_text('Disconnect')
+  page.click('#settings .close')
+  for prompt,kind,num,sender in [('Show me my latest 10 emails.','recent',10,''),('Summarize emails I received today.','today',25,''),('Find emails from David last week.','last',25,'David')]:
+   original=len(rows)
+   page.fill('#message',prompt)
+   page.click('#queue')
+   expect(page.locator('#googleLink')).to_be_visible()
+   assert page.input_value('#mailFilter')==kind and page.input_value('#mailCount')==str(num)
+   assert page.input_value('#mailFrom')==sender
+   page.click('#googleAction')
+   expect(page.locator('#readResults')).to_contain_text('Private preview')
+   assert len(rows)==original
+   if kind=='today':expect(page.locator('.mailDigest')).to_contain_text('Summary')
+   page.click('#settings .close')
+   expect(page.locator('#readResults')).to_be_empty()
+  page.click('.memory')
+  page.click('#connections summary')
+  expect(page.locator('#googleAction')).to_have_text('Disconnect')
   page.once('dialog',lambda d:d.accept())
   page.click('#googleAction')
   expect(page.locator('#googleState')).to_have_text('Not connected')

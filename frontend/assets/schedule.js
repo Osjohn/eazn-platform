@@ -34,6 +34,82 @@ const scheduleView=(()=>{
     }
     return gaps;
   }
+  // Keep the user's selection local. Only the date window goes to Google.
+  function focus(input){
+    let s=input.trim().toLowerCase().replace(/’/g,"'").replace(/[?.!,]+$/,"").replace(/\s+/g," ");
+    const calendarRank=/\b(calendar|schedule|agenda)\b/.test(s)&&/\b(first|last|earliest|latest|second|third|final|shortest|longest|\d+(?:st|nd|rd|th))\b/.test(s);
+    if(!calendarRank&&!/\b(meetings?|events?|appointments?|bookings?|calls?)\b/.test(s))return null;
+    if(/\b(mail|emails?|inbox|create|book|cancel|move|invite|reschedule|add|delete|send|draft|plan|set up|schedule (a|an|my|the)|explain|write|help|should)\b/.test(s))return null;
+    if(!/^(?:(?:can|could|would) you )?(?:please )?(?:what|when|which|show|tell|list|find|give|check|do i|how many|my|first|last|next|today|tomorrow|is there|are there)\b/.test(s))return null;
+    const count=/\bhow many\b/.test(s);
+    const bad={error:"Please narrow your calendar request. Try “What is my first meeting tomorrow?” or “Show meetings after 2 PM today.”"};
+    const periods=s.match(/\b(today|tomorrow|this week|next week|next (?:7|seven) days)\b/g)||[];
+    if(periods.length>1)return bad;
+    const period=({today:'today',tomorrow:'tomorrow','this week':'week','next week':'next'})[periods[0]]||'upcoming';
+    if(periods.length)s=s.replace(periods[0], " ").replace(/\s's\b/," ").replace(/\s+/g," ").trim();
+    const named=s.match(/\b(?:called|named|titled|about|with) ["“]?([^"”]+?)["”]?$/);
+    if(named)s=s.replace(named[0]," ");
+    const conflicts=conflictsOnly(s);
+    const ordinal=['first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth'];
+    const numbers=['zero','one','two','three','four','five','six','seven','eight','nine','ten'];
+    const rank=s.match(/\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\d+(?:st|nd|rd|th)|earliest|latest|next|last|final|longest|shortest)(?: (\d+|one|two|three|four|five|six|seven|eight|nine|ten))?\b/);
+    const clock=s.match(/\b(at|before|after) (\d{1,2})(?::([0-5]\d))?\s*(am|pm)?\b/);
+    const part=s.match(/\b(morning|afternoon|evening)\b/);
+    if(!calendarRank&&!rank&&!count&&!clock&&!part&&!named&&!/\b(appointments?|bookings?|calls?)\b/.test(s)){
+      if(conflicts || /\b(upcoming|summari[sz]e)\b/.test(s))return null;
+      if(!/\b(meeting|appointment|event|booking|call)\b/.test(s) && !/\b(only|before|after|at|with|between|from|on)\b/.test(s)){
+        const extra=s.replace(/\b(what|are|my|the|show|me|list|which|do|i|have|any|all|for|meetings|events|please|check|calendar|scheduled|give|find)\b/g,'').trim();
+        if(!extra)return null;
+      }
+    }
+    if(/\b(last (week|month|year)|yesterday|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/.test(s))return bad;
+    if(rank)s=s.replace(rank[0]," ");
+    if(clock)s=s.replace(clock[0]," ");
+    if(part)s=s.replace(part[0]," ");
+    const rest=s.replace(/\b(can|could|would|you|please|what's|when's|what|when|time|item|thing|is|was|are|does|which|show|tell|list|find|give|check|do|i|have|there|any|how|many|my|me|the|a|an|for|of|in|on|only|all|upcoming|scheduled|start|starts|calendar|agenda|schedule|meetings?|events?|appointments?|bookings?|calls?|conflicting|overlapping|conflicts?|overlaps?)\b/g," ").trim();
+    if(rest||count&&rank)return bad;
+    const order=rank?.[1], size=rank?.[2], limit=size?(Number(size)||numbers.indexOf(size)):1;
+    const offset=order?(ordinal.includes(order)?ordinal.indexOf(order):/^\d/.test(order)?parseInt(order)-1:0):0;
+    if(limit<1||limit>50||offset<0||offset>=50||size&&!['first','next','last','earliest','latest'].includes(order))return bad;
+    let minute;
+    if(clock){
+      const hour=Number(clock[2]),suffix=clock[4];
+      if(suffix?(hour<1||hour>12):(hour>23||(!clock[3]&&hour>=1&&hour<=12)))return {...bad,error:"Please specify a time such as 10 AM or 14:00."};
+      minute=(suffix?hour%12+(suffix==='pm'?12:0):hour)*60+Number(clock[3]||0);
+    }
+    return {period,count,order,limit,offset,part:part?.[1],minute,op:clock?.[1],name:named?.[1].trim(),conflicts,
+      single:/\b(meeting|appointment|event|booking|call)\b/.test(input.toLowerCase())};
+  }
+  function select(items,q,plan,more,now=Date.now()){
+    const when=({today:'today',tomorrow:'tomorrow',week:'this week',next:'next week',upcoming:'in the next seven days'})[plan.period];
+    const none=answer=>({items:[],answer});
+    if(more)return none("I couldn’t check the full schedule. Try a shorter date range.");
+    const start=e=>Date.parse(e.start?.dateTime), duration=e=>Date.parse(e.end?.dateTime)-start(e);
+    const conflicts=q.conflicts?summarize(items,plan).overlaps:null;
+    const matches=items.filter(e=>{
+      const t=start(e),d=new Date(t),m=d.getHours()*60+d.getMinutes();
+      if(!(t>=plan.from&&t<plan.to&&duration(e)>0)||q.order==='next'&&t<now)return false;
+      if(conflicts&&!conflicts.has(e))return false;
+      if(q.name&&!String(e.title).toLowerCase().includes(q.name))return false;
+      if(q.part&&q.part!==(m<720?'morning':m<1020?'afternoon':'evening'))return false;
+      return !q.op||(q.op==='at'?m===q.minute:q.op==='before'?m<q.minute:m>q.minute);
+    }).sort((a,b)=>start(a)-start(b));
+    const n=matches.length;
+    if(q.count)return none('You have '+n+(q.conflicts||q.name||q.part||q.op?' matching meeting':' meeting')+(n===1?'':'s')+' '+when+'.');
+    if(!n)return none('No matching meetings '+when+'.');
+    if(q.offset>=n)return none('There is no '+q.order+' meeting '+when+'.');
+    if(['last','latest','final'].includes(q.order))matches.reverse();
+    if(['longest','shortest'].includes(q.order))matches.sort((a,b)=>(duration(a)-duration(b))*(q.order==='longest'?-1:1));
+    if(!q.order&&q.single&&n>1)return none('Several meetings match. Ask for the first, last, or a specific start time.');
+    const chosen=q.order?matches.slice(q.offset,q.offset+q.limit).sort((a,b)=>start(a)-start(b)):matches;
+    if(chosen.length!==1)return {items:chosen,answer:chosen.length+' matching meetings '+when+'.'};
+    const e=chosen[0],d=new Date(start(e));
+    const clock=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true}).replace(/\s+/g,' ');
+    const day=['today','tomorrow'].includes(plan.period)?when:'on '+d.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
+    const tied=matches.some(other=>other!==e&&start(other)===start(e));
+    const label=q.order&&q.limit===1?'Your '+q.order+' meeting':'Your meeting';
+    return {items:chosen,answer:label+' '+day+' starts at '+clock+'.'+(tied?' Another meeting starts at the same time.':'')};
+  }
   function parse(input){
     const freePeriod=availability(input);
     if(freePeriod)return freePeriod;
@@ -96,5 +172,5 @@ const scheduleView=(()=>{
       'Time and overlaps exclude all-day events and events marked free.'
     ]};
   }
-  return {availability,openings,labels,parse,range,summarize,conflictsOnly,meetingTime};
+  return {focus,select,availability,openings,labels,parse,range,summarize,conflictsOnly,meetingTime};
 })();

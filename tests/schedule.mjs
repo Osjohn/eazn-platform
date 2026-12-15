@@ -33,3 +33,28 @@ assert.equal(openings([],at(16,31)),'[]');
 assert.equal(openings([],at(9),true),'null');
 assert.equal(openings([{}]),'null');
 console.log('Availability checks passed');
+const timed=(title,a,b)=>({...block(a,b),title});
+const sample=[timed('Overlap check',at(16,10),at(16,25)),{start:{date:'2026-12-16'},end:{date:'2026-12-17'}},timed('Integration Test',at(10),at(11)),timed('Daily planning',at(16),at(16,15))];
+const choose=(text,list=sample,more=false)=>view.select(list,view.focus(text),{...plan,period:'tomorrow'},more,at(12));
+const first=choose('what is my first meeting tomorrow');
+assert.equal(first.answer,'Your first meeting tomorrow starts at 10:00 AM.');
+assert.equal(first.items.length,1);
+assert.equal(first.items[0].title,'Integration Test');
+for(const [phrase,title] of [['last','Overlap check'],['second','Daily planning'],['third','Overlap check'],['next','Daily planning'],['longest','Integration Test'],['2nd','Daily planning']]){
+ assert.equal(choose('When is my '+phrase+' meeting tomorrow?').items[0].title,title);
+}
+assert.equal(choose('Show my first two meetings tomorrow').items.length,2);
+assert.equal(choose('Show my fourth meeting tomorrow').items.length,0);
+assert.equal(choose('Show my meeting at 4 PM tomorrow').items[0].title,'Daily planning');
+assert.equal(choose('Show my meetings after 4 PM tomorrow').items.length,1);
+assert.equal(choose('Show my meetings tomorrow morning').items.length,1);
+assert.equal(choose('Show my meeting titled Integration Test tomorrow').items[0].title,'Integration Test');
+assert.equal(choose('Show my last meeting tomorrow',sample,true).items.length,0);
+assert.match(choose('Show my first meeting tomorrow',[...sample,timed('Tie',at(10),at(11))]).answer,/same time/);
+for(const q of ['Show my upcoming events','Do I have any conflicting meetings tomorrow?','Show my meetings next week','Show emails about my first meeting tomorrow','Cancel my last meeting tomorrow'])assert.equal(view.focus(q),null,q);
+assert.equal(choose("What's first on my calendar tomorrow?").items[0].title,'Integration Test');
+assert.equal(choose('What is my first meeting tomorrow?',[]).items.length,0);
+assert.ok(view.focus('Show meetings at 4 tomorrow').error);
+assert.ok(view.focus('Show my first and last meetings tomorrow').error);
+assert.equal(view.focus('Show meetings last week').error.length>0,true);
+assert.equal(choose('How many meetings tomorrow?').answer,'You have 3 meetings tomorrow.');

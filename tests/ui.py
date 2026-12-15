@@ -138,13 +138,22 @@ with sync_playwright() as pw:
   expect(page.locator('#readNotice')).to_contain_text('fixture@example.org')
   calendar_saved=True
   page.click('#settings .close')
-  for prompt in ['Show my upcoming events', "What's on my calendar?", 'Summarize my schedule tomorrow', 'Check for conflicts this week','Do I have any conflicting meetings tomorrow?', 'Any conflicts today?', 'When am I free tomorrow?','Summarize my schedule tomorrow']:
+  for prompt in ['Show my upcoming events', "What's on my calendar?", 'Summarize my schedule tomorrow', 'Check for conflicts this week','Do I have any conflicting meetings tomorrow?', 'Any conflicts today?', 'When am I free tomorrow?', 'What is my first meeting tomorrow?', 'What is my last meeting tomorrow?', 'How many meetings tomorrow?','Summarize my schedule tomorrow']:
    original=len(rows)
-   empty_calendar=prompt.startswith("What")
+   empty_calendar=prompt.startswith("What’") or prompt.startswith("What's")
    page.fill('#message',prompt)
    page.click('#queue')
    conflict='conflict' in prompt
-   if prompt.startswith('When'):
+   if prompt.startswith('What is my'):
+    first='first' in prompt
+    expect(page.locator('#readResults .messageStack li')).to_have_count(1)
+    expect(page.locator('#readResults .messageStack')).to_contain_text('Planning' if first else 'Standalone')
+    expect(page.locator('.mailDigest')).to_contain_text('Your first meeting tomorrow starts at 9:00 AM.' if first else 'Your last meeting tomorrow starts at 2:00 PM.')
+    expect(page.locator('.mailDigest')).not_to_contain_text('all-day')
+   elif prompt.startswith('How many'):
+    expect(page.locator('.mailDigest')).to_contain_text('3 meetings tomorrow')
+    expect(page.locator('#readResults .messageStack li')).to_have_count(0)
+   elif prompt.startswith('When'):
     expect(page.locator('#readResults')).to_contain_text('2 free windows')
     expect(page.locator('#readResults')).to_contain_text('12:00 PM – 2:00 PM')
     expect(page.locator('#readResults')).to_contain_text('3:00 PM – 5:00 PM')

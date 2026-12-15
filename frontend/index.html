@@ -101,6 +101,25 @@
     <section class="providerCard">
      <div class="row"><strong>Google</strong><span id="googleState" role="status">Not checked</span></div>
      <p id="googleInfo">Check your account link before continuing.</p>
+     <div id="googleReads" hidden>
+      <h3>Read-only previews</h3>
+      <p>Try “Show my latest 10 emails” in chat or choose a filter below. Previews stay out of chat history and Gemini.</p>
+      <fieldset id="mailOptions">
+       <legend>Gmail inbox</legend>
+       <div class="mailRow">
+        <label>Filter<select id="mailFilter"><option value="recent">Recent</option><option value="unread">Unread</option><option value="today">Today</option><option value="week">This week</option><option value="important">Important</option><option value="last">Last week</option></select></label>
+        <label>Limit<input id="mailCount" type="number" min="1" max="25" value="5"></label>
+       </div>
+       <label>From<input id="mailFrom" maxlength="100" autocomplete="off" placeholder="Any sender"></label>
+       <label class="mailCheck"><input type="checkbox" id="mailSummary">Summarize previews</label>
+      </fieldset>
+      <button type="button" data-preview="gmail">View Gmail</button>
+
+      <button type="button" data-preview="calendar">Upcoming events</button>
+      <p id="readNotice"></p>
+      <ol id="readResults" aria-live="polite"></ol>
+      <button type="button" id="endPreview" hidden>Close preview</button>
+     </div>
      <a id="googleLink" hidden target="_blank" rel="noopener noreferrer">Continue to Google ↗</a>
      <button type="button" id="googleAction">Check status</button>
     </section>
@@ -147,6 +166,7 @@
       <button id="editDraft">Back to editing</button>
     </section>
   </dialog>
+  <script src="./assets/inbox.js"></script>
   <script src="./assets/drafts.js"></script>
   <div id="status" role="status"></div>
   <script src="./assets/ui.min.js"></script>
@@ -287,7 +307,75 @@
     const connections=$("connections"), googleAction=$("googleAction");
     let connectionCheck,googleTicket;
     const googleLink=$("googleLink");
+    let readService="identity",mailPlan=null,mailCommand=null;
+    function setMail(plan){
+      $("mailFilter").value=plan?.filter||"recent";
+      $("mailFrom").value=plan?.sender||"";
+      $("mailCount").value=plan?.count||5;
+      $("mailSummary").checked=!!plan?.summary;
+    }
+    function mailLabel(){
+      return inbox.names[mailPlan.filter]+(mailPlan.sender?" · From "+mailPlan.sender:"")+" · Up to "+mailPlan.count;
+    }
+    const readPanel=$("googleReads"), results=$("readResults"), previewNotice=$("readNotice");
+    function clearPreview(){
+      readService="identity";
+      mailPlan=null;setMail(null);$("mailOptions").disabled=false;
+      results.replaceChildren();previewNotice.textContent="";
+      readPanel.hidden=true;$("endPreview").hidden=true;
+    }
+    function showResults(items,more){
+      const mail=readService==="gmail";
+      const time=d=>new Date(d).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
+      results.replaceChildren();
+      previewNotice.textContent=mail?mailLabel():"Primary calendar · next 7 days · local time";
+      if(!items.length)previewNotice.textContent+=mail?" · No matching messages":" · No upcoming events";
+      if(mail && more)previewNotice.textContent+=" · More matches available";
+      if(mail && mailPlan.summary && items.length){
+        const digest=document.createElement("li");
+        digest.className="mailDigest";
+        digest.textContent="Summary of these previews\n"+inbox.digest(items);
+        results.append(digest);
+      }
+      for(const item of items){
+        const li=document.createElement("li"), title=document.createElement("strong"), meta=document.createElement("p");
+        title.textContent=item.title;
+        if(mail){
+          meta.textContent=(item.unread?"Unread · ":"")+item.from+(item.date?" · "+time(Number(item.date)):"");
+        }else if(item.start?.date){
+          const last=new Date(Date.parse(item.end.date)-86400000).toISOString().slice(0,10);
+          meta.textContent=item.start.date+(last!==item.start.date?" – "+last:"")+" · All day";
+        }else meta.textContent=time(item.start.dateTime)+" – "+time(item.end.dateTime);
+        li.append(title,meta);
+        if(mail && item.text){const snippet=document.createElement("p");snippet.textContent=item.text;li.append(snippet)}
+        results.append(li);
+      }
+    }
+    for(const button of readPanel.querySelectorAll("[data-preview]")){
+      button.onclick=()=>{
+        if(button.dataset.preview==="gmail"){
+          const filter=$("mailFilter").value,sender=$("mailFrom").value.trim(),count=Number($("mailCount").value);
+          if(!Number.isInteger(count)||count<1||count>25)return tell("Choose a limit between 1 and 25.");
+          if(!/^[\p{L}\p{M}\d ._@+'’-]{0,100}$/u.test(sender))return tell("Enter a sender name or email address.");
+          mailPlan={filter,sender,count,summary:$("mailSummary").checked,...inbox.range(filter)};
+        }
+        $("mailOptions").disabled=true;
+        readService=button.dataset.preview;
+        previewNotice.textContent=readService==="gmail"?
+          mailLabel()+". Google’s permission covers all mail and settings. EazN requests only inbox previews, including sender, subject and available snippets.":
+          "Google’s permission covers events on calendars you own. EazN reads only the next five events on your primary calendar within seven days.";
+        previewNotice.textContent+=" Use the linked account. The encrypted token is single-use in EazN and expires here within 10 minutes. Google may remember your consent.";
+        $("endPreview").hidden=false;
+        googleAccount("start");
+      };
+    }
+    $("endPreview").onclick=()=>{
+      googleTicket=null;googleLink.hidden=true;googleLink.removeAttribute("href");
+      clearPreview();googleAccount("status");
+    };
     function resetConnections(){
+      clearPreview();
+      mailCommand=null;
       connectionCheck?.abort();
       googleTicket=null;
       googleLink.hidden=true;googleLink.removeAttribute("href");
@@ -304,14 +392,15 @@
       connectionCheck?.abort();
       const controller=connectionCheck=new AbortController();
       const current=activeId;
-      const timeout=setTimeout(()=>controller.abort(),10000);
-      googleAction.disabled=true;
+      const timeout=setTimeout(()=>controller.abort(),action==="read"?45000:10000);
+      googleAction.hidden=false;googleAction.disabled=true;
+      readPanel.querySelectorAll("[data-preview]").forEach(b=>b.disabled=true);
       $("googleState").textContent="Checking…";
       try{
         const response=await fetch(base+"/functions/v1/google-connection",{
           method:"POST",redirect:"error",cache:"no-store",signal:controller.signal,
           headers:{apikey:key,Authorization:"Bearer "+token,"Content-Type":"application/json"},
-          body:JSON.stringify({action,ticket:googleTicket})
+          body:JSON.stringify({action,ticket:googleTicket,service:readService,options:action==="read"&&readService==="gmail"?mailPlan:undefined})
         });
         if(!response.ok)throw Error();
         const result=await response.json();
@@ -325,6 +414,12 @@
           googleLink.href=link.href;googleLink.hidden=false;
           $("googleState").textContent="Waiting for Google";
           $("googleInfo").textContent="Open Google below. After verification, return here within 10 minutes to check the address.";
+          if(readService!=="identity"){
+            googleAction.dataset.action="read";
+            googleAction.textContent="Show preview";
+            googleLink.scrollIntoView({block:"center"});
+            return;
+          }
           googleAction.dataset.action="review";
           googleAction.textContent="Check connection";
           return;
@@ -335,6 +430,15 @@
           return;
         }
         googleLink.hidden=true;googleLink.removeAttribute("href");
+        if(action==="read" && result.service===readService && Array.isArray(result.items)){
+          googleTicket=null;
+          $("googleState").textContent="Connected";
+          $("googleInfo").textContent="Read-only preview · Close to clear";
+          googleAction.hidden=true;
+          showResults(result.items,result.more);
+          previewNotice.scrollIntoView({block:"start"});
+          return;
+        }
         if(result.review && action==="review"){
           $("googleState").textContent="Review";
           $("googleInfo").textContent="Link "+result.review+" to this EazN account? Only your Google ID and email are saved. Close to cancel.";
@@ -345,9 +449,15 @@
         googleTicket=null;
         if(result.connected===true && typeof result.email==="string" && result.email){
           $("googleState").textContent="Connected";
-          $("googleInfo").textContent=result.email+" · Identity only";
+          $("googleInfo").textContent=result.email;
+          readPanel.hidden=false;
+          readPanel.querySelectorAll("[data-preview]").forEach(b=>b.disabled=false);
           googleAction.dataset.action="disconnect";
           googleAction.textContent="Disconnect";
+          if(mailCommand){
+            setMail(mailCommand);mailCommand=null;
+            readPanel.querySelector('[data-preview="gmail"]').click();
+          }
         }else if(result.connected===false && result.ready===true){
           $("googleState").textContent="Not connected";
           $("googleInfo").textContent="Link your Google identity. This step does not read email or calendars.";
@@ -357,6 +467,7 @@
       }catch{
         if(current!==activeId || connectionCheck!==controller || !connections.open)return;
         googleLink.hidden=true;googleLink.removeAttribute("href");googleTicket=null;
+        clearPreview();
         $("googleState").textContent="Unavailable";
         $("googleInfo").textContent="Couldn’t verify the Google connection. Try again later.";
         googleAction.dataset.action="status";
@@ -597,6 +708,15 @@
     $("send").onsubmit = act(async () => {
       const prompt = $("message").value.trim();
       if (!prompt || !thread || $("queue").disabled) return;
+      const command=inbox.parse(prompt);
+      if(command){
+        if(command.error)return tell(command.error);
+        resetMessage();closeMobile();
+        mailCommand=command;
+        $("settings").showModal();connections.open=true;
+        connections.scrollIntoView({block:"start"});
+        return;
+      }
       forceEnd=true;
       $("queue").disabled = true;
       try {

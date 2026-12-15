@@ -35,3 +35,17 @@ Offline browser tests intercept the handoff. Live provider rendering remains unv
 Apply database/006_google_identity.sql once. Access to both tables is limited to the backend. RLS deliberately has no client policies. Deploy both functions with the shared module. The callback accepts Google's public redirect. The connection handler verifies the bearer token via Supabase Auth before accessing records. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Edge Function Secrets. Register the deployed google-oauth-callback URL as the redirect.
 
 The original tab holds a temporary proof in memory. The user confirms the verified email before a link is saved. Requests expire after ten minutes and stale rows are cleared at the next connection start. Disconnect removes the local link. No Google tokens are persisted. This does not sign users into EazN or authorize mailbox or calendar operations. Run node tests/google.mjs and the browser suites with synthetic accounts. Real Google verification requires a designated tester.
+
+## Read-only Google previews
+
+Apply database/007_google_preview.sql after 006. Deploy the callback before the connection function. Each preview requests one additional scope, either gmail.readonly or calendar.events.owned.readonly. Configure these in the Google Auth Platform for designated testers. Only the linked Google subject can complete the request.
+
+The server consumes a temporary ticket before fetching up to five unread inbox previews or the next five primary calendar events over seven days. No send or update operations are included. Google content is rendered as text in settings and excluded from chat and Gemini. Closing the view clears the displayed results. Starting another request replaces the previous one for that user. Unused AES-GCM encrypted tokens become unusable by EazN after ten minutes and expired rows are removed at the next connection start. Google consent can outlast the preview and can be removed in Google account settings. No refresh tokens are saved.
+
+Run node tests/google.mjs and the two Playwright suites. Live testing should use a designated account and verify each permission independently, including the denied access case.
+
+### Inbox filters and commands
+
+Recent includes read and unread inbox mail by default. Users can select Unread, Today, This week, Important or Last week and optionally a sender. The browser calculates local midnight and Monday week boundaries. Gmail supplies the matching page and the server orders those messages by internal date. Default limit is 5, maximum 25. The page warns about further matches when Gmail supplies a next page token.
+
+Recognized inbox commands open the private preview and bypass the chat worker. Try “Show me my latest 10 emails”, “Summarize emails I received today” and “Find emails from David last week”. The local digest counts senders, groups subjects and extracts possible follow-ups from available snippets. It does not analyze full messages. Each new preview uses a fresh permission flow. Run node tests/inbox.mjs alongside the Google and UI tests.

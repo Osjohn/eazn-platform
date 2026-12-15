@@ -35,49 +35,89 @@ const scheduleView=(()=>{
     return gaps;
   }
   // Keep the user's selection local. Only the date window goes to Google.
+  function normalizeQuestion(s){
+    const hours=['one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
+    return s.replace(/\b(\d{1,2})\.([0-5]\d)\b/g,'$1:$2')
+      .replace(/\b([ap])\.?\s*m\b\.?/g,'$1m')
+      .replace(/(\d)([ap])\.m\.?/g,'$1$2m')
+      .replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?=\s+(?:noon|midday|midnight|am|pm|in the (?:morning|afternoon|evening))\b)/g,word=>String(hours.indexOf(word)+1))
+      .replace(/\b(?:12(?::00)?\s*(?:pm\s*)?)?(?:noon|mid[ -]?day)\b/g,'12 pm')
+      .replace(/\b(?:12(?::00)?\s*(?:am\s*)?)?midnight\b/g,'12 am')
+      .replace(/\b(\d{1,2}(?::\d\d)?)\s+(?:o'clock )?in the (morning|afternoon|evening)\b/g,(_,h,p)=>h+(p==='morning'?' am':' pm'))
+      .replace(/\b(?:at or after|on or after|no earlier than|starting from)\b/g,'from')
+      .replace(/\b(?:at or before|no later than)\b/g,'by')
+      .replace(/\b(?:later than|past|following)\b/g,'after')
+      .replace(/\b(?:earlier than|prior to|ahead of)\b/g,'before')
+      .replace(/\b(?:onwards?|onward|going forward)\b/g,'')
+      .replace(/\b(?:have i got|have i|have we got|do we have|am i scheduled for|am i booked for|am i having|will i have|will there be|is anything scheduled|is there|are there|would i have)\b/g,'do i have')
+      .replace(/\b(?:let me know|tell me|check|see|confirm) (?:whether|if) i have\b/g,'do i have')
+      .replace(/\bdo i have scheduled\b/g,'do i have meetings')
+      .replace(/\b(?:anything|something) (?:booked|scheduled|planned)\b/g,'meetings')
+      .replace(/\b(?:anything|something) (?:on|in) my (?:calendar|schedule|agenda)\b/g,'meetings')
+      .replace(/\b(?:anything|something)(?= (?:before|after|at|from|tomorrow|today)\b)/g,'meetings')
+      .replace(/\b(?:tomm?or+ow|tmrw|tmr)\b/g,'tomorrow')
+      .replace(/\s*,\s*/g,' ').replace(/\s+/g,' ').trim();
+  }
+  function readClock(s){
+    const token='(\\d{1,2})(?::([0-5]\\d))?\\s*(am|pm)?\\b';
+    const pair=s.match(new RegExp('\\b(?:between|from) '+token+'\\s+(?:and|to|until|till) '+token));
+    const match=pair||s.match(new RegExp('\\b(at|before|after|from|by) '+token));
+    if(!match)return null;
+    function minute(h,m,suffix){
+      h=Number(h);
+      if(suffix?(h<1||h>12):(h>23||(!m&&h>=1&&h<=12)))return NaN;
+      return (suffix?h%12+(suffix==='pm'?12:0):h)*60+Number(m||0);
+    }
+    const op=pair?'between':match[1];
+    const from=pair?minute(...pair.slice(1,4)):minute(...match.slice(2,5));
+    const to=pair?minute(...pair.slice(4,7)):null;
+    if(!Number.isFinite(from)||pair&&!(to>from))return {error:"Please specify a time like 2 PM or a range like 10 AM to 3 PM on the same day."};
+    const label=m=>m===720?'noon':m===0?'midnight':(Math.floor(m/60)%12||12)+(m%60?':'+String(m%60).padStart(2,'0'):'')+(m<720?' AM':' PM');
+    return {text:match[0],op,from,to,label:op+' '+label(from)+(pair?' and '+label(to):'')};
+  }
   function focus(input){
     let s=input.trim().toLowerCase().replace(/’/g,"'").replace(/[?.!,]+$/,"").replace(/\s+/g," ");
+    if(/\b(?:mail|mails|emails?|inbox|send|create|cancel|move|add|delete|reschedule|draft|messages?)\b/.test(s))return null;
+    s=normalizeQuestion(s);
     const calendarRank=/\b(calendar|schedule|agenda)\b/.test(s)&&/\b(first|last|earliest|latest|second|third|final|shortest|longest|\d+(?:st|nd|rd|th))\b/.test(s);
     if(!calendarRank&&!/\b(meetings?|events?|appointments?|bookings?|calls?)\b/.test(s))return null;
     if(/\b(mail|emails?|inbox|create|book|cancel|move|invite|reschedule|add|delete|send|draft|plan|set up|schedule (a|an|my|the)|explain|write|help|should)\b/.test(s))return null;
-    if(!/^(?:(?:can|could|would) you )?(?:please )?(?:what|when|which|show|tell|list|find|give|check|do i|how many|my|first|last|next|today|tomorrow|is there|are there)\b/.test(s))return null;
+    const yesNo=/\bdo i have\b|^any\b|^(?:today|tomorrow) any\b/.test(s);
+    if(!/^(?:(?:can|could|would) you )?(?:please )?(?:any|after|before|from|between|meetings?|events?|what|when|which|show|tell|list|find|give|check|do i|how many|my|first|last|next|today|tomorrow|is there|are there)\b/.test(s))return null;
     const count=/\bhow many\b/.test(s);
     const bad={error:"Please narrow your calendar request. Try “What is my first meeting tomorrow?” or “Show meetings after 2 PM today.”"};
     const periods=s.match(/\b(today|tomorrow|this week|next week|next (?:7|seven) days)\b/g)||[];
     if(periods.length>1)return bad;
     const period=({today:'today',tomorrow:'tomorrow','this week':'week','next week':'next'})[periods[0]]||'upcoming';
     if(periods.length)s=s.replace(periods[0], " ").replace(/\s's\b/," ").replace(/\s+/g," ").trim();
+    if(/\b(?:after|before|at|from|by) (?:\d{1,2}(?::\d\d)?\s*(?:am|pm)? )?(?:or|and)\b/.test(s))return bad;
+    const clock=readClock(s);
+    if(clock?.error)return clock;
+    if(clock)s=s.replace(clock.text," ").replace(/\s+/g," ").trim();
     const named=s.match(/\b(?:called|named|titled|about|with) ["“]?([^"”]+?)["”]?$/);
     if(named)s=s.replace(named[0]," ");
     const conflicts=conflictsOnly(s);
     const ordinal=['first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth'];
     const numbers=['zero','one','two','three','four','five','six','seven','eight','nine','ten'];
     const rank=s.match(/\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\d+(?:st|nd|rd|th)|earliest|latest|next|last|final|longest|shortest)(?: (\d+|one|two|three|four|five|six|seven|eight|nine|ten))?\b/);
-    const clock=s.match(/\b(at|before|after) (\d{1,2})(?::([0-5]\d))?\s*(am|pm)?\b/);
     const part=s.match(/\b(morning|afternoon|evening)\b/);
     if(!calendarRank&&!rank&&!count&&!clock&&!part&&!named&&!/\b(appointments?|bookings?|calls?)\b/.test(s)){
       if(conflicts || /\b(upcoming|summari[sz]e)\b/.test(s))return null;
       if(!/\b(meeting|appointment|event|booking|call)\b/.test(s) && !/\b(only|before|after|at|with|between|from|on)\b/.test(s)){
         const extra=s.replace(/\b(what|are|my|the|show|me|list|which|do|i|have|any|all|for|meetings|events|please|check|calendar|scheduled|give|find)\b/g,'').trim();
-        if(!extra)return null;
+        if(!extra&&!yesNo)return null;
       }
     }
     if(/\b(last (week|month|year)|yesterday|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/.test(s))return bad;
     if(rank)s=s.replace(rank[0]," ");
-    if(clock)s=s.replace(clock[0]," ");
+
     if(part)s=s.replace(part[0]," ");
-    const rest=s.replace(/\b(can|could|would|you|please|what's|when's|what|when|time|item|thing|is|was|are|does|which|show|tell|list|find|give|check|do|i|have|there|any|how|many|my|me|the|a|an|for|of|in|on|only|all|upcoming|scheduled|start|starts|calendar|agenda|schedule|meetings?|events?|appointments?|bookings?|calls?|conflicting|overlapping|conflicts?|overlaps?)\b/g," ").trim();
+    const rest=s.replace(/\b(can|could|would|you|please|what's|when's|what|when|time|item|thing|is|was|are|does|which|show|tell|list|find|give|check|do|i|have|there|any|how|many|my|me|the|a|an|for|of|in|on|only|all|upcoming|scheduled|booked|planned|coming|up|starting|that|start|starts|calendar|agenda|schedule|meetings?|events?|appointments?|bookings?|calls?|conflicting|overlapping|conflicts?|overlaps?)\b/g," ").trim();
     if(rest||count&&rank)return bad;
     const order=rank?.[1], size=rank?.[2], limit=size?(Number(size)||numbers.indexOf(size)):1;
     const offset=order?(ordinal.includes(order)?ordinal.indexOf(order):/^\d/.test(order)?parseInt(order)-1:0):0;
     if(limit<1||limit>50||offset<0||offset>=50||size&&!['first','next','last','earliest','latest'].includes(order))return bad;
-    let minute;
-    if(clock){
-      const hour=Number(clock[2]),suffix=clock[4];
-      if(suffix?(hour<1||hour>12):(hour>23||(!clock[3]&&hour>=1&&hour<=12)))return {...bad,error:"Please specify a time such as 10 AM or 14:00."};
-      minute=(suffix?hour%12+(suffix==='pm'?12:0):hour)*60+Number(clock[3]||0);
-    }
-    return {period,count,order,limit,offset,part:part?.[1],minute,op:clock?.[1],name:named?.[1].trim(),conflicts,
+    return {period,count,order,limit,offset,part:part?.[1],yesNo,clock,op:clock?.op,name:named?.[1].trim(),conflicts,
       single:/\b(meeting|appointment|event|booking|call)\b/.test(input.toLowerCase())};
   }
   function select(items,q,plan,more,now=Date.now()){
@@ -92,15 +132,25 @@ const scheduleView=(()=>{
       if(conflicts&&!conflicts.has(e))return false;
       if(q.name&&!String(e.title).toLowerCase().includes(q.name))return false;
       if(q.part&&q.part!==(m<720?'morning':m<1020?'afternoon':'evening'))return false;
-      return !q.op||(q.op==='at'?m===q.minute:q.op==='before'?m<q.minute:m>q.minute);
+      if(!q.clock)return true;
+      const {op,from,to}=q.clock;
+      return {at:m===from,before:m<from,after:m>from,from:m>=from,by:m<=from,between:m>=from&&m<to}[op];
     }).sort((a,b)=>start(a)-start(b));
     const n=matches.length;
     if(q.count)return none('You have '+n+(q.conflicts||q.name||q.part||q.op?' matching meeting':' meeting')+(n===1?'':'s')+' '+when+'.');
+    if(q.yesNo&&!q.order&&!q.conflicts){
+      const scope=q.clock?' starting '+q.clock.label:'';
+      const noun=q.name||q.part?'matching meeting':'meeting';
+      const answer=n?'Yes, you have '+n+' '+noun+(n===1?'':'s'):'No, you have no '+noun+'s';
+      const times=matches.slice(0,3).map(e=>new Date(start(e)).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true}).replace(/\s+/g,' '));
+      const detail=n&&n<=3&&['today','tomorrow'].includes(plan.period)?' Start time'+(n===1?'':'s')+' — '+times.join(', ')+'.':'';
+      return {items:matches,answer:answer+scope+' '+when+'.'+detail};
+    }
     if(!n)return none('No matching meetings '+when+'.');
     if(q.offset>=n)return none('There is no '+q.order+' meeting '+when+'.');
     if(['last','latest','final'].includes(q.order))matches.reverse();
     if(['longest','shortest'].includes(q.order))matches.sort((a,b)=>(duration(a)-duration(b))*(q.order==='longest'?-1:1));
-    if(!q.order&&q.single&&n>1)return none('Several meetings match. Ask for the first, last, or a specific start time.');
+    if(!q.order&&!q.clock&&q.single&&n>1)return none('Several meetings match. Ask for the first, last, or a specific start time.');
     const chosen=q.order?matches.slice(q.offset,q.offset+q.limit).sort((a,b)=>start(a)-start(b)):matches;
     if(chosen.length!==1)return {items:chosen,answer:chosen.length+' matching meetings '+when+'.'};
     const e=chosen[0],d=new Date(start(e));

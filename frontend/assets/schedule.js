@@ -1,7 +1,42 @@
 "use strict";
 const scheduleView=(()=>{
   const labels={upcoming:"Upcoming events",today:"Today",tomorrow:"Tomorrow",week:"This week",next:"Next week"};
+  function availability(input){
+    const match=input.trim().toLowerCase().replace(/[?.!]+$/,'').replace(/\s+/g,' ').match(/^(?:(?:can|could|would) you )?(?:please )?(?:when am i (?:free|available)|(?:show|find|list|check)(?: me)?(?: my)? (?:availability|free time|(?:open|free|available)(?: time)? slots?)|what(?:'s|’s| is) my availability|what (?:times|slots) (?:am i free|are available))(?: for)? (today|tomorrow|this week|next week)$/);
+    return match?({today:'today',tomorrow:'tomorrow','this week':'week','next week':'next'})[match[1]]:null;
+  }
+  function openings(items,plan,more,now=Date.now()){
+    if(more)return null;
+    const busy=[],gaps=[];
+    for(const item of items){
+      if(item.free)continue;
+      const stamp=point=>Date.parse(point?.date?point.date+'T00:00:00':point?.dateTime);
+      const a=stamp(item.start),b=stamp(item.end);
+      if(!(b>a))return null;
+      busy.push([a,b]);
+    }
+    busy.sort((a,b)=>a[0]-b[0]);
+    for(const day=new Date(plan.from);+day<plan.to;day.setDate(day.getDate()+1)){
+      let cursor=Math.max(new Date(day).setHours(9,0,0,0),Math.ceil(now/60000)*60000);
+      const end=Math.min(new Date(day).setHours(17,0,0,0),plan.to);
+      const gap=to=>{
+        const from=Math.ceil(cursor/60000)*60000;
+        to=Math.floor(to/60000)*60000;
+        if(to-from>=1800000)gaps.push([from,to]);
+      };
+      for(const [a,b] of busy){
+        if(a>=end||cursor>=end)break;
+        if(b<=cursor)continue;
+        gap(a);
+        cursor=Math.max(cursor,b);
+      }
+      gap(end);
+    }
+    return gaps;
+  }
   function parse(input){
+    const freePeriod=availability(input);
+    if(freePeriod)return freePeriod;
     const s=input.toLowerCase().trim().replace(/’/g,"'").replace(/[?.!]+$/,"").replace(/\s+/g," ");
     if(!/\b(calendar|schedule|agenda|events?|meetings?|overlap(?:s|ping)?|conflict(?:s|ing)?|double[ -]booked)\b/.test(s))return null;
     if(!/^(?:(?:can|could|would) you )?(?:please )?(?:show|list|check|display|preview|summari[sz]e|give|find|what|do i|am i|are there|any|my|today|tomorrow|this week|next week)\b/.test(s))return null;
@@ -61,5 +96,5 @@ const scheduleView=(()=>{
       'Time and overlaps exclude all-day events and events marked free.'
     ]};
   }
-  return {labels,parse,range,summarize,conflictsOnly,meetingTime};
+  return {availability,openings,labels,parse,range,summarize,conflictsOnly,meetingTime};
 })();

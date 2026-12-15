@@ -138,13 +138,18 @@ with sync_playwright() as pw:
   expect(page.locator('#readNotice')).to_contain_text('fixture@example.org')
   calendar_saved=True
   page.click('#settings .close')
-  for prompt in ['Show my upcoming events', "What's on my calendar?", 'Summarize my schedule tomorrow', 'Check for conflicts this week','Do I have any conflicting meetings tomorrow?', 'Any conflicts today?','Summarize my schedule tomorrow']:
+  for prompt in ['Show my upcoming events', "What's on my calendar?", 'Summarize my schedule tomorrow', 'Check for conflicts this week','Do I have any conflicting meetings tomorrow?', 'Any conflicts today?', 'When am I free tomorrow?','Summarize my schedule tomorrow']:
    original=len(rows)
    empty_calendar=prompt.startswith("What")
    page.fill('#message',prompt)
    page.click('#queue')
    conflict='conflict' in prompt
-   if conflict:
+   if prompt.startswith('When'):
+    expect(page.locator('#readResults')).to_contain_text('2 free windows')
+    expect(page.locator('#readResults')).to_contain_text('12:00 PM – 2:00 PM')
+    expect(page.locator('#readResults')).to_contain_text('3:00 PM – 5:00 PM')
+    expect(page.locator('#readResults')).not_to_contain_text('Standalone')
+   elif conflict:
     expect(page.locator('#readResults')).to_contain_text('No conflicting meetings' if prompt.startswith('Any') else 'Conflicting meetings')
     expect(page.locator('#readResults .messageStack li')).to_have_count(0 if prompt.startswith('Any') else 2)
     expect(page.locator('#readResults')).not_to_contain_text('Standalone')

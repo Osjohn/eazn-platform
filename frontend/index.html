@@ -176,7 +176,7 @@
       <button id="editDraft">Back to editing</button>
     </section>
   </dialog>
-  <script src="./assets/schedule.js?v=15"></script>
+  <script src="./assets/schedule.js?v=16"></script>
   <script src="./assets/inbox.js"></script>
   <script src="./assets/drafts.js"></script>
   <div id="status" role="status"></div>
@@ -320,7 +320,7 @@
     const googleLink=$("googleLink");
     // Memory only. Never persist this grant with the remembered EazN login.
     let tabMail=null,mailExpiry,savedMail=false,keepRequest=false;
-    let calendarPlan=null,conflictView=false;
+    let calendarPlan=null,conflictView=false,freeView=false;
     $("period").onchange=()=>{
       $("connections").querySelector('[data-preview="calendar"]').textContent=$("period").value==="upcoming"?"Upcoming events":"View schedule";
     };
@@ -390,7 +390,7 @@
       connections.scrollTop=0;
     }
     function clearPreview(){
-      reading(false);calendarPlan=null;conflictView=false;$("period").disabled=false;$("period").value="upcoming";$("period").onchange();
+      reading(false);calendarPlan=null;conflictView=false;freeView=false;$("period").disabled=false;$("period").value="upcoming";$("period").onchange();
       keepCalendarRequest=false;keepRequest=false;readService="identity";
       mailPlan=null;setMail(null);$("mailOptions").disabled=false;
       results.replaceChildren();previewNotice.textContent="";
@@ -409,6 +409,28 @@
       const date=ms=>new Date(ms).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
       const dates=mail?"":[...new Set([date(calendarPlan.from),date(calendarPlan.to-1)])].join(" – ");
       previewNotice.textContent=mail?mailLabel():"Primary calendar · "+calendarEmail+" · "+dates+" · "+Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if(!mail && freeView){
+        const gaps=scheduleView.openings(items,calendarPlan,more);
+        reading(true);
+        $("settings").querySelector("h2").textContent="Free time · "+scheduleView.labels[calendarPlan.period];
+        const lead=document.createElement("li"), label=document.createElement("strong");
+        lead.className="mailDigest";
+        label.textContent=gaps===null?"Availability unconfirmed":gaps.length?gaps.length+" free window"+(gaps.length===1?"":"s"):"No remaining free windows";
+        lead.append(label,document.createTextNode(gaps===null?"Calendar results are incomplete. Try a shorter date range or refresh.":"9:00 AM – 5:00 PM daily · 30 minutes minimum. Only your primary calendar is checked."));
+        results.append(lead);
+        const stack=document.createElement("div");
+        stack.className="messageStack";
+        for(const [a,b] of gaps||[]){
+          const row=document.createElement("li"), when=document.createElement("strong"), length=document.createElement("p");
+          when.textContent=scheduleView.meetingTime(a,b);
+          const minutes=(b-a)/60000;
+          length.textContent=[minutes>=60?Math.floor(minutes/60)+" hr":"",minutes%60?minutes%60+" min":""].filter(Boolean).join(" ");
+          row.append(when,length);stack.append(row);
+        }
+        results.append(stack);
+        $("endPreview").focus({preventScroll:true});
+        return;
+      }
       if(!mail && more)previewNotice.textContent+=" · Partial results. Summary covers only the events shown.";
       if(!items.length && !mail){
         const empty=document.createElement("li"), heading=document.createElement("strong"), tip=document.createElement("p");
@@ -624,7 +646,7 @@
           keepButton.disabled=false;
           if(calendarCommand){
             $("period").value=calendarCommand.period;$("period").onchange();
-            conflictView=calendarCommand.conflicts;calendarCommand=false;
+            freeView=calendarCommand.free;conflictView=calendarCommand.conflicts;calendarCommand=false;
             readPanel.querySelector('[data-preview="calendar"]').click();
           }else if(mailCommand){
             setMail(mailCommand);mailCommand=null;
@@ -891,7 +913,7 @@
       if (!prompt || !thread || $("queue").disabled) return;
       const period=scheduleView.parse(prompt);
       if(period){
-        calendarCommand={period,conflicts:scheduleView.conflictsOnly(prompt)};resetMessage();closeMobile();
+        calendarCommand={period,free:!!scheduleView.availability(prompt),conflicts:scheduleView.conflictsOnly(prompt)};resetMessage();closeMobile();
         $("settings").showModal();connections.open=true;
         connections.scrollIntoView({block:"start"});return;
       }

@@ -77,3 +77,7 @@ Deploy google-connection before updating the web client. Older clients retain th
 ### Read-only availability
 
 Ask “When am I free tomorrow?” or “Show my free slots this week”. The browser finds remaining gaps of at least 30 minutes from 9 AM to 5 PM local time each day, including weekends. It checks only the connected primary calendar. Busy all-day entries block a day and free entries leave it available. Partial or invalid busy data suppresses suggestions. No booking or invitation is created.
+
+### Specific calendar answers
+
+Ask “What is my first meeting tomorrow?”, “When is my last meeting this week?”, “Show my first two meetings today” or “How many meetings tomorrow?”. The left panel answers the question and the list contains only requested matches. Counts omit the list. Meetings are timed primary-calendar entries starting within the selected period. All-day entries are excluded. Next skips events already underway. Ties use calendar order and include a notice for a single result. Title searches use event titles, without reading attendee data. If the result page is incomplete, narrow the range before selecting an event.

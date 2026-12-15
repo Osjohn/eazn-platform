@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const view=vm.runInNewContext(readFileSync('frontend/assets/schedule.js','utf8')+';scheduleView',{Date});
+for(const [prompt,period] of [['What’s on my calendar tomorrow?','tomorrow'],['Show my upcoming events','upcoming'],['Summarize my schedule this week','week'],['Do I have any conflicts today?','today'],['Show my meetings next week','next']])assert.equal(view.parse(prompt),period);
+for(const prompt of ['Schedule a meeting tomorrow','Show my emails about my schedule','Delete my calendar','What is a calendar?','Show my calendar next month'])assert.equal(view.parse(prompt),null);
+const sunday=new Date(2026,11,20,16);
+assert.equal(view.range('week',sunday).from,+new Date(2026,11,14));
+assert.equal(view.range('tomorrow',sunday).from,+new Date(2026,11,21));
+assert.equal(view.range('next',sunday).to,+new Date(2026,11,28));
+const event=(a,b,free=false)=>({start:{dateTime:new Date(a*60000).toISOString()},end:{dateTime:new Date(b*60000).toISOString()},free});
+const result=view.summarize([event(0,60),event(30,90),event(40,45),event(90,120),event(0,150,true),{start:{date:'1970-01-01'}}],{from:0,to:180*60000});
+assert.equal(result.overlaps.size,3);
+assert.match(result.lines[1],/^2h /);
+console.log('Calendar routing, dates, nested overlaps, free and all-day exclusions passed');

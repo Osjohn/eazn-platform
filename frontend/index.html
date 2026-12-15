@@ -121,6 +121,10 @@
       <h3 style="margin-top:22px">Google Calendar</h3>
       <p id="calendarAccess" role="status"></p>
       <button type="button" id="keepCalendar">Keep Calendar connected</button>
+      <label id="periodLabel">Calendar range<select id="period">
+       <option value="upcoming">Next 7 days</option><option value="today">Today</option><option value="tomorrow">Tomorrow</option>
+       <option value="week">This week</option><option value="next">Next week</option>
+      </select></label>
       <button type="button" data-preview="calendar">Upcoming events</button>
       <p id="readNotice"></p>
       <div id="readResults" aria-live="polite"></div>
@@ -172,6 +176,7 @@
       <button id="editDraft">Back to editing</button>
     </section>
   </dialog>
+  <script src="./assets/schedule.js"></script>
   <script src="./assets/inbox.js"></script>
   <script src="./assets/drafts.js"></script>
   <div id="status" role="status"></div>
@@ -315,6 +320,10 @@
     const googleLink=$("googleLink");
     // Memory only. Never persist this grant with the remembered EazN login.
     let tabMail=null,mailExpiry,savedMail=false,keepRequest=false;
+    let calendarPlan=null;
+    $("period").onchange=()=>{
+      $("connections").querySelector('[data-preview="calendar"]').textContent=$("period").value==="upcoming"?"Upcoming events":"View schedule";
+    };
     let savedCalendar=false,keepCalendarRequest=false,calendarCommand=false,calendarEmail="";
     const calendarButton=$("keepCalendar");
     function calendarStatus(){
@@ -376,12 +385,12 @@
     const readPanel=$("googleReads"), results=$("readResults"), previewNotice=$("readNotice");
     function reading(on){
       $("settings").classList.toggle("reading",on);
-      $("settings").querySelector("h2").textContent=on?(readService==="gmail"?"Gmail inbox":"Upcoming events"):"Profile & memory";
+      $("settings").querySelector("h2").textContent=on?(readService==="gmail"?"Gmail inbox":scheduleView.labels[calendarPlan.period]):"Profile & memory";
       $("endPreview").textContent=on?(readService==="gmail"?"Back to filters":"Back to accounts"):"Close preview";
       connections.scrollTop=0;
     }
     function clearPreview(){
-      reading(false);
+      reading(false);calendarPlan=null;$("period").disabled=false;$("period").value="upcoming";$("period").onchange();
       keepCalendarRequest=false;keepRequest=false;readService="identity";
       mailPlan=null;setMail(null);$("mailOptions").disabled=false;
       results.replaceChildren();previewNotice.textContent="";
@@ -391,11 +400,15 @@
       const mail=readService==="gmail";
       const time=d=>new Date(d).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
       results.replaceChildren();
-      previewNotice.textContent=mail?mailLabel():"Primary calendar · "+calendarEmail+" · next 7 days · local time";
+      const agenda=mail?null:scheduleView.summarize(items,calendarPlan);
+      const date=ms=>new Date(ms).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
+      const dates=mail?"":[...new Set([date(calendarPlan.from),date(calendarPlan.to-1)])].join(" – ");
+      previewNotice.textContent=mail?mailLabel():"Primary calendar · "+calendarEmail+" · "+dates+" · "+Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if(!mail && more)previewNotice.textContent+=" · Partial results. Summary covers only the events shown.";
       if(!items.length && !mail){
         const empty=document.createElement("li"), heading=document.createElement("strong"), tip=document.createElement("p");
-        heading.textContent="No upcoming events";
-        tip.textContent="Your primary calendar has no events in the next seven days. Check the Google address above if you expected a meeting.";
+        heading.textContent=more?"More results available":calendarPlan.period==="upcoming"?"No upcoming events":"No events for this period";
+        tip.textContent=more?"Try a shorter date range.":"Check the Google address and date range above if you expected a meeting.";
         empty.append(heading,tip);results.append(empty);
       }
       if(!items.length && mail){
@@ -413,12 +426,12 @@
       reading(true);
       const stack=document.createElement("div");
       stack.className="messageStack";
-      if(mail && mailPlan.summary && items.length){
+      if((!mail || mailPlan.summary) && items.length){
         const digest=document.createElement("li");
         digest.className="mailDigest";
         const lead=document.createElement("strong");
-        lead.textContent="Inbox summary";
-        digest.append(lead,document.createTextNode(inbox.digest(items)));
+        lead.textContent=mail?"Inbox summary":"Schedule summary";
+        digest.append(lead,document.createTextNode(mail?inbox.digest(items):agenda.lines.join("\n\n")));
         results.append(digest);
       }
       for(const item of items){
@@ -431,6 +444,9 @@
           meta.textContent=item.start.date+(last!==item.start.date?" – "+last:"")+" · All day";
         }else meta.textContent=time(item.start.dateTime)+" – "+time(item.end.dateTime);
         li.append(title,meta);
+        if(!mail && agenda.overlaps.has(item)){
+          const badge=document.createElement("span");badge.className="overlap";badge.textContent="Overlaps another event";li.append(badge);
+        }else if(!mail && item.free)meta.textContent+=" · Free";
         if(mail && item.text){const snippet=document.createElement("p");snippet.textContent=item.text;li.append(snippet)}
         stack.append(li);
       }
@@ -447,6 +463,8 @@
         }
         $("mailOptions").disabled=true;
         readService=button.dataset.preview;
+        $("period").disabled=true;
+        if(readService==="calendar")calendarPlan=scheduleView.range($("period").value);
         if(readService==="calendar" && savedCalendar){
           previewNotice.textContent="Loading events for "+calendarEmail+"…";
           $("endPreview").hidden=false;
@@ -465,7 +483,7 @@
         }
         previewNotice.textContent=readService==="gmail"?
           mailLabel()+". Google’s permission covers all mail and settings. EazN requests only inbox previews, including sender, subject and available snippets.":
-          "Google’s permission covers events on calendars you own. EazN reads only the next five events on your primary calendar within seven days.";
+          "Google’s permission covers events on calendars you own. EazN reads up to 50 primary-calendar events in the selected range.";
         previewNotice.textContent+=readService==="gmail"?
           " Continue to allow read-only previews in this tab for up to an hour. Google may remember your consent.":
           " Use the linked account. This Calendar request expires within 10 minutes.";
@@ -505,7 +523,7 @@
         const response=await fetch(base+"/functions/v1/google-connection",{
           method:"POST",redirect:"error",cache:"no-store",signal:controller.signal,
           headers:{apikey:key,Authorization:"Bearer "+token,"Content-Type":"application/json"},
-          body:JSON.stringify({action,ticket:googleTicket,service:action==="forget"?forgetService:readService,options:["read","reuse","saved"].includes(action)&&readService==="gmail"?mailPlan:undefined,
+          body:JSON.stringify({action,ticket:googleTicket,service:action==="forget"?forgetService:readService,options:["read","reuse","saved"].includes(action)?(readService==="gmail"?mailPlan:calendarPlan):undefined,
             keep:readService==="calendar"?keepCalendarRequest:keepRequest && readService==="gmail",reuse:action==="read"&&readService==="gmail",pass:action==="reuse"?tabMail?.pass:undefined})
         });
         if(!response.ok)throw Error();
@@ -600,7 +618,7 @@
           googleAction.textContent="Disconnect";
           keepButton.disabled=false;
           if(calendarCommand){
-            calendarCommand=false;
+            $("period").value=calendarCommand;$("period").onchange();calendarCommand=false;
             readPanel.querySelector('[data-preview="calendar"]').click();
           }else if(mailCommand){
             setMail(mailCommand);mailCommand=null;
@@ -865,8 +883,9 @@
     $("send").onsubmit = act(async () => {
       const prompt = $("message").value.trim();
       if (!prompt || !thread || $("queue").disabled) return;
-      if(/^(?:(?:please )?(?:show|list|check|preview|display)(?: me)? (?:my )?(?:upcoming (?:events|meetings)|calendar(?: events)?)|what(?:’s|'s| is) on my calendar)(?: (?:for |in )?(?:the )?next (?:7|seven) days)?[?.!]*$/i.test(prompt)){
-        calendarCommand=true;resetMessage();closeMobile();
+      const period=scheduleView.parse(prompt);
+      if(period){
+        calendarCommand=period;resetMessage();closeMobile();
         $("settings").showModal();connections.open=true;
         connections.scrollIntoView({block:"start"});return;
       }

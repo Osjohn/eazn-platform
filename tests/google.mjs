@@ -40,6 +40,11 @@ globalThis.fetch=async (url,options)=>{
    return json({snippet:'Preview',payload:{headers:[{name:'Subject',value:'Test'}]}});
   }
   assert.ok(u.pathname.endsWith('/primary/events'));
+  if(u.searchParams.get('maxResults')==='50'){
+   assert.equal(u.searchParams.get('timeMin'),new Date(now*1000).toISOString());
+   assert.equal(u.searchParams.get('timeMax'),new Date(now*1000+86400000).toISOString());
+   return json({items:[{summary:'Free',transparency:'transparent'},{status:'cancelled'}],nextPageToken:'more'});
+  }
   assert.equal(u.searchParams.get('maxResults'),'5');
   return json({items:[{summary:'Meeting'}]});
  }
@@ -202,6 +207,8 @@ console.log('Tab-only Gmail reuse, session mismatch, tampering and expiry passed
  assert.equal((await cal('status',{service:'identity'})).calendarSaved,true);
  const repeated=await cal('saved');
  assert.equal(repeated.items[0].title,'Meeting');
+ const windowed=await cal('saved',{options:{period:'today',from:now*1000,to:now*1000+86400000}});
+ assert.ok(windowed.more && windowed.items.length===1 && windowed.items[0].free);
  assert.ok(!JSON.stringify(repeated).includes('never-expose'));
  assert.ok((await cal('saved',{},'two')).reconnect);
  const previous=reads;

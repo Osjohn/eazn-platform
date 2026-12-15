@@ -55,3 +55,9 @@ Recognized inbox commands open the private preview and bypass the chat worker. T
 The first Gmail preview requires Google approval. The signed-in tab receives an encrypted, time-limited pass after redeeming the one-time request. Its authenticated encryption binds it to the EazN user, Supabase session and specific Google link. Repeated Gmail commands use that pass until Google expiry or one hour, whichever comes first, with a 30-second margin. No offline access or refresh tokens are requested.
 
 Closing a preview clears its contents. End Gmail session, sign-out, reload and tab closure discard the in-memory pass. Discarding the pass does not revoke consent at Google. No browser storage or chat history receives the pass. Calendar access remains single-use. Test with node tests/google.mjs and python tests/ui.py before live testing.
+
+### Optional saved Gmail access and wide reader
+
+Apply database/008_google_saved_mail.sql after 007. The default tab flow is unchanged. Keep Gmail connected explicitly requests offline consent. The callback seals the pending token and the authenticated redemption stores the refresh token encrypted for that user and linked Google identity. Only the backend can read the column. Signed-in requests renew read-only access and verify the subject before fetching previews. Removing saved access clears EazN's copy. Disconnect deletes the link. Google may require fresh consent, especially in Testing. Calendar stays single-use.
+
+The desktop reader places summaries beside messages and mobile stacks them. Gmail supplies snippets, not full bodies. The reader wraps long text and keeps follow-ups intact. Run the Google, inbox, UI and account tests. Live consent must be tested by a designated user.

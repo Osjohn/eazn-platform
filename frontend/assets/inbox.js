@@ -36,7 +36,7 @@ const inbox = (() => {
     const actions=items.flatMap(m=>{
       const sentences=(m.text||"").replace(/\s+/g," ").split(/(?<=[.!?])\s+/);
       const request=sentences.find(line=>actionPattern.test(line));
-      return request||actionPattern.test(m.title)?[(m.from||m.title)+" — "+(request||m.title).slice(0,155)]:[];
+      return request||actionPattern.test(m.title)?[(m.from||m.title)+" — "+(request||m.title)]:[];
     });
     const topics=items.map(m=>m.title.replace(/^(?:(?:re|fw|fwd):\s*)+/i,"")).filter(Boolean);
     const grouped=new Map();
@@ -44,7 +44,7 @@ const inbox = (() => {
     const top=[...grouped].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([t,n])=>t+(n>1?" ("+n+")":"")).join(" · ");
     return [items.length+(items.length===1?" message":" messages")+" from "+senders.size+(senders.size===1?" sender":" senders")+" · "+unread+" unread",
       "Main subjects — "+top,
-      actions.length?"Possible follow-ups — "+actions.slice(0,3).join("\n"):"No obvious requests in these snippets."].join("\n");
+      actions.length?"Possible follow-ups — "+actions.join("\n"):"No obvious requests in these snippets."].join("\n");
   }
   return {names,parse,range,digest};
 })();

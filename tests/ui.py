@@ -61,24 +61,26 @@ with sync_playwright() as pw:
   page.click('#connections summary')
   expect(page.locator('#googleState')).to_have_text('Unavailable')
   page_time=page.evaluate("Date.now()+3500000")
+  persistent=False
   linked=False
   def mock_status(route):
    payload=route.request.post_data_json
    action=payload['action']
    if action in ('review','confirm'):assert payload["ticket"]=="one-time"
-   if action in ('read','reuse'):
+   if action in ('read','reuse','saved'):
     if action=='read':assert payload['ticket']=='one-time'
-    else:assert payload['pass']=='opaque-placeholder' and payload['service']=='gmail'
+    elif action=='reuse':assert payload['pass']=='opaque-placeholder' and payload['service']=='gmail'
     service=payload['service']
     items=[dict(title='<img src=x>Example',text='Private preview',date='1800000000000',**{'from':'Test'})] if service=='gmail' else [dict(title='Demo',start={'date':'2027-01-01'},end={'date':'2027-01-02'})]
     data=dict(service=service,items=items)
     if service=='gmail' and action=='read':
      assert payload['reuse']
-     data.update({'pass':'opaque-placeholder','until':page_time})
+     if payload.get('keep'):data['saved']=True
+     else:data.update({'pass':'opaque-placeholder','until':page_time})
     route.fulfill(json=data,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*,authorization'})
     return
-   data={'status':dict(ready=True,connected=False),'start':dict(ticket='one-time',url='https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=https://project.example.invalid/functions/v1/google-oauth-callback'),'review':dict(review='fixture@example.org'),'confirm':dict(connected=True,email='fixture@example.org'),'disconnect':dict(ready=True,connected=False)}[action]
-   if action=='status' and linked:data=dict(connected=True,email='fixture@example.org')
+   data={'forget':dict(connected=True,email='fixture@example.org',saved=False),'status':dict(ready=True,connected=False),'start':dict(ticket='one-time',url='https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=https://project.example.invalid/functions/v1/google-oauth-callback'),'review':dict(review='fixture@example.org'),'confirm':dict(connected=True,email='fixture@example.org'),'disconnect':dict(ready=True,connected=False)}[action]
+   if action=='status' and linked:data=dict(connected=True,email='fixture@example.org',saved=persistent)
    route.fulfill(json=data,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*,authorization'})
   page.route('**/functions/v1/google-connection',mock_status)
   page.click('#googleAction')
@@ -112,12 +114,39 @@ with sync_playwright() as pw:
    assert page.input_value('#mailFrom')==sender
    assert not page.evaluate("JSON.stringify([localStorage,sessionStorage]).includes('opaque-placeholder')")
    assert len(rows)==original
-   if kind=='today':expect(page.locator('.mailDigest')).to_contain_text('Summary')
+   if kind=='today':
+    expect(page.locator('.mailDigest')).to_contain_text('Inbox summary')
+    assert page.locator('#settings').bounding_box()['width']>w*.85
+    assert page.locator('#connections').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+    if w>950:assert page.locator('.mailDigest').bounding_box()['x'] < page.locator('.messageStack').bounding_box()['x']
+    if os.getenv('PREVIEW_QA'):page.screenshot(path='/tmp/mail'+str(w)+'.png')
    page.click('#settings .close')
    expect(page.locator('#readResults')).to_be_empty()
   page.click('.memory')
   page.click('#connections summary')
   expect(page.locator('#googleAction')).to_have_text('Disconnect')
+  page.once('dialog',lambda d:d.accept())
+  page.click('#keepMail')
+  expect(page.locator('#googleLink')).to_be_visible()
+  page.click('#googleAction')
+  expect(page.locator('#readResults')).to_contain_text('Private preview')
+  persistent=True
+  page.click('#settings .close')
+  page.fill('#message','Show my recent emails')
+  page.click('#queue')
+  expect(page.locator('#readResults')).to_contain_text('Private preview')
+  expect(page.locator('#googleLink')).to_be_hidden()
+  page.click('#endPreview')
+  expect(page.locator('#keepMail')).to_have_text('Remove saved Gmail access')
+  page.once('dialog',lambda d:d.accept())
+  page.click('#keepMail')
+  persistent=False
+  expect(page.locator('#keepMail')).to_have_text('Keep Gmail connected')
+  page.click('[data-preview="gmail"]')
+  expect(page.locator('#googleLink')).to_be_visible()
+  page.click('#googleAction')
+  expect(page.locator('#readResults')).to_contain_text('Private preview')
+  page.click('#endPreview')
   page.click('#forgetMail')
   expect(page.locator('#forgetMail')).to_be_hidden()
   page.click('[data-preview="gmail"]')

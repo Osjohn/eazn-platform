@@ -61,3 +61,9 @@ Closing a preview clears its contents. End Gmail session, sign-out, reload and t
 Apply database/008_google_saved_mail.sql after 007. The default tab flow is unchanged. Keep Gmail connected explicitly requests offline consent. The callback seals the pending token and the authenticated redemption stores the refresh token encrypted for that user and linked Google identity. Only the backend can read the column. Signed-in requests renew read-only access and verify the subject before fetching previews. Removing saved access clears EazN's copy. Disconnect deletes the link. Google may require fresh consent, especially in Testing. Calendar stays single-use.
 
 The desktop reader places summaries beside messages and mobile stacks them. Gmail supplies snippets, not full bodies. The reader wraps long text and keeps follow-ups intact. Run the Google, inbox, UI and account tests. Live consent must be tested by a designated user.
+
+### Optional saved Calendar access
+
+Apply database/009_google_saved_calendar.sql after 008. Keep Calendar connected requests separate read-only consent for the linked Google identity. Only a signed-in request can use the encrypted Calendar grant. The server verifies the refreshed identity and scope before reading up to five primary-calendar events in the next seven days. Removing saved Calendar access leaves Gmail intact. Google may require renewed consent, particularly in Testing.
+
+Use Upcoming events or type “Show my upcoming events” to load a preview on demand. The preview displays the linked address. One-time Calendar previews remain available for users who do not opt in. Event writes are disabled. Test with node tests/google.mjs and python tests/ui.py. Live verification requires the linked Google account.

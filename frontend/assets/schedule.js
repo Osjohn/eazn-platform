@@ -3,7 +3,7 @@ const scheduleView=(()=>{
   const labels={upcoming:"Upcoming events",today:"Today",tomorrow:"Tomorrow",week:"This week",next:"Next week"};
   function parse(input){
     const s=input.toLowerCase().trim().replace(/’/g,"'").replace(/[?.!]+$/,"").replace(/\s+/g," ");
-    if(!/\b(calendar|schedule|agenda|events?|meetings?|overlaps?|conflicts?|double.booked)\b/.test(s))return null;
+    if(!/\b(calendar|schedule|agenda|events?|meetings?|overlap(?:s|ping)?|conflict(?:s|ing)?|double[ -]booked)\b/.test(s))return null;
     if(!/^(?:(?:can|could|would) you )?(?:please )?(?:show|list|check|display|preview|summari[sz]e|give|find|what|do i|am i|are there|any|my|today|tomorrow|this week|next week)\b/.test(s))return null;
     if(/^what is (?:a|an|the) /.test(s))return null;
     if(/\b(emails?|mail|inbox|create|book|cancel|move|invite|reschedule|add|delete|send|draft|plan|set up|schedule (?:a|an|my|the)|how|explain|suggest|write|help|should|could i)\b/.test(s))return null;
@@ -12,8 +12,17 @@ const scheduleView=(()=>{
     if(/\btoday\b/.test(s))return 'today';
     if(/\bnext week\b/.test(s))return 'next';
     if(/\bthis week\b|\bweekly\b/.test(s))return 'week';
-    if(/\b(upcoming|next (7|seven) days|calendar|schedule|agenda|overlaps?|conflicts?|double.booked)\b/.test(s))return 'upcoming';
+    if(/\b(upcoming|next (7|seven) days|calendar|schedule|agenda|overlap(?:s|ping)?|conflict(?:s|ing)?|double[ -]booked)\b/.test(s))return 'upcoming';
     return null;
+  }
+  function conflictsOnly(prompt){
+    return /\b(?:overlap(?:s|ping)?|conflict(?:s|ing)?|double[ -]booked)\b/i.test(prompt);
+  }
+  function meetingTime(start,end){
+    const from=new Date(start),to=new Date(end);
+    const date=d=>d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
+    const clock=d=>d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",hour12:true}).replace(/\s+/g," ");
+    return date(from)+", "+clock(from)+" – "+(date(from)===date(to)?"":date(to)+", ")+clock(to);
   }
   function range(period,now=new Date()){
     const start=new Date(now);
@@ -52,5 +61,5 @@ const scheduleView=(()=>{
       'Time and overlaps exclude all-day events and events marked free.'
     ]};
   }
-  return {labels,parse,range,summarize};
+  return {labels,parse,range,summarize,conflictsOnly,meetingTime};
 })();

@@ -176,7 +176,7 @@
       <button id="editDraft">Back to editing</button>
     </section>
   </dialog>
-  <script src="./assets/schedule.js"></script>
+  <script src="./assets/schedule.js?v=15"></script>
   <script src="./assets/inbox.js"></script>
   <script src="./assets/drafts.js"></script>
   <div id="status" role="status"></div>
@@ -320,7 +320,7 @@
     const googleLink=$("googleLink");
     // Memory only. Never persist this grant with the remembered EazN login.
     let tabMail=null,mailExpiry,savedMail=false,keepRequest=false;
-    let calendarPlan=null;
+    let calendarPlan=null,conflictView=false;
     $("period").onchange=()=>{
       $("connections").querySelector('[data-preview="calendar"]').textContent=$("period").value==="upcoming"?"Upcoming events":"View schedule";
     };
@@ -390,7 +390,7 @@
       connections.scrollTop=0;
     }
     function clearPreview(){
-      reading(false);calendarPlan=null;$("period").disabled=false;$("period").value="upcoming";$("period").onchange();
+      reading(false);calendarPlan=null;conflictView=false;$("period").disabled=false;$("period").value="upcoming";$("period").onchange();
       keepCalendarRequest=false;keepRequest=false;readService="identity";
       mailPlan=null;setMail(null);$("mailOptions").disabled=false;
       results.replaceChildren();previewNotice.textContent="";
@@ -400,15 +400,20 @@
       const mail=readService==="gmail";
       const time=d=>new Date(d).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
       results.replaceChildren();
-      const agenda=mail?null:scheduleView.summarize(items,calendarPlan);
+      let agenda=mail?null:scheduleView.summarize(items,calendarPlan);
+      const conflicts=!mail && conflictView;
+      if(conflicts){
+        items=items.filter(item=>agenda.overlaps.has(item));
+        agenda=scheduleView.summarize(items,calendarPlan);
+      }
       const date=ms=>new Date(ms).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
       const dates=mail?"":[...new Set([date(calendarPlan.from),date(calendarPlan.to-1)])].join(" – ");
       previewNotice.textContent=mail?mailLabel():"Primary calendar · "+calendarEmail+" · "+dates+" · "+Intl.DateTimeFormat().resolvedOptions().timeZone;
       if(!mail && more)previewNotice.textContent+=" · Partial results. Summary covers only the events shown.";
       if(!items.length && !mail){
         const empty=document.createElement("li"), heading=document.createElement("strong"), tip=document.createElement("p");
-        heading.textContent=more?"More results available":calendarPlan.period==="upcoming"?"No upcoming events":"No events for this period";
-        tip.textContent=more?"Try a shorter date range.":"Check the Google address and date range above if you expected a meeting.";
+        heading.textContent=conflicts?(more?"No conflicts in the events checked":"No conflicting meetings"):more?"More results available":calendarPlan.period==="upcoming"?"No upcoming events":"No events for this period";
+        tip.textContent=more?"Try a shorter date range.":conflicts?"No busy meetings overlap in this period.":"Check the Google address and date range above if you expected a meeting.";
         empty.append(heading,tip);results.append(empty);
       }
       if(!items.length && mail){
@@ -430,7 +435,7 @@
         const digest=document.createElement("li");
         digest.className="mailDigest";
         const lead=document.createElement("strong");
-        lead.textContent=mail?"Inbox summary":"Schedule summary";
+        lead.textContent=mail?"Inbox summary":conflicts?"Conflicting meetings":"Schedule summary";
         digest.append(lead,document.createTextNode(mail?inbox.digest(items):agenda.lines.join("\n\n")));
         results.append(digest);
       }
@@ -442,7 +447,7 @@
         }else if(item.start?.date){
           const last=new Date(Date.parse(item.end.date)-86400000).toISOString().slice(0,10);
           meta.textContent=item.start.date+(last!==item.start.date?" – "+last:"")+" · All day";
-        }else meta.textContent=time(item.start.dateTime)+" – "+time(item.end.dateTime);
+        }else meta.textContent=scheduleView.meetingTime(item.start.dateTime,item.end.dateTime);
         li.append(title,meta);
         if(!mail && agenda.overlaps.has(item)){
           const badge=document.createElement("span");badge.className="overlap";badge.textContent="Overlaps another event";li.append(badge);
@@ -618,7 +623,8 @@
           googleAction.textContent="Disconnect";
           keepButton.disabled=false;
           if(calendarCommand){
-            $("period").value=calendarCommand;$("period").onchange();calendarCommand=false;
+            $("period").value=calendarCommand.period;$("period").onchange();
+            conflictView=calendarCommand.conflicts;calendarCommand=false;
             readPanel.querySelector('[data-preview="calendar"]').click();
           }else if(mailCommand){
             setMail(mailCommand);mailCommand=null;
@@ -885,7 +891,7 @@
       if (!prompt || !thread || $("queue").disabled) return;
       const period=scheduleView.parse(prompt);
       if(period){
-        calendarCommand=period;resetMessage();closeMobile();
+        calendarCommand={period,conflicts:scheduleView.conflictsOnly(prompt)};resetMessage();closeMobile();
         $("settings").showModal();connections.open=true;
         connections.scrollIntoView({block:"start"});return;
       }

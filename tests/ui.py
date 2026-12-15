@@ -90,7 +90,7 @@ with sync_playwright() as pw:
      elif window['period'] in ['tomorrow','week']:
       import datetime
       def stamp(hour):return datetime.datetime.fromtimestamp(window['from']/1000+hour*3600,datetime.timezone.utc).isoformat()
-      items.extend([dict(title='Planning',start=dict(dateTime=stamp(9)),end=dict(dateTime=stamp(11))),dict(title='Review',start=dict(dateTime=stamp(10)),end=dict(dateTime=stamp(12)))])
+      items.extend([dict(title='Standalone',start=dict(dateTime=stamp(14)),end=dict(dateTime=stamp(15))),dict(title='Planning',start=dict(dateTime=stamp(9)),end=dict(dateTime=stamp(11))),dict(title='Review',start=dict(dateTime=stamp(10)),end=dict(dateTime=stamp(12)))])
     data=dict(service=service,items=items)
     if service=='calendar':data['calendarSaved']=payload.get('keep') or calendar_saved
     if service=='gmail' and action=='read':
@@ -138,16 +138,23 @@ with sync_playwright() as pw:
   expect(page.locator('#readNotice')).to_contain_text('fixture@example.org')
   calendar_saved=True
   page.click('#settings .close')
-  for prompt in ['Show my upcoming events', "What's on my calendar?", 'Summarize my schedule tomorrow', 'Check for conflicts this week']:
+  for prompt in ['Show my upcoming events', "What's on my calendar?", 'Summarize my schedule tomorrow', 'Check for conflicts this week','Do I have any conflicting meetings tomorrow?', 'Any conflicts today?','Summarize my schedule tomorrow']:
    original=len(rows)
    empty_calendar=prompt.startswith("What")
    page.fill('#message',prompt)
    page.click('#queue')
-   expect(page.locator('#readResults')).to_contain_text('No upcoming events' if empty_calendar else 'All day')
-   if prompt.startswith(('Summarize','Check')):
+   conflict='conflict' in prompt
+   if conflict:
+    expect(page.locator('#readResults')).to_contain_text('No conflicting meetings' if prompt.startswith('Any') else 'Conflicting meetings')
+    expect(page.locator('#readResults .messageStack li')).to_have_count(0 if prompt.startswith('Any') else 2)
+    expect(page.locator('#readResults')).not_to_contain_text('Standalone')
+   else:
+    expect(page.locator('#readResults')).to_contain_text('No upcoming events' if empty_calendar else 'All day')
+    if prompt.startswith('Summarize'):expect(page.locator('#readResults')).to_contain_text('Standalone')
+   if prompt.startswith(('Summarize','Check','Do I')):
     expect(page.locator('#readResults .overlap')).to_have_count(2)
-    expect(page.locator('.mailDigest')).to_contain_text('3h of scheduled time')
-    expect(page.locator('#settings h2')).to_have_text('Tomorrow' if prompt.startswith('Summarize') else 'This week')
+    expect(page.locator('.mailDigest')).to_contain_text('3h of scheduled time' if conflict else '4h of scheduled time')
+    expect(page.locator('#settings h2')).to_have_text('This week' if prompt.startswith('Check') else 'Tomorrow')
    box=page.locator('#settings').bounding_box()
    assert (box['width'],box['height'])==mail_size
    print('Calendar dimensions',mail_size,flush=True)

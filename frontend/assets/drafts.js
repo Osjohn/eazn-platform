@@ -7,7 +7,7 @@ const openDraft = (() => {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const stamp = date => date.toISOString().replace(/[-:]/g,'').replace(/\.000Z$/,'Z');
   const local = date => new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
-  const format = date => date.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
+
   let email, approvedURL;
   function edit(){
     approvedURL = null;
@@ -40,7 +40,7 @@ const openDraft = (() => {
       if(!Number.isFinite(+b)||local(b)!==end.value||b<=a)return invalid(end,'Choose a valid time after the start.');
       url=new URL(google?'https://calendar.google.com/calendar/render':'https://outlook.office.com/calendar/0/deeplink/compose');
       url.search=new URLSearchParams(google?{action:'TEMPLATE',text:title,details:text,dates:stamp(a)+'/'+stamp(b)}:{subject:title,body:text,startdt:a.toISOString(),enddt:b.toISOString()});
-      target=format(a)+' – '+format(b)+' ('+zone+')';
+      target=scheduleView.meetingTime(a,b)+' ('+zone+')';
     }
     if(url.href.length>8000)return invalid(body,'Shorten the text to fit the link.');
     el('previewSubject').textContent=title;
@@ -57,7 +57,7 @@ const openDraft = (() => {
     if(!approvedURL || !dialog.open || preview.hidden)return;
     window.open(approvedURL,'_blank','noopener,noreferrer');
   };
-  return (kind,text)=>{
+  return (kind,text,plan)=>{
     email=kind==='email';
     edit();
     el('draftHeading').textContent=email?'Draft email':'Plan event';
@@ -68,6 +68,14 @@ const openDraft = (() => {
     body.required=email;
     el('draftZone').textContent='Local time · '+zone;
     body.value=text;
+    if(plan&&!email){
+      subject.value=plan.title;
+      if(plan.start){
+        start.value=local(new Date(plan.start));
+        end.value=local(new Date(plan.end));
+      }
+      el('draftHint').textContent=plan.hint;
+    }
     dialog.showModal();
     (email?to:subject).focus();
   };

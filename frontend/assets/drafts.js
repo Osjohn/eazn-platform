@@ -1,3 +1,97 @@
+// The tab holds only a session-bound sealed grant. OAuth completion cannot create events.
+const calendarSave=(()=>{
+  const el=id=>document.getElementById(id);
+  const panel=el('calendarSave'),button=el('saveMeeting'),notice=el('saveNotice'),link=el('authorizeMeeting');
+  const grants=new Map();
+  let current;
+  function reset(){
+    current=null;el('saveDone').hidden=true;el('forgetSave').hidden=true;panel.hidden=true;link.hidden=true;link.removeAttribute('href');
+    el('handoff').hidden=false;el('editDraft').hidden=false;el('editDraft').disabled=false;
+    notice.textContent='';button.hidden=false;button.disabled=false;
+  }
+  function show(google,details){
+    reset();
+    const service=google?'google-create':'outlook-create',provider=google?'Google Calendar':'Outlook';
+    const state=current={service,provider,owner:activeId,details:{...details,requestId:crypto.randomUUID()}};
+    panel.hidden=false;el('handoff').hidden=true;
+    el('draftHint').textContent='Review the event before saving. No guests will be invited.';
+    const grant=grants.get(service);
+    if(grant&&grant.owner===activeId&&grant.until>Date.now())run(state,'prepare');
+    else connect(state);
+  }
+  function connect(state){
+    grants.delete(state.service);
+    state.action='start';
+    notice.textContent='To save here, allow '+state.provider+' calendar access for this tab. You can remove access from this tab after connecting.';
+    button.textContent='Connect '+state.provider;
+    el('forgetSave').hidden=true;
+  }
+  async function run(state,action){
+    if(state!==current||state.owner!==activeId||!activeId||!token)return;
+    const writing=action==='create',grant=grants.get(state.service);
+    button.disabled=true;el('editDraft').disabled=true;el('forgetSave').disabled=true;
+    notice.textContent=writing?'Saving to '+state.provider+'…':'Checking calendar access…';
+    try{
+      const res=await fetch(base+'/functions/v1/google-connection',{
+        method:'POST',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(30000),
+        headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':'application/json'},
+        body:JSON.stringify({service:state.service,action,confirmed:writing,ticket:writing?state.proof:state.ticket,
+          pass:grant?.pass,options:writing||action==='prepare'?state.details:undefined})
+      });
+      const result=await res.json();
+      if(state!==current||state.owner!==activeId)return;
+      if(result.invalid){notice.textContent='Check the title, time and description (up to 4,000 characters).';button.hidden=true;return}
+      if(!res.ok)throw Error();
+      if(result.linkRequired||result.unavailable){
+        notice.textContent=result.linkRequired?'First link Google in Connected accounts.':'Direct saving is not configured for '+state.provider+'.';
+        button.hidden=true;el('handoff').hidden=false;
+        el('draftHint').textContent='Optional fallback opens a draft link containing the event details. Save it in the selected account.';
+        return;
+      }
+      if(result.reconnect){connect(state);notice.textContent='Reconnect to verify calendar access. Nothing was confirmed.';return}
+      if(result.review){state.action='prepare';button.textContent='Review again';notice.textContent='Review expired. Check the details again.';return}
+      if(action==='start'&&result.url&&result.ticket){
+        const url=new URL(result.url);
+        if(url.origin!==(state.service==='google-create'?'https://accounts.google.com':'https://login.microsoftonline.com'))throw Error();
+        state.ticket=result.ticket;link.href=url.href;link.hidden=false;
+        link.textContent='Continue to '+state.provider+' ↗';
+        notice.textContent='Allow calendar access, then return here. This step won’t save the event.';
+        button.textContent='Check connection';state.action='authorize';return;
+      }
+      if(action==='authorize'){
+        if(result.pending){notice.textContent='Approval pending. Complete sign-in with the correct account or go back to restart.';return}
+        if(!result.pass||!result.email||!(result.until>Date.now()))throw Error();
+        grants.set(state.service,{pass:result.pass,until:result.until,owner:activeId});
+        link.hidden=true;link.removeAttribute('href');state.ticket=null;
+        state.action='prepare';return await run(state,'prepare');
+      }
+      if(action==='prepare'&&result.proof&&result.email){
+        state.email=result.email;state.proof=result.proof;state.action='create';
+        notice.textContent='Save to '+state.provider+' · '+state.email;
+        button.textContent='Confirm & Save';el('forgetSave').hidden=false;return;
+      }
+      if(writing&&result.created===true&&result.email===state.email){
+        state.done=true;notice.textContent='Saved to '+state.provider+' · '+state.email;
+        el('draftHeading').textContent='Event saved';el('draftHint').textContent='No invitations were sent.';
+        button.hidden=true;el('editDraft').hidden=true;el('forgetSave').hidden=true;
+        el('saveDone').hidden=false;return;
+      }
+      throw Error();
+    }catch{
+      if(state!==current)return;
+      notice.textContent=writing?'Save unconfirmed. Check your calendar before retrying this same request.':'Could not verify access. Try again.';
+      if(writing)button.textContent='Retry same save';
+    }finally{
+      if(state===current){
+        button.disabled=false;el('editDraft').disabled=false;el('forgetSave').disabled=false;
+      }
+    }
+  }
+  button.onclick=()=>{if(current&&!button.disabled&&!current.done)run(current,current.action)};
+  el('forgetSave').onclick=()=>{if(current)connect(current)};
+  el('saveDone').onclick=()=>el('draftReview').close();
+  return {show,reset,clear:()=>{grants.clear();reset()}};
+})();
 // Review locally. No credentials, API writes or background requests.
 const openDraft = (() => {
   const el = id => document.getElementById(id);
@@ -10,6 +104,7 @@ const openDraft = (() => {
 
   let email, approvedURL;
   function edit(){
+    calendarSave.reset();
     approvedURL = null;
     form.hidden = false;
     preview.hidden = true;
@@ -42,7 +137,7 @@ const openDraft = (() => {
       url.search=new URLSearchParams(google?{action:'TEMPLATE',text:title,details:text,dates:stamp(a)+'/'+stamp(b)}:{subject:title,body:text,startdt:a.toISOString(),enddt:b.toISOString()});
       target=scheduleView.meetingTime(a,b)+' ('+zone+')';
     }
-    if(url.href.length>8000)return invalid(body,'Shorten the text to fit the link.');
+    if(email&&url.href.length>8000)return invalid(body,'Shorten the text to fit the link.');
     el('previewSubject').textContent=title;
     el('previewTarget').textContent=target;
     el('previewBody').textContent=text;
@@ -51,10 +146,11 @@ const openDraft = (() => {
     approvedURL=url.href;
     form.hidden=true;
     preview.hidden=false;
+    if(!email)calendarSave.show(google,{title,description:text,start:+new Date(start.value),end:+new Date(end.value)});
     el('editDraft').focus();
   };
   el('handoff').onclick=()=>{
-    if(!approvedURL || !dialog.open || preview.hidden)return;
+    if(el('handoff').hidden || !approvedURL || !dialog.open || preview.hidden)return;
     window.open(approvedURL,'_blank','noopener,noreferrer');
   };
   return (kind,text,plan)=>{

@@ -172,13 +172,20 @@
     <section id="draftPreview" hidden>
       <strong id="previewSubject"></strong><p id="previewTarget"></p>
       <div id="previewBody"></div>
+      <div id="calendarSave" hidden>
+        <p id="saveNotice" role="status" style="overflow-wrap:anywhere"></p>
+        <p><a id="authorizeMeeting" hidden target="_blank" rel="noopener noreferrer"></a></p>
+        <button class="primary" id="saveMeeting" type="button">Connect calendar</button>
+        <button id="forgetSave" type="button" hidden>Disconnect saving in this tab</button>
+        <button id="saveDone" type="button" hidden>Done</button>
+      </div>
       <button id="handoff" class="primary"></button>
       <button id="editDraft">Back to editing</button>
     </section>
   </dialog>
-  <script src="./assets/schedule.js?v=19"></script>
+  <script src="./assets/schedule.js?v=20"></script>
   <script src="./assets/inbox.js"></script>
-  <script src="./assets/drafts.js?v=19"></script>
+  <script src="./assets/drafts.js?v=20"></script>
   <div id="status" role="status"></div>
   <script src="./assets/ui.min.js"></script>
   <script src="./assets/auth.js"></script>
@@ -235,7 +242,7 @@
       if (token) timer = setTimeout(() => refresh().catch(retry), 1800);
     }
     function clearSession() {
-      endGmail();resetConnections();
+      calendarSave.clear();endGmail();resetConnections();
       seq++;
       active=null;
       activeId="";
@@ -541,6 +548,7 @@
     }
     async function googleAccount(action,forgetService="gmail"){
       if(!activeId || !token || !connections.open)return;
+      if(action==="disconnect")calendarSave.clear();
       connectionCheck?.abort();
       const controller=connectionCheck=new AbortController();
       const current=activeId;

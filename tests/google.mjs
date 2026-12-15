@@ -227,3 +227,52 @@ console.log('Tab-only Gmail reuse, session mismatch, tampering and expiry passed
  assert.equal(link.calendar_sealed,null);
  console.log('Calendar access, repeat previews, separation, removal and expiry passed');
 }
+{
+ const prev=globalThis.fetch;
+ const writer=createGoogle(k=>({SUPABASE_URL:base,SUPABASE_SERVICE_ROLE_KEY:'fixture',GOOGLE_CLIENT_ID:'test.apps.googleusercontent.com',GOOGLE_CLIENT_SECRET:'fixture',MICROSOFT_CLIENT_ID:'mock',MICROSOFT_CLIENT_SECRET:'mock'}[k]));
+ let writes=0;const recorded=new Map();
+ globalThis.fetch=async(url,opts)=>{
+  const u=new URL(url);
+  if(u.hostname==='login.microsoftonline.com')return Response.json({access_token:'fake',scope:granted,expires_in:3600});
+  if(u.hostname==='graph.microsoft.com'&&u.pathname==='/v1.0/me')return Response.json({id:'ms-one',mail:'ms@example.org'});
+  if(u.hostname==='graph.microsoft.com'||u.hostname==='www.googleapis.com'){
+   if(opts.method!=='POST')return Response.json(recorded.get(u.pathname.split('/').pop()));
+   const body=JSON.parse(opts.body);
+   assert.ok(!body.attendees);
+   const id=body.id||body.transactionId;
+   if(recorded.has(id))return new Response(null,{status:409});
+   writes++;recorded.set(id,body);
+   return Response.json({...body,id});
+  }
+  return prev(url,opts);
+ };
+ for(const service of ['google-create','outlook-create']){
+  rows=[];verified=true;subject='google-user';offline=false;
+  const send=async(action,extra={},user='one')=>(await writer.connection(new Request(base,{method:'POST',headers:{origin,authorization:'Bearer '+user},body:JSON.stringify({action,service,...extra})}))).json();
+  const before=writes;
+  const {url,ticket}=await send('start');
+  const args=new URL(url).searchParams;
+  granted=args.get('scope');
+  const done=()=>writer.callback(new Request(base+'?code=test&state='+args.get('state')));
+  if(service==='google-create'){
+    subject='wrong';assert.equal((await done()).status,400);subject='google-user';
+  }
+  assert.equal((await done()).status,200);
+  assert.ok((await send('authorize',{ticket},'two')).pending);
+  const {pass,email}=await send('authorize',{ticket});
+  assert.ok(pass&&email);
+  assert.ok((await send('authorize',{ticket})).pending);
+  const options={title:'Test',description:'Notes',start:1800000000000,end:1800003600000,requestId:crypto.randomUUID()};
+  assert.ok((await send('prepare',{pass,options},'two')).reconnect);
+  const {proof}=await send('prepare',{pass,options});
+  const confirm={pass,options,ticket:proof,confirmed:true};
+  assert.ok(!(await send('create',{...confirm,confirmed:false})).created);
+  assert.ok((await send('create',{...confirm,options:{...options,title:'Changed'}})).review);
+  assert.equal(writes,before);
+  assert.ok((await send('create',confirm)).created);
+  await send('create',confirm);
+  assert.equal(writes,before+1);
+ }
+ globalThis.fetch=prev;
+ console.log('Provider identity, review binding, confirmation and repeat submission checks passed');
+}

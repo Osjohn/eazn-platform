@@ -62,6 +62,7 @@ with sync_playwright() as pw:
   expect(page.locator('#googleState')).to_have_text('Unavailable')
   page_time=page.evaluate("Date.now()+3500000")
   fail_search=True
+  empty_calendar=False
   calendar_saved=False
   persistent=False
   linked=False
@@ -82,6 +83,7 @@ with sync_playwright() as pw:
       route.fulfill(status=502,json={'error':'preview_unavailable'},headers={'Access-Control-Allow-Origin':'*'})
       return
      items=[]
+    if service=='calendar' and empty_calendar:items=[]
     data=dict(service=service,items=items)
     if service=='calendar':data['calendarSaved']=payload.get('keep') or calendar_saved
     if service=='gmail' and action=='read':
@@ -109,6 +111,13 @@ with sync_playwright() as pw:
    expect(page.locator('#googleLink')).to_be_visible()
    page.click('#googleAction')
    expect(page.locator('#readResults')).to_contain_text(expected)
+   box=page.locator('#settings').bounding_box()
+   if service=='gmail':mail_size=(box['width'],box['height'])
+   else:
+    assert (box['width'],box['height'])==mail_size
+    expect(page.locator('#settings h2')).to_have_text('Upcoming events')
+    assert box['width']>=w*.9 and box['height']>=h*.89
+    assert page.locator('#connections').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
    assert not page.locator('#readResults img').count()
    assert 'Private preview' not in page.inner_text('#feed')
    page.click('#endPreview')
@@ -124,9 +133,13 @@ with sync_playwright() as pw:
   page.click('#settings .close')
   for prompt in ['Show my upcoming events', "What's on my calendar?"]:
    original=len(rows)
+   empty_calendar=prompt.startswith("What")
    page.fill('#message',prompt)
    page.click('#queue')
-   expect(page.locator('#readResults')).to_contain_text('All day')
+   expect(page.locator('#readResults')).to_contain_text('No upcoming events' if empty_calendar else 'All day')
+   box=page.locator('#settings').bounding_box()
+   assert (box['width'],box['height'])==mail_size
+   print('Calendar dimensions',mail_size,flush=True)
    expect(page.locator('#googleLink')).to_be_hidden()
    assert original==len(rows)
    page.click('#settings .close')

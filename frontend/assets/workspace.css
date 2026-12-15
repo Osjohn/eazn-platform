@@ -292,7 +292,7 @@ html,body{min-height:100%;margin:0}
 @media(min-width:950px){
  #settings.reading #readResults:has(.mailDigest){grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:start}
  #settings.reading #readResults .mailDigest{grid-column:1;grid-row:1;position:sticky;top:14px;max-height:calc(90dvh - 120px);overflow:auto}
- #settings.reading #readResults .messageStack{grid-column:2;display:grid;gap:14px;min-width:0}
+ #settings.reading #readResults:has(.mailDigest) .messageStack{grid-column:2;display:grid;gap:14px;min-width:0}
 }
 #readResults .messageStack{display:grid;gap:14px;min-width:0}
 @media(max-width:680px){

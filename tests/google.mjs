@@ -27,6 +27,12 @@ globalThis.fetch=async (url,options)=>{
   reads++;
   if(u.pathname.endsWith('/messages')){
    query=u.searchParams;
+   if(query.get('q')==='from:"Netflix"'){
+    assert.deepEqual(query.getAll('labelIds'),['INBOX','UNREAD']);
+    assert.ok(!query.has('fields'));
+    return json({resultSizeEstimate:0});
+   }
+   if(query.get('q')==='from:"Offline"')return new Response(null,{status:503});
    return json({messages:[{id:'example'}]});
   }
   if(u.pathname.endsWith('/messages/example')){
@@ -160,6 +166,8 @@ console.log('Tab-only Gmail reuse, session mismatch, tampering and expiry passed
  await optIn();
  assert.equal((await act('status',{service:'identity'})).saved,true);
  assert.equal((await act('saved')).items[0].title,'Test');
+ assert.deepEqual((await act('saved',{options:{filter:'unread',sender:'Netflix'}})).items,[]);
+ assert.equal((await act('saved',{options:{sender:'Offline'}})).error,'preview_unavailable');
  const before=reads;
  assert.ok((await act('saved',{},'two')).reconnect);
  subject='mismatch';

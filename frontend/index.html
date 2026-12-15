@@ -371,7 +371,18 @@
       const time=d=>new Date(d).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
       results.replaceChildren();
       previewNotice.textContent=mail?mailLabel():"Primary calendar · next 7 days · local time";
-      if(!items.length)previewNotice.textContent+=mail?" · No matching messages":" · No upcoming events";
+      if(!items.length && !mail)previewNotice.textContent+=" · No upcoming events";
+      if(!items.length && mail){
+        const {sender,filter}=mailPlan;
+        const kind=filter==="unread"?"unread ":filter==="important"?"important ":"";
+        const period=({today:" today",week:" this week",last:" last week"})[filter]||"";
+        const empty=document.createElement("li");
+        const heading=document.createElement("strong");
+        heading.textContent="No "+kind+"emails"+(sender?" from "+sender:"")+period+" in your inbox.";
+        const tip=document.createElement("p");
+        tip.textContent=filter==="unread"?"Choose Recent to include messages you’ve already read.":"Try another sender or a wider date range.";
+        empty.append(heading,tip);results.append(empty);
+      }
       if(mail && more)previewNotice.textContent+=" · More matches available";
       if(mail)reading(true);
       const stack=document.createElement("div");
@@ -552,10 +563,14 @@
         }else throw Error();
       }catch{
         if(current!==activeId || connectionCheck!==controller || !connections.open)return;
+        const search=mailPlan && readService==="gmail" && ["saved","reuse","read"].includes(action);
+        if(search)mailCommand=mailPlan;
         googleLink.hidden=true;googleLink.removeAttribute("href");googleTicket=null;
         clearPreview();
         $("googleState").textContent="Unavailable";
-        $("googleInfo").textContent="Couldn’t verify the Google connection. Try again later.";
+        $("googleInfo").textContent=search?
+          "I couldn’t finish searching Gmail"+(mailCommand.sender?" for emails from "+mailCommand.sender:"")+". Try again.":
+          "Couldn’t verify the Google connection. Try again later.";
         googleAction.dataset.action="status";
         googleAction.textContent="Try again";
       }finally{

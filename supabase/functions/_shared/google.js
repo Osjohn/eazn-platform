@@ -33,7 +33,7 @@ async function preview(service,token,options={}){
   if(!['recent','unread','today','week','important','last'].includes(filter) ||
     !Number.isInteger(count)||count<1||count>25||typeof sender!=='string'||
     !/^[\p{L}\p{M}\d ._@+'’-]{0,100}$/u.test(sender))throw Error('Invalid inbox options');
-  const params=new URLSearchParams({labelIds:'INBOX',maxResults:String(count),fields:'messages(id),nextPageToken'});
+  const params=new URLSearchParams({labelIds:'INBOX',maxResults:String(count)});
   if(filter==='unread'||filter==='important')params.append('labelIds',filter.toUpperCase());
   const q=[];
   if(sender.trim())q.push('from:"'+sender.trim()+'"');
@@ -43,7 +43,11 @@ async function preview(service,token,options={}){
    q.push('after:'+(after-1),'before:'+before);
   }
   if(q.length)params.set('q',q.join(' '));
+  // Keep resultSizeEstimate in the standard list response even when Gmail omits messages.
   const result=await get(base+'?'+params);
+  if(!result || typeof result!=='object'||Array.isArray(result)||result.error||
+     (result.messages!==undefined&&!Array.isArray(result.messages))||
+     (!result.messages?.length && (result.nextPageToken||result.resultSizeEstimate>0)))throw Error('Incomplete inbox response');
   const ids=(result.messages||[]).slice(0,count);
   const items=[];
   for(let i=0;i<ids.length;i+=5){

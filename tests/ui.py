@@ -61,6 +61,7 @@ with sync_playwright() as pw:
   page.click('#connections summary')
   expect(page.locator('#googleState')).to_have_text('Unavailable')
   page_time=page.evaluate("Date.now()+3500000")
+  fail_search=True
   persistent=False
   linked=False
   def mock_status(route):
@@ -74,6 +75,12 @@ with sync_playwright() as pw:
     if payload.get('options',{}).get('sender')=='LinkedIn':
      assert payload['options']['count']==10 and payload['options']['filter']=='recent'
     items=[dict(title='<img src=x>Example',text='Private preview',date='1800000000000',**{'from':'Test'})] if service=='gmail' else [dict(title='Demo',start={'date':'2027-01-01'},end={'date':'2027-01-02'})]
+    if payload.get('options',{}).get('sender')=='Netflix':
+     assert payload['options']['filter']=='unread'
+     if fail_search:
+      route.fulfill(status=502,json={'error':'preview_unavailable'},headers={'Access-Control-Allow-Origin':'*'})
+      return
+     items=[]
     data=dict(service=service,items=items)
     if service=='gmail' and action=='read':
      assert payload['reuse']
@@ -124,6 +131,14 @@ with sync_playwright() as pw:
     if os.getenv('PREVIEW_QA'):page.screenshot(path='/tmp/mail'+str(w)+'.png')
    page.click('#settings .close')
    expect(page.locator('#readResults')).to_be_empty()
+  page.fill('#message','Show my unread mails from Netflix')
+  page.click('#queue')
+  expect(page.locator('#googleInfo')).to_contain_text('finish searching Gmail for emails from Netflix')
+  expect(page.locator('#readResults')).to_be_empty()
+  fail_search=False
+  page.click('#googleAction')
+  expect(page.locator('#readResults')).to_contain_text('No unread emails from Netflix in your inbox.')
+  page.click('#settings .close')
   page.click('.memory')
   page.click('#connections summary')
   expect(page.locator('#googleAction')).to_have_text('Disconnect')

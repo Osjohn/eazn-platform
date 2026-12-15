@@ -96,6 +96,19 @@
    <div class="row"><h2>Profile & memory</h2><button class="icon close" aria-label="Close settings"><i data-lucide="x"></i></button></div>
    <div id="who"></div>
    <form id="profile"><label>Display name<input id="alias" maxlength="80" required></label><button class="primary">Save name</button></form>
+   <details id="connections">
+    <summary>Connected accounts</summary>
+    <section class="providerCard">
+     <div class="row"><strong>Google</strong><span id="googleState" role="status">Not checked</span></div>
+     <p id="googleInfo">Check your account link before continuing.</p>
+     <a id="googleLink" hidden target="_blank" rel="noopener noreferrer">Continue to Google ↗</a>
+     <button type="button" id="googleAction">Check status</button>
+    </section>
+    <section class="providerCard">
+     <div class="row"><strong>Microsoft 365</strong><span>Planned</span></div>
+     <p>Direct access to Outlook is coming later.</p>
+    </section>
+   </details>
    <details id="passwordSettings">
     <summary>Change password</summary>
     <form id="change">
@@ -112,6 +125,29 @@
    <button id="logout" hidden><i data-lucide="log-out"></i>Sign out</button>
   </dialog>
   <dialog id="dataInfo"><div class="row"><h2>About your data</h2><button class="close icon" aria-label="Close"><i data-lucide="x"></i></button></div><p>Supabase stores your chats and preferences. To answer a question, EazN sends your message, display name, up to 12 preferences and up to eight recent exchanges to Gemini through n8n. Operators can inspect execution logs.</p><p>Inferred profile changes require approval. Direct commands can change memory immediately. Keep sensitive information out of chats.</p></dialog>
+  <dialog id="draftReview" aria-labelledby="draftHeading">
+    <div class="row"><h2 id="draftHeading"></h2><button class="close icon" aria-label="Discard draft"><i data-lucide="x"></i></button></div>
+    <p id="draftHint"></p>
+    <form id="draftFields" autocomplete="off">
+      <label>Open with<select id="draftProvider"><option value="google">Google</option><option value="office">Microsoft 365</option></select></label>
+      <label id="mailFields">To<input id="draftTo" required type="email" maxlength="254" placeholder="name@example.com"></label>
+      <label><span id="draftLabel"></span><input id="draftSubject" required maxlength="160" pattern=".*\S.*"></label>
+      <fieldset id="eventFields">
+        <label>Starts<input id="draftStart" type="datetime-local" required></label>
+        <label>Ends<input id="draftEnd" type="datetime-local" required></label>
+        <p id="draftZone"></p>
+      </fieldset>
+      <label><span id="bodyLabel"></span><textarea id="draftBody" rows="5"></textarea></label>
+      <button class="primary">Review details</button>
+    </form>
+    <section id="draftPreview" hidden>
+      <strong id="previewSubject"></strong><p id="previewTarget"></p>
+      <div id="previewBody"></div>
+      <button id="handoff" class="primary"></button>
+      <button id="editDraft">Back to editing</button>
+    </section>
+  </dialog>
+  <script src="./assets/drafts.js"></script>
   <div id="status" role="status"></div>
   <script src="./assets/ui.min.js"></script>
   <script src="./assets/auth.js"></script>
@@ -168,6 +204,7 @@
       if (token) timer = setTimeout(() => refresh().catch(retry), 1800);
     }
     function clearSession() {
+      resetConnections();
       seq++;
       active=null;
       activeId="";
@@ -247,6 +284,94 @@
     };
     const deviceKey="eazn-device-v1";
     let active=null,activeId="",recovery=null,device=null,working=false;
+    const connections=$("connections"), googleAction=$("googleAction");
+    let connectionCheck,googleTicket;
+    const googleLink=$("googleLink");
+    function resetConnections(){
+      connectionCheck?.abort();
+      googleTicket=null;
+      googleLink.hidden=true;googleLink.removeAttribute("href");
+      connections.open=false;
+      $("googleInfo").textContent="Check your account link before continuing.";
+      $("googleState").textContent="Not checked";
+      googleAction.textContent="Check status";
+      googleAction.disabled=false;
+      googleAction.hidden=false;
+      googleAction.dataset.action="status";
+    }
+    async function googleAccount(action){
+      if(!activeId || !token || !connections.open)return;
+      connectionCheck?.abort();
+      const controller=connectionCheck=new AbortController();
+      const current=activeId;
+      const timeout=setTimeout(()=>controller.abort(),10000);
+      googleAction.disabled=true;
+      $("googleState").textContent="Checking…";
+      try{
+        const response=await fetch(base+"/functions/v1/google-connection",{
+          method:"POST",redirect:"error",cache:"no-store",signal:controller.signal,
+          headers:{apikey:key,Authorization:"Bearer "+token,"Content-Type":"application/json"},
+          body:JSON.stringify({action,ticket:googleTicket})
+        });
+        if(!response.ok)throw Error();
+        const result=await response.json();
+        if(current!==activeId || connectionCheck!==controller || !connections.open)return;
+        if(action==="start" && !result.connected){
+          const link=new URL(result.url);
+          if(link.origin!=="https://accounts.google.com" || link.pathname!=="/o/oauth2/v2/auth" ||
+             link.searchParams.get("redirect_uri")!==base+"/functions/v1/google-oauth-callback")throw Error();
+          if(!result.ticket)throw Error();
+          googleTicket=result.ticket;
+          googleLink.href=link.href;googleLink.hidden=false;
+          $("googleState").textContent="Waiting for Google";
+          $("googleInfo").textContent="Open Google below. After verification, return here within 10 minutes to check the address.";
+          googleAction.dataset.action="review";
+          googleAction.textContent="Check connection";
+          return;
+        }
+        if(result.pending){
+          $("googleState").textContent="Waiting";
+          $("googleInfo").textContent="Verification isn’t complete. If you cancelled or the link expired, close and reopen Connected accounts.";
+          return;
+        }
+        googleLink.hidden=true;googleLink.removeAttribute("href");
+        if(result.review && action==="review"){
+          $("googleState").textContent="Review";
+          $("googleInfo").textContent="Link "+result.review+" to this EazN account? Only your Google ID and email are saved. Close to cancel.";
+          googleAction.dataset.action="confirm";
+          googleAction.textContent="Confirm connection";
+          return;
+        }
+        googleTicket=null;
+        if(result.connected===true && typeof result.email==="string" && result.email){
+          $("googleState").textContent="Connected";
+          $("googleInfo").textContent=result.email+" · Identity only";
+          googleAction.dataset.action="disconnect";
+          googleAction.textContent="Disconnect";
+        }else if(result.connected===false && result.ready===true){
+          $("googleState").textContent="Not connected";
+          $("googleInfo").textContent="Link your Google identity. This step does not read email or calendars.";
+          googleAction.dataset.action="start";
+          googleAction.textContent="Connect Google";
+        }else throw Error();
+      }catch{
+        if(current!==activeId || connectionCheck!==controller || !connections.open)return;
+        googleLink.hidden=true;googleLink.removeAttribute("href");googleTicket=null;
+        $("googleState").textContent="Unavailable";
+        $("googleInfo").textContent="Couldn’t verify the Google connection. Try again later.";
+        googleAction.dataset.action="status";
+        googleAction.textContent="Try again";
+      }finally{
+        clearTimeout(timeout);
+        if(connectionCheck===controller)googleAction.disabled=false;
+      }
+    }
+    connections.ontoggle=()=>connections.open?googleAccount("status"):resetConnections();
+    $("settings").addEventListener("close",resetConnections);
+    googleAction.onclick=()=>{
+      const action=googleAction.dataset.action;
+      if(action!=="disconnect"||confirm("Remove this Google identity from EazN? This won’t change your Google account."))googleAccount(action);
+    };
     function authClient(keep=false,refresh=true){
       return new EazNAuth({
         url:base+"/auth/v1",headers:{apikey:key},
@@ -487,6 +612,8 @@
       db(path, "POST", data, {
         Prefer: "resolution=merge-duplicates,return=minimal",
       });
+    let profileRevision=0;
+    $("alias").oninput=()=>profileRevision++;
     $("profile").onsubmit = act(async () => {
       await upsert("profiles?on_conflict=user_id", {
         display_name: $("alias").value.trim(),
@@ -505,12 +632,14 @@
       await loadMemory();
     });
     async function loadMemory() {
+      const revision=profileRevision,account=activeId;
       const [p, m] = await Promise.all([
         db("profiles?select=display_name"),
         db("memories?select=fact_key,fact_value&order=created_at.desc"),
       ]);
-      $("alias").value = p[0]?.display_name || "";
-      personalize($("alias").value);
+      if(account!==activeId)return;
+      if(revision===profileRevision)$("alias").value = p[0]?.display_name || "";
+      if(revision===profileRevision)personalize($("alias").value);
       $("facts").replaceChildren();
       if(!m.length)bubble($("facts"),"No saved preferences yet.");
       for (const f of m) {
@@ -660,6 +789,8 @@
         try{await navigator.clipboard.writeText(r.reply);copy.replaceChildren(ico("check"));icons();setTimeout(()=>{copy.replaceChildren(ico("copy"));icons()},1600)}
         catch{tell("Select the text to copy it manually.")}
       });
+      tool("Draft email","mail",()=>openDraft("email",content.innerText));
+      tool("Plan event","calendar-days",()=>openDraft("event",content.innerText));
       if(r.attempts>0&&!/Apply these changes to your profile/i.test(r.reply)){
         tool("Regenerate response","rotate-ccw",()=>{
           if($("queue").disabled)return tell("Wait for the current reply first.");

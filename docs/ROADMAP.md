@@ -7,7 +7,7 @@ This table tracks the original repository workstreams. Some workstreams overlap.
 | 1. Central AI | Private Gemini chat and honest handling of missing integrations | Validate structured intents, ambiguous requests and multi-step plans |
 | 2. Productivity | Drafting and task extraction from supplied text | Read-only integrations, write approvals and failure handling |
 | 3. Data | PostgreSQL memory, profiles, scoped turns and baseline migration | Retention, audit trail and recovery |
-| 4. Interface | Hosted sign-in, signup redirects and memory controls | Password recovery and pending approval views |
+| 4. Interface | Hosted sign-in, signup redirects and memory controls | Provider account connections and pending approval views |
 | 5. Backend | Postgres event, scoped claim, lease-checked reply | Durable wake-up, retry scheduling, rate limits and monitoring |
 | 6. Security | User-level row isolation and restricted database login | Organisation isolation, RBAC, credential rotation and log policy |
 | 7. QA and deployment | Hosted signup and repeatable local checks | Pilot review and workflow activation approval |
@@ -19,7 +19,19 @@ This table tracks the original repository workstreams. Some workstreams overlap.
 - [x] Isolation and replay checks exercised with synthetic identities.
 - [x] Verify sending domain, branded signup delivery and second-account sign-in.
 - [x] Verify HTTPS signup return, hosted sign-in and saved preference retrieval.
-- [ ] Test password recovery.
+- [x] Test password recovery.
 - [ ] Reimport both sanitized templates into an isolated n8n sandbox.
 - [ ] Owner review and merge approval.
 - [ ] Separate approval before publishing or activating workflows.
+
+## Email and calendar pilot
+
+Select Draft email or Plan event under a reply. Review the edited content and choose Google or Microsoft 365. Opening a provider includes the reviewed fields in a URL, which can remain in history. Avoid sensitive content. Verify the destination account and the populated fields before sending or saving. Closing the review discards the local form. The original chat stays in history.
+
+Offline browser tests intercept the handoff. Live provider rendering remains unverified. No mailbox access, availability checks, invitations or automatic writes are enabled. Future direct access requires individual consent and a separate connection per user. Start with Google, then Microsoft 365.
+
+## Google identity testing
+
+Apply database/006_google_identity.sql once. Access to both tables is limited to the backend. RLS deliberately has no client policies. Deploy both functions with the shared module. The callback accepts Google's public redirect. The connection handler verifies the bearer token via Supabase Auth before accessing records. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Edge Function Secrets. Register the deployed google-oauth-callback URL as the redirect.
+
+The original tab holds a temporary proof in memory. The user confirms the verified email before a link is saved. Requests expire after ten minutes and stale rows are cleared at the next connection start. Disconnect removes the local link. No Google tokens are persisted. This does not sign users into EazN or authorize mailbox or calendar operations. Run node tests/google.mjs and the browser suites with synthetic accounts. Real Google verification requires a designated tester.

@@ -113,6 +113,8 @@
        <label>From<input id="mailFrom" maxlength="100" autocomplete="off" placeholder="Any sender"></label>
        <label class="mailCheck"><input type="checkbox" id="mailSummary">Summarize previews</label>
       </fieldset>
+      <p id="mailAccess" role="status"></p>
+      <button type="button" id="forgetMail" hidden>End Gmail session</button>
       <button type="button" data-preview="gmail">View Gmail</button>
 
       <button type="button" data-preview="calendar">Upcoming events</button>
@@ -224,7 +226,7 @@
       if (token) timer = setTimeout(() => refresh().catch(retry), 1800);
     }
     function clearSession() {
-      resetConnections();
+      endGmail();resetConnections();
       seq++;
       active=null;
       activeId="";
@@ -307,6 +309,21 @@
     const connections=$("connections"), googleAction=$("googleAction");
     let connectionCheck,googleTicket;
     const googleLink=$("googleLink");
+    // Memory only. Never persist this grant with the remembered EazN login.
+    let tabMail=null,mailExpiry;
+    function mailStatus(){
+      $("forgetMail").hidden=!tabMail;
+      $("mailAccess").textContent=tabMail?
+        "Gmail ready in this tab until "+new Date(tabMail.until).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})+".":
+        "Approve Gmail once per tab. Access ends on sign-out, page reload or Google expiry.";
+    }
+    function endGmail(){
+      clearTimeout(mailExpiry);tabMail=null;mailStatus();
+    }
+    $("forgetMail").onclick=()=>{
+      endGmail();googleTicket=null;googleLink.hidden=true;googleLink.removeAttribute("href");
+      clearPreview();googleAccount("status");
+    };
     let readService="identity",mailPlan=null,mailCommand=null;
     function setMail(plan){
       $("mailFilter").value=plan?.filter||"recent";
@@ -361,10 +378,18 @@
         }
         $("mailOptions").disabled=true;
         readService=button.dataset.preview;
+        if(readService==="gmail" && tabMail && tabMail.owner===activeId && tabMail.until>Date.now()){
+          previewNotice.textContent="Loading "+mailLabel()+"…";
+          $("endPreview").hidden=false;
+          googleAccount("reuse");
+          return;
+        }
         previewNotice.textContent=readService==="gmail"?
           mailLabel()+". Google’s permission covers all mail and settings. EazN requests only inbox previews, including sender, subject and available snippets.":
           "Google’s permission covers events on calendars you own. EazN reads only the next five events on your primary calendar within seven days.";
-        previewNotice.textContent+=" Use the linked account. The encrypted token is single-use in EazN and expires here within 10 minutes. Google may remember your consent.";
+        previewNotice.textContent+=readService==="gmail"?
+          " Continue to allow read-only previews in this tab for up to an hour. Google may remember your consent.":
+          " Use the linked account. This Calendar request expires within 10 minutes.";
         $("endPreview").hidden=false;
         googleAccount("start");
       };
@@ -392,7 +417,7 @@
       connectionCheck?.abort();
       const controller=connectionCheck=new AbortController();
       const current=activeId;
-      const timeout=setTimeout(()=>controller.abort(),action==="read"?45000:10000);
+      const timeout=setTimeout(()=>controller.abort(),["read","reuse"].includes(action)?45000:10000);
       googleAction.hidden=false;googleAction.disabled=true;
       readPanel.querySelectorAll("[data-preview]").forEach(b=>b.disabled=true);
       $("googleState").textContent="Checking…";
@@ -400,11 +425,17 @@
         const response=await fetch(base+"/functions/v1/google-connection",{
           method:"POST",redirect:"error",cache:"no-store",signal:controller.signal,
           headers:{apikey:key,Authorization:"Bearer "+token,"Content-Type":"application/json"},
-          body:JSON.stringify({action,ticket:googleTicket,service:readService,options:action==="read"&&readService==="gmail"?mailPlan:undefined})
+          body:JSON.stringify({action,ticket:googleTicket,service:readService,options:["read","reuse"].includes(action)&&readService==="gmail"?mailPlan:undefined,
+            reuse:action==="read"&&readService==="gmail",pass:action==="reuse"?tabMail?.pass:undefined})
         });
         if(!response.ok)throw Error();
         const result=await response.json();
         if(current!==activeId || connectionCheck!==controller || !connections.open)return;
+        if(result.reconnect && readService==="gmail"){
+          endGmail();googleTicket=null;
+          previewNotice.textContent="Gmail access expired. Approve Google again to continue reading in this tab.";
+          return googleAccount("start");
+        }
         if(action==="start" && !result.connected){
           const link=new URL(result.url);
           if(link.origin!=="https://accounts.google.com" || link.pathname!=="/o/oauth2/v2/auth" ||
@@ -430,7 +461,13 @@
           return;
         }
         googleLink.hidden=true;googleLink.removeAttribute("href");
-        if(action==="read" && result.service===readService && Array.isArray(result.items)){
+        if(["read","reuse"].includes(action) && result.service===readService && Array.isArray(result.items)){
+          if(readService==="gmail" && action==="read" && result.pass && result.until>Date.now()){
+            endGmail();
+            tabMail={owner:current,pass:result.pass,until:result.until};
+            mailExpiry=setTimeout(endGmail,Math.min(3600000,result.until-Date.now()));
+            mailStatus();
+          }
           googleTicket=null;
           $("googleState").textContent="Connected";
           $("googleInfo").textContent="Read-only preview · Close to clear";
@@ -450,6 +487,8 @@
         if(result.connected===true && typeof result.email==="string" && result.email){
           $("googleState").textContent="Connected";
           $("googleInfo").textContent=result.email;
+          if(tabMail && (tabMail.owner!==activeId||tabMail.until<=Date.now()))endGmail();
+          mailStatus();
           readPanel.hidden=false;
           readPanel.querySelectorAll("[data-preview]").forEach(b=>b.disabled=false);
           googleAction.dataset.action="disconnect";
@@ -459,6 +498,7 @@
             readPanel.querySelector('[data-preview="gmail"]').click();
           }
         }else if(result.connected===false && result.ready===true){
+          endGmail();
           $("googleState").textContent="Not connected";
           $("googleInfo").textContent="Link your Google identity. This step does not read email or calendars.";
           googleAction.dataset.action="start";

@@ -48,4 +48,10 @@ Run node tests/google.mjs and the two Playwright suites. Live testing should use
 
 Recent includes read and unread inbox mail by default. Users can select Unread, Today, This week, Important or Last week and optionally a sender. The browser calculates local midnight and Monday week boundaries. Gmail supplies the matching page and the server orders those messages by internal date. Default limit is 5, maximum 25. The page warns about further matches when Gmail supplies a next page token.
 
-Recognized inbox commands open the private preview and bypass the chat worker. Try “Show me my latest 10 emails”, “Summarize emails I received today” and “Find emails from David last week”. The local digest counts senders, groups subjects and extracts possible follow-ups from available snippets. It does not analyze full messages. Each new preview uses a fresh permission flow. Run node tests/inbox.mjs alongside the Google and UI tests.
+Recognized inbox commands open the private preview and bypass the chat worker. Try “Show me my latest 10 emails”, “Summarize emails I received today” and “Find emails from David last week”. The local digest counts senders, groups subjects and extracts possible follow-ups from available snippets. It does not analyze full messages. Calendar uses a fresh permission flow. Gmail can reuse the current tab grant as described below. Run node tests/inbox.mjs alongside the Google and UI tests.
+
+### Gmail access for the current tab
+
+The first Gmail preview requires Google approval. The signed-in tab receives an encrypted, time-limited pass after redeeming the one-time request. Its authenticated encryption binds it to the EazN user, Supabase session and specific Google link. Repeated Gmail commands use that pass until Google expiry or one hour, whichever comes first, with a 30-second margin. No offline access or refresh tokens are requested.
+
+Closing a preview clears its contents. End Gmail session, sign-out, reload and tab closure discard the in-memory pass. Discarding the pass does not revoke consent at Google. No browser storage or chat history receives the pass. Calendar access remains single-use. Test with node tests/google.mjs and python tests/ui.py before live testing.

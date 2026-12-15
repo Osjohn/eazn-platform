@@ -60,16 +60,22 @@ with sync_playwright() as pw:
   expect(page.locator('#alias')).to_have_value('Alex');page.fill('#alias','Riley');page.click('#profile button');expect(page.locator('#status')).to_have_text('Name saved.')
   page.click('#connections summary')
   expect(page.locator('#googleState')).to_have_text('Unavailable')
+  page_time=page.evaluate("Date.now()+3500000")
   linked=False
   def mock_status(route):
    payload=route.request.post_data_json
    action=payload['action']
    if action in ('review','confirm'):assert payload["ticket"]=="one-time"
-   if action=='read':
-    assert payload['ticket']=='one-time'
+   if action in ('read','reuse'):
+    if action=='read':assert payload['ticket']=='one-time'
+    else:assert payload['pass']=='opaque-placeholder' and payload['service']=='gmail'
     service=payload['service']
     items=[dict(title='<img src=x>Example',text='Private preview',date='1800000000000',**{'from':'Test'})] if service=='gmail' else [dict(title='Demo',start={'date':'2027-01-01'},end={'date':'2027-01-02'})]
-    route.fulfill(json=dict(service=service,items=items),headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*,authorization'})
+    data=dict(service=service,items=items)
+    if service=='gmail' and action=='read':
+     assert payload['reuse']
+     data.update({'pass':'opaque-placeholder','until':page_time})
+    route.fulfill(json=data,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*,authorization'})
     return
    data={'status':dict(ready=True,connected=False),'start':dict(ticket='one-time',url='https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=https://project.example.invalid/functions/v1/google-oauth-callback'),'review':dict(review='fixture@example.org'),'confirm':dict(connected=True,email='fixture@example.org'),'disconnect':dict(ready=True,connected=False)}[action]
    if action=='status' and linked:data=dict(connected=True,email='fixture@example.org')
@@ -100,17 +106,23 @@ with sync_playwright() as pw:
    original=len(rows)
    page.fill('#message',prompt)
    page.click('#queue')
-   expect(page.locator('#googleLink')).to_be_visible()
+   expect(page.locator('#readResults')).to_contain_text('Private preview')
+   expect(page.locator('#googleLink')).to_be_hidden()
    assert page.input_value('#mailFilter')==kind and page.input_value('#mailCount')==str(num)
    assert page.input_value('#mailFrom')==sender
-   page.click('#googleAction')
-   expect(page.locator('#readResults')).to_contain_text('Private preview')
+   assert not page.evaluate("JSON.stringify([localStorage,sessionStorage]).includes('opaque-placeholder')")
    assert len(rows)==original
    if kind=='today':expect(page.locator('.mailDigest')).to_contain_text('Summary')
    page.click('#settings .close')
    expect(page.locator('#readResults')).to_be_empty()
   page.click('.memory')
   page.click('#connections summary')
+  expect(page.locator('#googleAction')).to_have_text('Disconnect')
+  page.click('#forgetMail')
+  expect(page.locator('#forgetMail')).to_be_hidden()
+  page.click('[data-preview="gmail"]')
+  expect(page.locator('#googleLink')).to_be_visible()
+  page.click('#endPreview')
   expect(page.locator('#googleAction')).to_have_text('Disconnect')
   page.once('dialog',lambda d:d.accept())
   page.click('#googleAction')

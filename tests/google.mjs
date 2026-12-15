@@ -7,7 +7,10 @@ let granted='',subject='google-user',reads=0;
 let rows=[],links=[],verified=false;
 globalThis.fetch=async (url,options)=>{
  const u=new URL(url), json=d=>Response.json(d);
- if(u.pathname==='/auth/v1/user')return json({id:options.headers.authorization.slice(7)});
+ if(u.pathname==='/auth/v1/user'){
+  const jwt=options.headers.authorization.slice(7);
+  return json({id:jwt.startsWith('test.')?JSON.parse(Buffer.from(jwt.split('.')[1],'base64url')).sub:jwt});
+ }
  if(u.hostname==='oauth2.googleapis.com'){
    assert.equal(options.body.get('code_verifier'),rows[0].verifier);
    return json({access_token:'fake',scope:granted,expires_in:3600});
@@ -108,3 +111,28 @@ for(const filter of ['recent','unread','important','today','week','last']){
  else assert.equal(query.get('q'),null);
 }
 console.log('Gmail label, count, date and sender queries passed');
+{
+const bearer=(user,sid)=>'test.'+Buffer.from(JSON.stringify({sub:user,session_id:sid})).toString('base64url')+'.test';
+const tabCall=async(body,user='one',sid='s1')=>(await connection(new Request(base,{method:'POST',headers:{origin,authorization:'Bearer '+bearer(user,sid)},body:JSON.stringify({service:'gmail',...body})}))).json();
+const start=await tabCall({action:'start'});
+const params=new URL(start.url).searchParams;
+assert.equal(params.get('access_type'),'online');
+granted=params.get('scope');
+assert.equal((await callback(new Request(base+'?code=test&state='+params.get('state')))).status,200);
+const grant=await tabCall({action:'read',ticket:start.ticket,reuse:true});
+assert.ok(grant.pass && grant.until>Date.now() && !JSON.stringify(grant).includes('fake'));
+assert.equal(rows.length,0);
+const repeat={action:'reuse',pass:grant.pass,options:{filter:'unread',count:10}};
+assert.equal((await tabCall(repeat)).items[0].title,'Test');
+assert.equal(query.get('maxResults'),'10');
+const lastReads=reads;
+assert.ok((await tabCall(repeat,'two','s1')).reconnect);
+assert.ok((await tabCall(repeat,'one','s2')).reconnect);
+assert.ok((await tabCall({...repeat,pass:'broken'})).reconnect);
+const orig=Date.now;
+Date.now=()=>grant.until+1;
+assert.ok((await tabCall(repeat)).reconnect);
+Date.now=orig;
+assert.equal(reads,lastReads);
+console.log('Tab-only Gmail reuse, session mismatch, tampering and expiry passed');
+}

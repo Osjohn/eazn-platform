@@ -62,6 +62,7 @@ with sync_playwright() as pw:
   expect(page.locator('#googleState')).to_have_text('Unavailable')
   page_time=page.evaluate("Date.now()+3500000")
   fail_search=True
+  calendar_saved=False
   persistent=False
   linked=False
   def mock_status(route):
@@ -82,6 +83,7 @@ with sync_playwright() as pw:
       return
      items=[]
     data=dict(service=service,items=items)
+    if service=='calendar':data['calendarSaved']=payload.get('keep') or calendar_saved
     if service=='gmail' and action=='read':
      assert payload['reuse']
      if payload.get('keep'):data['saved']=True
@@ -89,7 +91,7 @@ with sync_playwright() as pw:
     route.fulfill(json=data,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*,authorization'})
     return
    data={'forget':dict(connected=True,email='fixture@example.org',saved=False),'status':dict(ready=True,connected=False),'start':dict(ticket='one-time',url='https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=https://project.example.invalid/functions/v1/google-oauth-callback'),'review':dict(review='fixture@example.org'),'confirm':dict(connected=True,email='fixture@example.org'),'disconnect':dict(ready=True,connected=False)}[action]
-   if action=='status' and linked:data=dict(connected=True,email='fixture@example.org',saved=persistent)
+   if action=='status' and linked:data=dict(connected=True,email='fixture@example.org',saved=persistent,calendarSaved=calendar_saved)
    route.fulfill(json=data,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*,authorization'})
   page.route('**/functions/v1/google-connection',mock_status)
   page.click('#googleAction')
@@ -112,6 +114,29 @@ with sync_playwright() as pw:
    page.click('#endPreview')
    expect(page.locator('#readResults')).to_be_empty()
    expect(page.locator('#googleAction')).to_have_text('Disconnect')
+  page.once('dialog',lambda d:d.accept())
+  page.click('#keepCalendar')
+  expect(page.locator('#googleLink')).to_be_visible()
+  page.click('#googleAction')
+  expect(page.locator('#readResults')).to_contain_text('All day')
+  expect(page.locator('#readNotice')).to_contain_text('fixture@example.org')
+  calendar_saved=True
+  page.click('#settings .close')
+  for prompt in ['Show my upcoming events', "What's on my calendar?"]:
+   original=len(rows)
+   page.fill('#message',prompt)
+   page.click('#queue')
+   expect(page.locator('#readResults')).to_contain_text('All day')
+   expect(page.locator('#googleLink')).to_be_hidden()
+   assert original==len(rows)
+   page.click('#settings .close')
+  page.click('.memory')
+  page.click('#connections summary')
+  expect(page.locator('#keepCalendar')).to_have_text('Remove saved Calendar access')
+  page.once('dialog',lambda d:d.accept())
+  page.click('#keepCalendar')
+  calendar_saved=False
+  expect(page.locator('#keepCalendar')).to_have_text('Keep Calendar connected')
   page.click('#settings .close')
   for prompt,kind,num,sender in [('show my most recent 10 mails from linkedln','recent',10,'LinkedIn'),('Show me my latest 10 emails.','recent',10,''),('Summarize emails I received today.','today',25,''),('Find emails from David last week.','last',25,'David')]:
    original=len(rows)

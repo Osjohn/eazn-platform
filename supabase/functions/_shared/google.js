@@ -108,7 +108,7 @@ export function createGoogle(env){
     await db(links,mine,'DELETE');
     return json({connected:false,ready});
    }
-   const [link]=await db(links,{...mine,select:'email,subject,linked_at,gmail_sealed'});
+   const [link]=await db(links,{...mine,select:'email,subject,linked_at,gmail_sealed,calendar_sealed'});
    if(service!=='identity'){
     if(!link||!ready)return json({},403);
     const context=async()=>({user_id:id,subject:link.subject,ticket:await session(),purpose:'gmail-tab:'+link.linked_at});
@@ -126,22 +126,23 @@ export function createGoogle(env){
       return json({error:'preview_unavailable'},502);
      }
     }
-    const savedContext={user_id:id,subject:link.subject,purpose:'saved-gmail-v1',ticket:link.linked_at};
+    const column=service==='calendar'?'calendar_sealed':'gmail_sealed';
+    const savedContext={user_id:id,subject:link.subject,purpose:'saved-'+service+'-v1',ticket:link.linked_at};
     const sealKey=client_secret+'|'+key;
     const setSaved=async value=>{
      const match={...mine,subject:'eq.'+link.subject,linked_at:'eq.'+link.linked_at,select:'user_id'};
-     const updated=await db(links,match,'PATCH',{gmail_sealed:value?await protect(sealKey,savedContext,value):null});
+     const updated=await db(links,match,'PATCH',{[column]:value?await protect(sealKey,savedContext,value):null});
      if(!updated.length)throw Error('Link changed');
     };
-    if(service==='gmail' && action==='forget'){
-     await db(requests,{...mine,purpose:'eq.gmail'},'DELETE');
+    if(action==='forget'){
+     await db(requests,{...mine,purpose:'eq.'+service},'DELETE');
      await setSaved(null);
-     return json({connected:true,email:link.email,saved:false});
+     return json({connected:true,email:link.email,saved:service!=='gmail'&&!!link.gmail_sealed,calendarSaved:service!=='calendar'&&!!link.calendar_sealed});
     }
-    if(service==='gmail' && action==='saved'){
-     if(!link.gmail_sealed)return json({reconnect:true});
+    if(action==='saved'){
+     if(!link[column])return json({reconnect:true});
      let refresh;
-     try{refresh=await protect(sealKey,savedContext,link.gmail_sealed,true)}
+     try{refresh=await protect(sealKey,savedContext,link[column],true)}
      catch{return json({reconnect:true})}
      const refreshed=await http('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({
        client_id,client_secret,grant_type:'refresh_token',refresh_token:refresh
@@ -154,11 +155,15 @@ export function createGoogle(env){
       }
       return json({error:'temporary_failure'},503);
      }
-     if(!grant.access_token||!grant.scope?.split(' ').includes(scopes.gmail))return json({reconnect:true});
+     if(!grant.access_token||!grant.scope?.split(' ').includes(scopes[service]))return json({reconnect:true});
      const identity=await http('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+grant.access_token}});
      if(!identity.ok)return json({error:'identity_check_failed'},503);
      const verified=await identity.json();
      if(!verified.email_verified||verified.sub!==link.subject)return json({reconnect:true});
+     if(service==='calendar'){
+      const items=await preview(service,grant.access_token);
+      return json({service,items,calendarSaved:true});
+     }
      return await readMail({token:grant.access_token,until:Date.now()+Number(grant.expires_in)*1000},false);
     }
     if(action==='reuse' && service==='gmail'){
@@ -173,6 +178,12 @@ export function createGoogle(env){
        expires_at:'gt.'+new Date().toISOString(),subject:'eq.'+link.subject},'DELETE');
      if(!row)return json({pending:true});
      const token=await protect(client_secret,row,row.sealed,true);
+     if(service==='calendar' && row.keep_calendar){
+      const grant=JSON.parse(token);
+      if(!grant.refresh||!grant.token||keep!==true||grant.until<=Date.now())return json({reconnect:true});
+      await setSaved(grant.refresh);
+      return json({service,items:await preview(service,grant.token),calendarSaved:true});
+     }
      if(service==='gmail' && token.startsWith('{')){
       const {refresh,...grant}=JSON.parse(token);
       if(row.keep_mail && keep===true && refresh){
@@ -185,15 +196,15 @@ export function createGoogle(env){
      return json(service==='gmail'?{service,...data}:{service,items:data});
     }
     if(action!=='start')return json({},400);
-   }else if(link)return json({connected:true,email:link.email,saved:!!link.gmail_sealed});
+   }else if(link)return json({connected:true,email:link.email,saved:!!link.gmail_sealed,calendarSaved:!!link.calendar_sealed});
    if(action==='status')return json({connected:false,ready});
    if(!ready)return json({},503);
    if(action==='start'){
-    const persistent=service==='gmail' && keep===true;
+    const persistent=service!=='identity' && keep===true;
     const state=random(), verifier=random(), proof=random();
     await db(requests,{expires_at:'lte.'+new Date().toISOString()},'DELETE');
     await db(requests,{},'POST',{user_id:id,state:await digest(state),verifier,ticket:await digest(proof),
-      expires_at:new Date(Date.now()+600000).toISOString(),subject:null,email:null,purpose:service,sealed:null,keep_mail:persistent});
+      expires_at:new Date(Date.now()+600000).toISOString(),subject:null,email:null,purpose:service,sealed:null,keep_mail:persistent&&service==="gmail",keep_calendar:persistent&&service==="calendar"});
     const args=new URLSearchParams({client_id,redirect_uri,response_type:'code',scope:service==='identity'?'openid email':'openid email '+scopes[service],prompt:persistent?'consent select_account':'select_account',access_type:persistent?'offline':'online',
        state,code_challenge:await digest(verifier),code_challenge_method:'S256'});
     return json({url:'https://accounts.google.com/o/oauth2/v2/auth?'+args,ticket:proof});
@@ -214,7 +225,7 @@ export function createGoogle(env){
    const args=new URL(req.url).searchParams, state=args.get('state'),code=args.get('code');
    if(!ready||req.method!=='GET'||!valid(state)||!code||args.has('error'))return finish(false);
    const filter={state:'eq.'+await digest(state),expires_at:'gt.'+new Date().toISOString(),subject:'is.null'};
-   const [row]=await db(requests,{...filter,select:'verifier,purpose,user_id,ticket,keep_mail'});
+   const [row]=await db(requests,{...filter,select:'verifier,purpose,user_id,ticket,keep_mail,keep_calendar'});
    if(!row)return finish(false);
    const token=await http('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({
     client_id,client_secret,code,redirect_uri,code_verifier:row.verifier,grant_type:'authorization_code'})});
@@ -231,8 +242,9 @@ export function createGoogle(env){
     const [link]=await db(links,{user_id:'eq.'+row.user_id,select:'subject'});
     if(!link||link.subject!==sub)return finish(false);
     // The pending request remains single-use. A Gmail grant lasts at most one hour.
-    if(row.keep_mail && row.purpose==='gmail' && !refresh_token)return finish(false);
-    const payload=row.purpose==='gmail'?JSON.stringify({token:access_token,refresh:row.keep_mail?refresh_token:undefined,until:Date.now()+(Math.min(3600,expires_in)-30)*1000}):access_token;
+    const persist=row.purpose==='calendar'?row.keep_calendar:row.keep_mail;
+    if(persist && !refresh_token)return finish(false);
+    const payload=(row.purpose==='gmail'||persist)?JSON.stringify({token:access_token,refresh:persist?refresh_token:undefined,until:Date.now()+(Math.min(3600,expires_in)-30)*1000}):access_token;
     patch.sealed=await protect(client_secret,{...row,subject:sub},payload);
     patch.expires_at=new Date(Date.now()+Math.min(600,expires_in-30)*1000).toISOString();
     message='Permission verified. Return to the original EazN tab and click Show preview.';

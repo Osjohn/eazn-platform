@@ -183,3 +183,40 @@ console.log('Tab-only Gmail reuse, session mismatch, tampering and expiry passed
  assert.equal(links[0].gmail_sealed,null);
  console.log('Persistent Gmail opt-in, identity checks, removal and expiry passed');
 }
+{
+ expired=false;
+ offline=true;
+ const cal=async(action,data={},user='one')=>(await connection(new Request(base,{method:'POST',headers:{origin,authorization:'Bearer '+user},body:JSON.stringify({service:'calendar',action,...data})}))).json();
+ const link=links.find(l=>l.user_id==='one');
+ link.gmail_sealed='other-service';
+ const {url,ticket}=await cal('start',{keep:true});
+ const params=new URL(url).searchParams;
+ assert.equal(params.get('access_type'),'offline');
+ granted=params.get('scope');
+ assert.equal(granted,'openid email https://www.googleapis.com/auth/calendar.events.owned.readonly');
+ assert.equal((await callback(new Request(base+'?code=test&state='+params.get('state')))).status,200);
+ assert.ok(!(await cal('read',{ticket,keep:true},'two')).calendarSaved);
+ const first=await cal('read',{ticket,keep:true});
+ assert.ok(first.calendarSaved && first.items[0].title==='Meeting');
+ assert.ok(link.calendar_sealed && !JSON.stringify(link).includes('never-expose'));
+ assert.equal((await cal('status',{service:'identity'})).calendarSaved,true);
+ const repeated=await cal('saved');
+ assert.equal(repeated.items[0].title,'Meeting');
+ assert.ok(!JSON.stringify(repeated).includes('never-expose'));
+ assert.ok((await cal('saved',{},'two')).reconnect);
+ const previous=reads;
+ subject='wrong';
+ assert.ok((await cal('saved')).reconnect);
+ subject='google-user';
+ assert.equal(previous,reads);
+ const saved=link.calendar_sealed;
+ await cal('forget');
+ assert.equal(link.calendar_sealed,null);
+ assert.equal(link.gmail_sealed,'other-service');
+ assert.ok((await cal('saved')).reconnect);
+ link.calendar_sealed=saved;
+ expired=true;
+ assert.ok((await cal('saved')).reconnect);
+ assert.equal(link.calendar_sealed,null);
+ console.log('Calendar access, repeat previews, separation, removal and expiry passed');
+}

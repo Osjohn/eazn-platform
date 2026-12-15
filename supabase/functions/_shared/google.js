@@ -60,11 +60,17 @@ async function preview(service,token,options={}){
   return {items:items.sort((a,b)=>Number(b.date)-Number(a.date)),more:!!result.nextPageToken};
  }
  if(service!=='calendar')throw Error();
- const now=Date.now();
- const params=new URLSearchParams({timeMin:new Date(now).toISOString(),timeMax:new Date(now+7*86400000).toISOString(),
-    singleEvents:'true',orderBy:'startTime',maxResults:'5',fields:'items(summary,start,end)'});
+ const now=Date.now(), ranged=!!options?.period;
+ const from=ranged?options.from:now,to=ranged?options.to:now+7*86400000;
+ if(!Number.isSafeInteger(from)||!Number.isSafeInteger(to)||from>=to||
+    from<now-8*86400000||to>now+15*86400000||to-from>8*86400000)throw Error('Invalid calendar range');
+ const limit=ranged?50:5;
+ const params=new URLSearchParams({timeMin:new Date(from).toISOString(),timeMax:new Date(to).toISOString(),
+    singleEvents:'true',orderBy:'startTime',maxResults:String(limit),fields:'nextPageToken,summary,items(summary,start,end,transparency,status)'});
  const result=await get('https://www.googleapis.com/calendar/v3/calendars/primary/events?'+params);
- return (result.items||[]).slice(0,5).map(e=>({title:e.summary||'Busy',start:e.start,end:e.end}));
+ const items=(result.items||[]).filter(e=>e.status!=='cancelled').slice(0,limit)
+   .map(e=>({title:e.summary||'Busy',start:e.start,end:e.end,free:e.transparency==='transparent'}));
+ return {items,more:!!result.nextPageToken};
 }
 
 export function createGoogle(env){
@@ -161,8 +167,8 @@ export function createGoogle(env){
      const verified=await identity.json();
      if(!verified.email_verified||verified.sub!==link.subject)return json({reconnect:true});
      if(service==='calendar'){
-      const items=await preview(service,grant.access_token);
-      return json({service,items,calendarSaved:true});
+      const data=await preview(service,grant.access_token,options);
+      return json({service,...data,calendarSaved:true});
      }
      return await readMail({token:grant.access_token,until:Date.now()+Number(grant.expires_in)*1000},false);
     }
@@ -182,7 +188,7 @@ export function createGoogle(env){
       const grant=JSON.parse(token);
       if(!grant.refresh||!grant.token||keep!==true||grant.until<=Date.now())return json({reconnect:true});
       await setSaved(grant.refresh);
-      return json({service,items:await preview(service,grant.token),calendarSaved:true});
+      return json({service,...await preview(service,grant.token,options),calendarSaved:true});
      }
      if(service==='gmail' && token.startsWith('{')){
       const {refresh,...grant}=JSON.parse(token);
@@ -193,7 +199,7 @@ export function createGoogle(env){
       return await readMail(grant,reuse===true);
      }
      const data=await preview(service,token,options);
-     return json(service==='gmail'?{service,...data}:{service,items:data});
+     return json({service,...data});
     }
     if(action!=='start')return json({},400);
    }else if(link)return json({connected:true,email:link.email,saved:!!link.gmail_sealed,calendarSaved:!!link.calendar_sealed});

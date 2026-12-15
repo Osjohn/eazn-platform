@@ -64,6 +64,12 @@ The desktop reader places summaries beside messages and mobile stacks them. Gmai
 
 ### Optional saved Calendar access
 
-Apply database/009_google_saved_calendar.sql after 008. Keep Calendar connected requests separate read-only consent for the linked Google identity. Only a signed-in request can use the encrypted Calendar grant. The server verifies the refreshed identity and scope before reading up to five primary-calendar events in the next seven days. Removing saved Calendar access leaves Gmail intact. Google may require renewed consent, particularly in Testing.
+Apply database/009_google_saved_calendar.sql after 008. Keep Calendar connected requests separate read-only consent for the linked Google identity. Only a signed-in request can use the encrypted Calendar grant. The server verifies the refreshed identity and scope before reading up to 50 primary-calendar events in the selected date range. Removing saved Calendar access leaves Gmail intact. Google may require renewed consent, particularly in Testing.
 
 Use Upcoming events or type “Show my upcoming events” to load a preview on demand. The preview displays the linked address. One-time Calendar previews remain available for users who do not opt in. Event writes are disabled. Test with node tests/google.mjs and python tests/ui.py. Live verification requires the linked Google account.
+
+### Calendar summaries
+
+Choose today, tomorrow, this week, next week or the next seven days. Weeks start on Monday in the device time zone. Try “Summarize my schedule this week” or “Do I have any conflicts tomorrow?” The browser computes busy time and overlaps locally for the returned events. All-day and free events do not count toward busy time. A partial result warning indicates when further events may exist. Run node tests/schedule.mjs to check range boundaries and overlaps.
+
+Deploy google-connection before updating the web client. Older clients retain the five-event default.

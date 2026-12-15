@@ -292,7 +292,7 @@ html,body{min-height:100%;margin:0}
 @media(min-width:950px){
  #settings.reading #readResults:has(.mailDigest){grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:start}
  #settings.reading #readResults .mailDigest{grid-column:1;grid-row:1;position:sticky;top:14px;max-height:calc(90dvh - 120px);overflow:auto}
- #settings.reading #readResults .messageStack{grid-column:2;display:grid;gap:14px;min-width:0}
+ #settings.reading #readResults:has(.mailDigest) .messageStack{grid-column:2;display:grid;gap:14px;min-width:0}
 }
 #readResults .messageStack{display:grid;gap:14px;min-width:0}
 @media(max-width:680px){
@@ -301,3 +301,6 @@ html,body{min-height:100%;margin:0}
  #settings.reading #readResults li{padding:15px}
  #settings.reading #readNotice{font-size:13px}
 }
+#periodLabel{display:block;margin-top:16px}
+#period{display:block;width:100%;padding:11px;margin-top:6px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit}
+#readResults .overlap{display:inline-block;margin-top:10px;font-size:13px;padding:4px 10px;background:#fff1ce;color:#754100;font-weight:700;border-radius:8px}

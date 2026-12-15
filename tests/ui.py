@@ -62,6 +62,7 @@ with sync_playwright() as pw:
   expect(page.locator('#googleState')).to_have_text('Unavailable')
   page_time=page.evaluate("Date.now()+3500000")
   fail_search=True
+  empty_calendar=False
   calendar_saved=False
   persistent=False
   linked=False
@@ -82,6 +83,14 @@ with sync_playwright() as pw:
       route.fulfill(status=502,json={'error':'preview_unavailable'},headers={'Access-Control-Allow-Origin':'*'})
       return
      items=[]
+    if service=='calendar':
+     window=payload['options']
+     assert window['to']>window['from']
+     if empty_calendar:items=[]
+     elif window['period'] in ['tomorrow','week']:
+      import datetime
+      def stamp(hour):return datetime.datetime.fromtimestamp(window['from']/1000+hour*3600,datetime.timezone.utc).isoformat()
+      items.extend([dict(title='Planning',start=dict(dateTime=stamp(9)),end=dict(dateTime=stamp(11))),dict(title='Review',start=dict(dateTime=stamp(10)),end=dict(dateTime=stamp(12)))])
     data=dict(service=service,items=items)
     if service=='calendar':data['calendarSaved']=payload.get('keep') or calendar_saved
     if service=='gmail' and action=='read':
@@ -109,6 +118,13 @@ with sync_playwright() as pw:
    expect(page.locator('#googleLink')).to_be_visible()
    page.click('#googleAction')
    expect(page.locator('#readResults')).to_contain_text(expected)
+   box=page.locator('#settings').bounding_box()
+   if service=='gmail':mail_size=(box['width'],box['height'])
+   else:
+    assert (box['width'],box['height'])==mail_size
+    expect(page.locator('#settings h2')).to_have_text('Upcoming events')
+    assert box['width']>=w*.9 and box['height']>=h*.89
+    assert page.locator('#connections').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
    assert not page.locator('#readResults img').count()
    assert 'Private preview' not in page.inner_text('#feed')
    page.click('#endPreview')
@@ -122,11 +138,19 @@ with sync_playwright() as pw:
   expect(page.locator('#readNotice')).to_contain_text('fixture@example.org')
   calendar_saved=True
   page.click('#settings .close')
-  for prompt in ['Show my upcoming events', "What's on my calendar?"]:
+  for prompt in ['Show my upcoming events', "What's on my calendar?", 'Summarize my schedule tomorrow', 'Check for conflicts this week']:
    original=len(rows)
+   empty_calendar=prompt.startswith("What")
    page.fill('#message',prompt)
    page.click('#queue')
-   expect(page.locator('#readResults')).to_contain_text('All day')
+   expect(page.locator('#readResults')).to_contain_text('No upcoming events' if empty_calendar else 'All day')
+   if prompt.startswith(('Summarize','Check')):
+    expect(page.locator('#readResults .overlap')).to_have_count(2)
+    expect(page.locator('.mailDigest')).to_contain_text('3h of scheduled time')
+    expect(page.locator('#settings h2')).to_have_text('Tomorrow' if prompt.startswith('Summarize') else 'This week')
+   box=page.locator('#settings').bounding_box()
+   assert (box['width'],box['height'])==mail_size
+   print('Calendar dimensions',mail_size,flush=True)
    expect(page.locator('#googleLink')).to_be_hidden()
    assert original==len(rows)
    page.click('#settings .close')

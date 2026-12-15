@@ -376,8 +376,8 @@
     const readPanel=$("googleReads"), results=$("readResults"), previewNotice=$("readNotice");
     function reading(on){
       $("settings").classList.toggle("reading",on);
-      $("settings").querySelector("h2").textContent=on?"Gmail inbox":"Profile & memory";
-      $("endPreview").textContent=on?"Back to filters":"Close preview";
+      $("settings").querySelector("h2").textContent=on?(readService==="gmail"?"Gmail inbox":"Upcoming events"):"Profile & memory";
+      $("endPreview").textContent=on?(readService==="gmail"?"Back to filters":"Back to accounts"):"Close preview";
       connections.scrollTop=0;
     }
     function clearPreview(){
@@ -392,7 +392,12 @@
       const time=d=>new Date(d).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
       results.replaceChildren();
       previewNotice.textContent=mail?mailLabel():"Primary calendar · "+calendarEmail+" · next 7 days · local time";
-      if(!items.length && !mail)previewNotice.textContent+=" · No upcoming events";
+      if(!items.length && !mail){
+        const empty=document.createElement("li"), heading=document.createElement("strong"), tip=document.createElement("p");
+        heading.textContent="No upcoming events";
+        tip.textContent="Your primary calendar has no events in the next seven days. Check the Google address above if you expected a meeting.";
+        empty.append(heading,tip);results.append(empty);
+      }
       if(!items.length && mail){
         const {sender,filter}=mailPlan;
         const kind=filter==="unread"?"unread ":filter==="important"?"important ":"";
@@ -405,7 +410,7 @@
         empty.append(heading,tip);results.append(empty);
       }
       if(mail && more)previewNotice.textContent+=" · More matches available";
-      if(mail)reading(true);
+      reading(true);
       const stack=document.createElement("div");
       stack.className="messageStack";
       if(mail && mailPlan.summary && items.length){
@@ -430,7 +435,7 @@
         stack.append(li);
       }
       results.append(stack);
-      if(mail)$("endPreview").focus({preventScroll:true});
+      $("endPreview").focus({preventScroll:true});
     }
     for(const button of readPanel.querySelectorAll("[data-preview]")){
       button.onclick=()=>{
@@ -571,7 +576,7 @@
           $("googleInfo").textContent="Read-only preview · Close to clear";
           googleAction.hidden=true;
           showResults(result.items,result.more);
-          if(readService!=="gmail")previewNotice.scrollIntoView({block:"start"});
+          connections.scrollTop=0;
           return;
         }
         if(result.review && action==="review"){

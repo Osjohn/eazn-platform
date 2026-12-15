@@ -2,15 +2,23 @@ import assert from 'node:assert/strict';
 import {createGoogle} from '../supabase/functions/_shared/google.js';
 const origin='https://eazn.com.ng', base='https://example.invalid';
 const {connection,callback}=createGoogle(k=>({SUPABASE_URL:base,SUPABASE_SERVICE_ROLE_KEY:'fixture',GOOGLE_CLIENT_ID:'test.apps.googleusercontent.com',GOOGLE_CLIENT_SECRET:'fixture'}[k]));
-let query;
+let query,offline=false,expired=false;
 let granted='',subject='google-user',reads=0;
 let rows=[],links=[],verified=false;
 globalThis.fetch=async (url,options)=>{
  const u=new URL(url), json=d=>Response.json(d);
- if(u.pathname==='/auth/v1/user')return json({id:options.headers.authorization.slice(7)});
+ if(u.pathname==='/auth/v1/user'){
+  const jwt=options.headers.authorization.slice(7);
+  return json({id:jwt.startsWith('test.')?JSON.parse(Buffer.from(jwt.split('.')[1],'base64url')).sub:jwt});
+ }
  if(u.hostname==='oauth2.googleapis.com'){
+   if(options.body.get('grant_type')==='refresh_token'){
+     assert.equal(options.body.get('refresh_token'),'never-expose');
+     if(expired)return Response.json({error:'invalid_grant'},{status:400});
+     return json({access_token:'fake',scope:granted,expires_in:3600});
+   }
    assert.equal(options.body.get('code_verifier'),rows[0].verifier);
-   return json({access_token:'fake',scope:granted,expires_in:3600});
+   return json({access_token:'fake',scope:granted,expires_in:3600,refresh_token:offline?'never-expose':undefined});
  }
  if(u.hostname==='openidconnect.googleapis.com')return json({sub:subject,email:'example@example.org',email_verified:verified});
  if(['gmail.googleapis.com','www.googleapis.com'].includes(u.hostname)){
@@ -19,6 +27,12 @@ globalThis.fetch=async (url,options)=>{
   reads++;
   if(u.pathname.endsWith('/messages')){
    query=u.searchParams;
+   if(query.get('q')==='from:"Netflix"'){
+    assert.deepEqual(query.getAll('labelIds'),['INBOX','UNREAD']);
+    assert.ok(!query.has('fields'));
+    return json({resultSizeEstimate:0});
+   }
+   if(query.get('q')==='from:"Offline"')return new Response(null,{status:503});
    return json({messages:[{id:'example'}]});
   }
   if(u.pathname.endsWith('/messages/example')){
@@ -108,3 +122,64 @@ for(const filter of ['recent','unread','important','today','week','last']){
  else assert.equal(query.get('q'),null);
 }
 console.log('Gmail label, count, date and sender queries passed');
+{
+const bearer=(user,sid)=>'test.'+Buffer.from(JSON.stringify({sub:user,session_id:sid})).toString('base64url')+'.test';
+const tabCall=async(body,user='one',sid='s1')=>(await connection(new Request(base,{method:'POST',headers:{origin,authorization:'Bearer '+bearer(user,sid)},body:JSON.stringify({service:'gmail',...body})}))).json();
+const start=await tabCall({action:'start'});
+const params=new URL(start.url).searchParams;
+assert.equal(params.get('access_type'),'online');
+granted=params.get('scope');
+assert.equal((await callback(new Request(base+'?code=test&state='+params.get('state')))).status,200);
+const grant=await tabCall({action:'read',ticket:start.ticket,reuse:true});
+assert.ok(grant.pass && grant.until>Date.now() && !JSON.stringify(grant).includes('fake'));
+assert.equal(rows.length,0);
+const repeat={action:'reuse',pass:grant.pass,options:{filter:'unread',count:10}};
+assert.equal((await tabCall(repeat)).items[0].title,'Test');
+assert.equal(query.get('maxResults'),'10');
+const lastReads=reads;
+assert.ok((await tabCall(repeat,'two','s1')).reconnect);
+assert.ok((await tabCall(repeat,'one','s2')).reconnect);
+assert.ok((await tabCall({...repeat,pass:'broken'})).reconnect);
+const orig=Date.now;
+Date.now=()=>grant.until+1;
+assert.ok((await tabCall(repeat)).reconnect);
+Date.now=orig;
+assert.equal(reads,lastReads);
+console.log('Tab-only Gmail reuse, session mismatch, tampering and expiry passed');
+}
+{
+ offline=true;
+ links[0].linked_at='2026-12-15T12:00:00+00:00';
+ const act=async(action,data={},user='one')=>(await connection(new Request(base,{method:'POST',headers:{origin,authorization:'Bearer '+user},body:JSON.stringify({service:'gmail',action,...data})}))).json();
+ async function optIn(){
+  const {url,ticket}=await act('start',{keep:true});
+  const params=new URL(url).searchParams;
+  assert.equal(params.get('access_type'),'offline');
+  assert.match(params.get('prompt'),/consent/);
+  granted=params.get('scope');
+  assert.equal((await callback(new Request(base+'?code=test&state='+params.get('state')))).status,200);
+  assert.ok(!JSON.stringify(rows).includes('never-expose'));
+  const result=await act('read',{ticket,keep:true,reuse:true});
+  assert.ok(result.saved && !result.pass && !JSON.stringify(result).includes('never-expose'));
+  assert.ok(links[0].gmail_sealed && !links[0].gmail_sealed.includes('never-expose'));
+ }
+ await optIn();
+ assert.equal((await act('status',{service:'identity'})).saved,true);
+ assert.equal((await act('saved')).items[0].title,'Test');
+ assert.deepEqual((await act('saved',{options:{filter:'unread',sender:'Netflix'}})).items,[]);
+ assert.equal((await act('saved',{options:{sender:'Offline'}})).error,'preview_unavailable');
+ const before=reads;
+ assert.ok((await act('saved',{},'two')).reconnect);
+ subject='mismatch';
+ assert.ok((await act('saved')).reconnect);
+ subject='google-user';
+ assert.equal(before,reads);
+ await act('forget');
+ assert.equal(links[0].gmail_sealed,null);
+ assert.ok((await act('saved')).reconnect);
+ await optIn();
+ expired=true;
+ assert.ok((await act('saved')).reconnect);
+ assert.equal(links[0].gmail_sealed,null);
+ console.log('Persistent Gmail opt-in, identity checks, removal and expiry passed');
+}

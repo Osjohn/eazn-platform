@@ -22,3 +22,16 @@ assert.equal(last.before,new Date(2026,11,14).getTime()/1000);
 assert.equal(inbox.range('today',sunday).after,new Date(2026,11,20).getTime()/1000);
 console.log('Inbox commands and local week boundaries passed');
 assert.match(inbox.digest([{title:'Update',from:'David',text:'Good day. Please respond by Monday.'}]),/Please respond by Monday/);
+for(const phrase of ['show my most recent 10 mails from linkedln','Show me the latest 10 emails from LinkedIn.', 'List 10 messages from LinkedIn', 'Find 10 mails sent by LinkedIn', 'Show 10 LinkedIn emails', 'Show 10 messages with linkedln as the sender']){
+ const plan=inbox.parse(phrase);
+ assert.equal(plan?.sender,'LinkedIn',phrase);
+ assert.equal(plan.count,10);
+ assert.equal(plan.filter,'recent');
+}
+assert.equal(inbox.parse('Show my LinkedIn messages'),null);
+assert.equal(inbox.parse('Show direct messages from LinkedIn'),null);
+assert.equal(inbox.parse('Show mails from David').sender,'David');
+assert.equal(inbox.parse('Show mails from news@example.com').sender,'news@example.com');
+assert.equal(inbox.parse('Show me 10 mails from linkedln.com').sender,'linkedln.com');
+console.log('Sender routing passed');
+assert.equal(inbox.parse('Show my emails from "LinkedIn"').sender,'LinkedIn');

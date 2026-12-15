@@ -24,7 +24,7 @@ async function protect(secret,row,value,open=false){
 async function preview(service,token,options={}){
  const get=async url=>{
   const res=await http(url,{headers:{Authorization:'Bearer '+token}});
-  if(!res.ok)throw Error('Google read failed');
+  if(!res.ok)throw Object.assign(Error('Google read failed'),{status:res.status});
   return res.json();
  };
  if(service==='gmail'){
@@ -33,7 +33,7 @@ async function preview(service,token,options={}){
   if(!['recent','unread','today','week','important','last'].includes(filter) ||
     !Number.isInteger(count)||count<1||count>25||typeof sender!=='string'||
     !/^[\p{L}\p{M}\d ._@+'’-]{0,100}$/u.test(sender))throw Error('Invalid inbox options');
-  const params=new URLSearchParams({labelIds:'INBOX',maxResults:String(count),fields:'messages(id),nextPageToken'});
+  const params=new URLSearchParams({labelIds:'INBOX',maxResults:String(count)});
   if(filter==='unread'||filter==='important')params.append('labelIds',filter.toUpperCase());
   const q=[];
   if(sender.trim())q.push('from:"'+sender.trim()+'"');
@@ -43,14 +43,18 @@ async function preview(service,token,options={}){
    q.push('after:'+(after-1),'before:'+before);
   }
   if(q.length)params.set('q',q.join(' '));
+  // Keep resultSizeEstimate in the standard list response even when Gmail omits messages.
   const result=await get(base+'?'+params);
+  if(!result || typeof result!=='object'||Array.isArray(result)||result.error||
+     (result.messages!==undefined&&!Array.isArray(result.messages))||
+     (!result.messages?.length && (result.nextPageToken||result.resultSizeEstimate>0)))throw Error('Incomplete inbox response');
   const ids=(result.messages||[]).slice(0,count);
   const items=[];
   for(let i=0;i<ids.length;i+=5){
    items.push(...await Promise.all(ids.slice(i,i+5).map(async ({id})=>{
     const m=await get(base+'/'+encodeURIComponent(id)+'?format=metadata&metadataHeaders=From&metadataHeaders=Subject&fields=snippet,internalDate,labelIds,payload(headers)');
     const header=name=>m.payload?.headers?.find(h=>h.name.toLowerCase()===name)?.value||'';
-    return {title:header('subject')||'(No subject)',from:header('from'),text:(m.snippet||'').slice(0,300),date:m.internalDate,unread:m.labelIds?.includes('UNREAD')||false};
+    return {title:header('subject')||'(No subject)',from:header('from'),text:(m.snippet||''),date:m.internalDate,unread:m.labelIds?.includes('UNREAD')||false};
    })));
   }
   return {items:items.sort((a,b)=>Number(b.date)-Number(a.date)),more:!!result.nextPageToken};
@@ -87,7 +91,16 @@ export function createGoogle(env){
    if(!auth.ok)return json({},401);
    const {id}=await auth.json();
    if(!id)return json({},401);
-   const {action,ticket,service='identity',options}=await req.json();
+   // Only inspect claims after Auth has verified this exact bearer token.
+   const session=async()=>{
+    const payload=authorization.split('.')[1];
+    if(payload){
+      const claims=JSON.parse(atob(payload.replaceAll('-','+').replaceAll('_','/')));
+      if(claims.sub===id && claims.session_id)return claims.session_id;
+    }
+    return digest(authorization);
+   };
+   const {action,ticket,service='identity',options,pass,reuse,keep}=await req.json();
    if(!['identity','gmail','calendar'].includes(service))return json({},400);
    const mine={user_id:'eq.'+id};
    if(action==='disconnect'){
@@ -95,27 +108,93 @@ export function createGoogle(env){
     await db(links,mine,'DELETE');
     return json({connected:false,ready});
    }
-   const [link]=await db(links,{...mine,select:'email,subject'});
+   const [link]=await db(links,{...mine,select:'email,subject,linked_at,gmail_sealed'});
    if(service!=='identity'){
     if(!link||!ready)return json({},403);
+    const context=async()=>({user_id:id,subject:link.subject,ticket:await session(),purpose:'gmail-tab:'+link.linked_at});
+    async function readMail(grant,issue,saved=false){
+     if(!grant.token || !Number.isFinite(grant.until)||grant.until<=Date.now())return json({reconnect:true});
+     try{
+      const data=await preview('gmail',grant.token,options);
+      if(issue){
+       data.pass=await protect(client_secret,await context(),JSON.stringify(grant));
+       data.until=grant.until;
+      }
+      return json({service:'gmail',saved,...data});
+     }catch(err){
+      if(err.status===401||err.status===403)return json({reconnect:true});
+      return json({error:'preview_unavailable'},502);
+     }
+    }
+    const savedContext={user_id:id,subject:link.subject,purpose:'saved-gmail-v1',ticket:link.linked_at};
+    const sealKey=client_secret+'|'+key;
+    const setSaved=async value=>{
+     const match={...mine,subject:'eq.'+link.subject,linked_at:'eq.'+link.linked_at,select:'user_id'};
+     const updated=await db(links,match,'PATCH',{gmail_sealed:value?await protect(sealKey,savedContext,value):null});
+     if(!updated.length)throw Error('Link changed');
+    };
+    if(service==='gmail' && action==='forget'){
+     await db(requests,{...mine,purpose:'eq.gmail'},'DELETE');
+     await setSaved(null);
+     return json({connected:true,email:link.email,saved:false});
+    }
+    if(service==='gmail' && action==='saved'){
+     if(!link.gmail_sealed)return json({reconnect:true});
+     let refresh;
+     try{refresh=await protect(sealKey,savedContext,link.gmail_sealed,true)}
+     catch{return json({reconnect:true})}
+     const refreshed=await http('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({
+       client_id,client_secret,grant_type:'refresh_token',refresh_token:refresh
+     })});
+     const grant=await refreshed.json();
+     if(!refreshed.ok){
+      if(grant.error==='invalid_grant'){
+       await setSaved(null);
+       return json({reconnect:true});
+      }
+      return json({error:'temporary_failure'},503);
+     }
+     if(!grant.access_token||!grant.scope?.split(' ').includes(scopes.gmail))return json({reconnect:true});
+     const identity=await http('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+grant.access_token}});
+     if(!identity.ok)return json({error:'identity_check_failed'},503);
+     const verified=await identity.json();
+     if(!verified.email_verified||verified.sub!==link.subject)return json({reconnect:true});
+     return await readMail({token:grant.access_token,until:Date.now()+Number(grant.expires_in)*1000},false);
+    }
+    if(action==='reuse' && service==='gmail'){
+     if(typeof pass!=='string'||pass.length>16384)return json({},400);
+     let grant;
+     try{grant=JSON.parse(await protect(client_secret,await context(),pass,true))}
+     catch{return json({reconnect:true})}
+     return await readMail(grant,false);
+    }
     if(action==='read' && valid(ticket)){
      const [row]=await db(requests,{...mine,ticket:'eq.'+await digest(ticket),purpose:'eq.'+service,
        expires_at:'gt.'+new Date().toISOString(),subject:'eq.'+link.subject},'DELETE');
      if(!row)return json({pending:true});
      const token=await protect(client_secret,row,row.sealed,true);
+     if(service==='gmail' && token.startsWith('{')){
+      const {refresh,...grant}=JSON.parse(token);
+      if(row.keep_mail && keep===true && refresh){
+       await setSaved(refresh);
+       return await readMail(grant,false,true);
+      }
+      return await readMail(grant,reuse===true);
+     }
      const data=await preview(service,token,options);
      return json(service==='gmail'?{service,...data}:{service,items:data});
     }
     if(action!=='start')return json({},400);
-   }else if(link)return json({connected:true,email:link.email});
+   }else if(link)return json({connected:true,email:link.email,saved:!!link.gmail_sealed});
    if(action==='status')return json({connected:false,ready});
    if(!ready)return json({},503);
    if(action==='start'){
+    const persistent=service==='gmail' && keep===true;
     const state=random(), verifier=random(), proof=random();
     await db(requests,{expires_at:'lte.'+new Date().toISOString()},'DELETE');
     await db(requests,{},'POST',{user_id:id,state:await digest(state),verifier,ticket:await digest(proof),
-      expires_at:new Date(Date.now()+600000).toISOString(),subject:null,email:null,purpose:service,sealed:null});
-    const args=new URLSearchParams({client_id,redirect_uri,response_type:'code',scope:service==='identity'?'openid email':'openid email '+scopes[service],prompt:'select_account',access_type:'online',
+      expires_at:new Date(Date.now()+600000).toISOString(),subject:null,email:null,purpose:service,sealed:null,keep_mail:persistent});
+    const args=new URLSearchParams({client_id,redirect_uri,response_type:'code',scope:service==='identity'?'openid email':'openid email '+scopes[service],prompt:persistent?'consent select_account':'select_account',access_type:persistent?'offline':'online',
        state,code_challenge:await digest(verifier),code_challenge_method:'S256'});
     return json({url:'https://accounts.google.com/o/oauth2/v2/auth?'+args,ticket:proof});
    }
@@ -135,12 +214,12 @@ export function createGoogle(env){
    const args=new URL(req.url).searchParams, state=args.get('state'),code=args.get('code');
    if(!ready||req.method!=='GET'||!valid(state)||!code||args.has('error'))return finish(false);
    const filter={state:'eq.'+await digest(state),expires_at:'gt.'+new Date().toISOString(),subject:'is.null'};
-   const [row]=await db(requests,{...filter,select:'verifier,purpose,user_id,ticket'});
+   const [row]=await db(requests,{...filter,select:'verifier,purpose,user_id,ticket,keep_mail'});
    if(!row)return finish(false);
    const token=await http('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({
     client_id,client_secret,code,redirect_uri,code_verifier:row.verifier,grant_type:'authorization_code'})});
    if(!token.ok)return finish(false);
-   const {access_token,scope,expires_in}=await token.json();
+   const {access_token,scope,expires_in,refresh_token}=await token.json();
    if(!access_token)return finish(false);
    const info=await http('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+access_token}});
    if(!info.ok)return finish(false);
@@ -151,7 +230,10 @@ export function createGoogle(env){
     if(!scope?.split(' ').includes(scopes[row.purpose])||!(expires_in>30))return finish(false);
     const [link]=await db(links,{user_id:'eq.'+row.user_id,select:'subject'});
     if(!link||link.subject!==sub)return finish(false);
-    patch.sealed=await protect(client_secret,{...row,subject:sub},access_token);
+    // The pending request remains single-use. A Gmail grant lasts at most one hour.
+    if(row.keep_mail && row.purpose==='gmail' && !refresh_token)return finish(false);
+    const payload=row.purpose==='gmail'?JSON.stringify({token:access_token,refresh:row.keep_mail?refresh_token:undefined,until:Date.now()+(Math.min(3600,expires_in)-30)*1000}):access_token;
+    patch.sealed=await protect(client_secret,{...row,subject:sub},payload);
     patch.expires_at=new Date(Date.now()+Math.min(600,expires_in-30)*1000).toISOString();
     message='Permission verified. Return to the original EazN tab and click Show preview.';
    }

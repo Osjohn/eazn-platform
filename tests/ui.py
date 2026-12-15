@@ -60,19 +60,36 @@ with sync_playwright() as pw:
   expect(page.locator('#alias')).to_have_value('Alex');page.fill('#alias','Riley');page.click('#profile button');expect(page.locator('#status')).to_have_text('Name saved.')
   page.click('#connections summary')
   expect(page.locator('#googleState')).to_have_text('Unavailable')
+  page_time=page.evaluate("Date.now()+3500000")
+  fail_search=True
+  persistent=False
   linked=False
   def mock_status(route):
    payload=route.request.post_data_json
    action=payload['action']
    if action in ('review','confirm'):assert payload["ticket"]=="one-time"
-   if action=='read':
-    assert payload['ticket']=='one-time'
+   if action in ('read','reuse','saved'):
+    if action=='read':assert payload['ticket']=='one-time'
+    elif action=='reuse':assert payload['pass']=='opaque-placeholder' and payload['service']=='gmail'
     service=payload['service']
+    if payload.get('options',{}).get('sender')=='LinkedIn':
+     assert payload['options']['count']==10 and payload['options']['filter']=='recent'
     items=[dict(title='<img src=x>Example',text='Private preview',date='1800000000000',**{'from':'Test'})] if service=='gmail' else [dict(title='Demo',start={'date':'2027-01-01'},end={'date':'2027-01-02'})]
-    route.fulfill(json=dict(service=service,items=items),headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*,authorization'})
+    if payload.get('options',{}).get('sender')=='Netflix':
+     assert payload['options']['filter']=='unread'
+     if fail_search:
+      route.fulfill(status=502,json={'error':'preview_unavailable'},headers={'Access-Control-Allow-Origin':'*'})
+      return
+     items=[]
+    data=dict(service=service,items=items)
+    if service=='gmail' and action=='read':
+     assert payload['reuse']
+     if payload.get('keep'):data['saved']=True
+     else:data.update({'pass':'opaque-placeholder','until':page_time})
+    route.fulfill(json=data,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*,authorization'})
     return
-   data={'status':dict(ready=True,connected=False),'start':dict(ticket='one-time',url='https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=https://project.example.invalid/functions/v1/google-oauth-callback'),'review':dict(review='fixture@example.org'),'confirm':dict(connected=True,email='fixture@example.org'),'disconnect':dict(ready=True,connected=False)}[action]
-   if action=='status' and linked:data=dict(connected=True,email='fixture@example.org')
+   data={'forget':dict(connected=True,email='fixture@example.org',saved=False),'status':dict(ready=True,connected=False),'start':dict(ticket='one-time',url='https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=https://project.example.invalid/functions/v1/google-oauth-callback'),'review':dict(review='fixture@example.org'),'confirm':dict(connected=True,email='fixture@example.org'),'disconnect':dict(ready=True,connected=False)}[action]
+   if action=='status' and linked:data=dict(connected=True,email='fixture@example.org',saved=persistent)
    route.fulfill(json=data,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*,authorization'})
   page.route('**/functions/v1/google-connection',mock_status)
   page.click('#googleAction')
@@ -96,21 +113,62 @@ with sync_playwright() as pw:
    expect(page.locator('#readResults')).to_be_empty()
    expect(page.locator('#googleAction')).to_have_text('Disconnect')
   page.click('#settings .close')
-  for prompt,kind,num,sender in [('Show me my latest 10 emails.','recent',10,''),('Summarize emails I received today.','today',25,''),('Find emails from David last week.','last',25,'David')]:
+  for prompt,kind,num,sender in [('show my most recent 10 mails from linkedln','recent',10,'LinkedIn'),('Show me my latest 10 emails.','recent',10,''),('Summarize emails I received today.','today',25,''),('Find emails from David last week.','last',25,'David')]:
    original=len(rows)
    page.fill('#message',prompt)
    page.click('#queue')
-   expect(page.locator('#googleLink')).to_be_visible()
+   expect(page.locator('#readResults')).to_contain_text('Private preview')
+   expect(page.locator('#googleLink')).to_be_hidden()
    assert page.input_value('#mailFilter')==kind and page.input_value('#mailCount')==str(num)
    assert page.input_value('#mailFrom')==sender
-   page.click('#googleAction')
-   expect(page.locator('#readResults')).to_contain_text('Private preview')
+   assert not page.evaluate("JSON.stringify([localStorage,sessionStorage]).includes('opaque-placeholder')")
    assert len(rows)==original
-   if kind=='today':expect(page.locator('.mailDigest')).to_contain_text('Summary')
+   if kind=='today':
+    expect(page.locator('.mailDigest')).to_contain_text('Inbox summary')
+    assert page.locator('#settings').bounding_box()['width']>w*.85
+    assert page.locator('#connections').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+    if w>950:assert page.locator('.mailDigest').bounding_box()['x'] < page.locator('.messageStack').bounding_box()['x']
+    if os.getenv('PREVIEW_QA'):page.screenshot(path='/tmp/mail'+str(w)+'.png')
    page.click('#settings .close')
    expect(page.locator('#readResults')).to_be_empty()
+  page.fill('#message','Show my unread mails from Netflix')
+  page.click('#queue')
+  expect(page.locator('#googleInfo')).to_contain_text('finish searching Gmail for emails from Netflix')
+  expect(page.locator('#readResults')).to_be_empty()
+  fail_search=False
+  page.click('#googleAction')
+  expect(page.locator('#readResults')).to_contain_text('No unread emails from Netflix in your inbox.')
+  page.click('#settings .close')
   page.click('.memory')
   page.click('#connections summary')
+  expect(page.locator('#googleAction')).to_have_text('Disconnect')
+  page.once('dialog',lambda d:d.accept())
+  page.click('#keepMail')
+  expect(page.locator('#googleLink')).to_be_visible()
+  page.click('#googleAction')
+  expect(page.locator('#readResults')).to_contain_text('Private preview')
+  persistent=True
+  page.click('#settings .close')
+  page.fill('#message','Show my recent emails')
+  page.click('#queue')
+  expect(page.locator('#readResults')).to_contain_text('Private preview')
+  expect(page.locator('#googleLink')).to_be_hidden()
+  page.click('#endPreview')
+  expect(page.locator('#keepMail')).to_have_text('Remove saved Gmail access')
+  page.once('dialog',lambda d:d.accept())
+  page.click('#keepMail')
+  persistent=False
+  expect(page.locator('#keepMail')).to_have_text('Keep Gmail connected')
+  page.click('[data-preview="gmail"]')
+  expect(page.locator('#googleLink')).to_be_visible()
+  page.click('#googleAction')
+  expect(page.locator('#readResults')).to_contain_text('Private preview')
+  page.click('#endPreview')
+  page.click('#forgetMail')
+  expect(page.locator('#forgetMail')).to_be_hidden()
+  page.click('[data-preview="gmail"]')
+  expect(page.locator('#googleLink')).to_be_visible()
+  page.click('#endPreview')
   expect(page.locator('#googleAction')).to_have_text('Disconnect')
   page.once('dialog',lambda d:d.accept())
   page.click('#googleAction')

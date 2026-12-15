@@ -73,3 +73,7 @@ Use Upcoming events or type “Show my upcoming events” to load a preview on d
 Choose today, tomorrow, this week, next week or the next seven days. Weeks start on Monday in the device time zone. Try “Summarize my schedule this week” or “Do I have any conflicts tomorrow?” The browser computes busy time and overlaps locally for the returned events. All-day and free events do not count toward busy time. A partial result warning indicates when further events may exist. Run node tests/schedule.mjs to check range boundaries and overlaps.
 
 Deploy google-connection before updating the web client. Older clients retain the five-event default.
+
+### Read-only availability
+
+Ask “When am I free tomorrow?” or “Show my free slots this week”. The browser finds remaining gaps of at least 30 minutes from 9 AM to 5 PM local time each day, including weekends. It checks only the connected primary calendar. Busy all-day entries block a day and free entries leave it available. Partial or invalid busy data suppresses suggestions. No booking or invitation is created.

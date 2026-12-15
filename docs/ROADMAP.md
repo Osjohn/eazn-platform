@@ -89,3 +89,9 @@ Ask “What is my first meeting tomorrow?”, “When is my last meeting this we
 ### Meeting drafts from chat
 
 “Schedule a meeting with David tomorrow at noon for 45 minutes” opens an editable local draft. Supported dates include today, tomorrow, a weekday (next occurrence) and YYYY-MM-DD. Local times default to a 30-minute duration. Check the date, provider and account before saving. Ambiguous times require manual entry. Names remain in the title. EazN neither invites guests nor checks availability in this flow. Review stays local until the user opens the provider link, which contains draft details. Saving happens in Google Calendar or Outlook.
+
+### Confirmed calendar saves
+
+Apply database/010_calendar_create.sql and deploy both Google functions before publishing the site. Preview permissions stay separate. Saving uses a short-lived encrypted grant held in the tab and bound to the signed-in user and session. The user reviews the destination account and event before Confirm & Save. No attendees are added. Retries reuse the Google event ID or Microsoft transaction ID. If a save is uncertain, check the provider before starting a new draft. Disconnecting in this tab discards the local grant. Revoke provider consent separately in account settings.
+
+Google requires calendar.events.owned and the linked Google identity. Microsoft direct saving requires a Web app registration supporting personal and organizational accounts with the existing google-oauth-callback URL, delegated User.Read and Calendars.ReadWrite, and MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET in Edge Function secrets. Without them, Outlook offers a draft link. Test both with designated accounts. Simulated tests do not establish live provider consent.

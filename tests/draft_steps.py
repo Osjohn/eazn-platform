@@ -40,21 +40,26 @@ def check_drafts(page):
     page.fill('#draftEnd','2027-01-11T11:30')
     page.click('#draftFields button')
     assert page.evaluate('window.testLink') is None
+    calls=[]
+    def save(route):
+        payload=route.request.post_data_json
+        calls.append(payload)
+        if payload['service']=='outlook-create': result={'unavailable':True}
+        else:
+            result={'start':{'url':'https://accounts.google.com/test','ticket':'test'},
+             'authorize':{'pass':'sealed','until':page_time,'email':'john@example.org'},
+             'prepare':{'proof':'approved','email':'john@example.org'},
+             'create':{'created':True,'email':'john@example.org'}}[payload['action']]
+        route.fulfill(json=result,headers={'Access-Control-Allow-Origin':'*'})
+    page_time=page.evaluate("Date.now()+3600000")
+    page.route('**/functions/v1/google-connection',save)
+    page.click('#editDraft')
+    page.select_option('#draftProvider','office')
+    page.click('#draftFields button')
+    page.click('#saveMeeting')
+    expect(page.locator('#saveNotice')).to_contain_text('not configured')
     page.click('#handoff')
-    link=urlparse(page.evaluate('window.testLink'))
-    assert link.hostname=='calendar.google.com'
-    assert parse_qs(link.query)['dates']==['20270111T100000Z/20270111T103000Z']
-    page.click("#editDraft")
-    page.select_option("#draftProvider","office")
-    page.click("#draftFields button")
-    page.click("#handoff")
-    office=urlparse(page.evaluate("window.testLink"))
-    assert office.hostname=="outlook.office.com"
-    params=parse_qs(office.query)
-    if "mail" in office.path:
-        assert params["subject"]==["Updated & reviewed"]
-    else:
-        assert params["startdt"]==["2027-01-11T10:00:00.000Z"]
+    assert urlparse(page.evaluate('window.testLink')).hostname=='outlook.office.com'
     page.keyboard.press('Escape')
     page.evaluate('window.testLink=null')
     page.fill('#message','Schedule a meeting with David tomorrow at noon for 45 minutes')
@@ -65,7 +70,16 @@ def check_drafts(page):
     page.click('#draftFields button')
     expect(page.locator('#previewTarget')).to_contain_text('12:00 PM – 12:45 PM')
     assert page.evaluate('window.testLink') is None
-    page.click('#handoff')
-    params=parse_qs(urlparse(page.evaluate('window.testLink')).query)
-    assert params['text']==['Meeting with David'] and 'add' not in params
-    page.keyboard.press('Escape')
+    page.click('#saveMeeting')
+    expect(page.locator('#authorizeMeeting')).to_be_visible()
+    page.click('#saveMeeting')
+    expect(page.locator('#saveMeeting')).to_have_text('Confirm & Save')
+    expect(page.locator('#saveNotice')).to_contain_text('john@example.org')
+    assert all(x['action']!='create' for x in calls)
+    page.click('#saveMeeting')
+    expect(page.locator('#draftHeading')).to_have_text('Event saved')
+    assert sum(x['action']=='create' for x in calls)==1
+    assert calls[-1]['options']['title']=='Meeting with David' and calls[-1]['confirmed']
+    assert page.evaluate('window.testLink') is None
+    page.click('#saveDone')
+    page.unroute('**/functions/v1/google-connection',save)

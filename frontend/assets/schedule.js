@@ -262,7 +262,7 @@ const scheduleView=(()=>{
     let title=text.slice(0,time.index).replace(/[, ]+$/,'').replace(/^(?:meeting|event|appointment|call) (?:called|named|titled|about) /i,'').replace(/^["“](.*)["”]$/,'$1');
     if(!title||title.length>160||/\b(?:before|after|between|at \d|for \d)\b/i.test(title))return manual();
     title=title.charAt(0).toUpperCase()+title.slice(1);
-    return {title,start:+start,end:+end,hint:(!length&&clock.to===null?'I used 30 minutes. ':'')+'Review these local times. No guests will be invited. Save in your calendar to finish.'};
+    return {title,start:+start,end:+end,hint:(!length&&clock.to===null?'I used 30 minutes. ':'')+'Review these local times. No guests will be invited. Review the details before confirming.'};
   }
   return {eventDraft,focus,select,availability,openings,labels,parse,range,summarize,conflictsOnly,meetingTime};
 })();

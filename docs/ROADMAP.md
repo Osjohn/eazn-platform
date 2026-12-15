@@ -81,3 +81,7 @@ Ask “When am I free tomorrow?” or “Show my free slots this week”. The br
 ### Specific calendar answers
 
 Ask “What is my first meeting tomorrow?”, “When is my last meeting this week?”, “Show my first two meetings today” or “How many meetings tomorrow?”. The left panel answers the question and the list contains only requested matches. Counts omit the list. Meetings are timed primary-calendar entries starting within the selected period. All-day entries are excluded. Next skips events already underway. Ties use calendar order and include a notice for a single result. Title searches use event titles, without reading attendee data. If the result page is incomplete, narrow the range before selecting an event.
+
+### Calendar time questions
+
+“Do I have any meeting after 12 noon tomorrow?” returns a direct answer and only matching timed entries. Noon, midday and 12 PM represent the same local time. After and before exclude the boundary. From includes the start, and ranges such as “between noon and 5 PM” exclude the end. Filtering uses meeting start times. Ambiguous hours like “after 4” require clarification.

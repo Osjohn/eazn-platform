@@ -58,3 +58,19 @@ assert.ok(view.focus('Show meetings at 4 tomorrow').error);
 assert.ok(view.focus('Show my first and last meetings tomorrow').error);
 assert.equal(view.focus('Show meetings last week').error.length>0,true);
 assert.equal(choose('How many meetings tomorrow?').answer,'You have 3 meetings tomorrow.');
+const noonSample=[...sample,timed('Lunch',at(12),at(13))];
+for(const phrase of ['do i have any meeting after 12 noon tomorrow','Are there any meetings after midday tomorrow?', 'Have I got anything booked after twelve noon tomorrow?', 'Tomorrow, do I have meetings past 12 p.m.?', 'Any appointments tomorrow later than 12:00 PM?', 'Will I have any calls tomorrow after 12pm?', 'Can you check if I have any meetings after noon tomorrow?', 'Am I scheduled for any meetings after 12:00 noon tomorrow?']){
+ const result=choose(phrase,noonSample);
+ assert.equal(result.items.length,2,phrase);
+ assert.match(result.answer,/^Yes, you have 2 meetings starting after noon tomorrow/,phrase);
+ assert.ok(result.items.every(e=>Date.parse(e.start.dateTime)>at(12)));
+}
+assert.equal(choose('Show meetings from noon tomorrow',noonSample).items.length,3);
+assert.equal(choose('Show meetings before midday tomorrow',noonSample).items.length,1);
+assert.equal(choose('Show meetings at noon tomorrow',noonSample).items[0].title,'Lunch');
+assert.equal(choose('Show meetings between noon and 4 PM tomorrow',noonSample).items.length,1);
+assert.equal(choose('Show meetings after four in the afternoon tomorrow',noonSample).items.length,1);
+assert.match(choose('Any meetings after 5 PM tomorrow?').answer,/^No,/);
+assert.ok(view.focus('Any meetings after 4 tomorrow?').error);
+assert.equal(view.focus('Send an email about my meeting tomorrow after noon'),null);
+console.log('Noon, spoken time, direct answer and range checks passed');

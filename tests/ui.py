@@ -138,13 +138,19 @@ with sync_playwright() as pw:
   expect(page.locator('#readNotice')).to_contain_text('fixture@example.org')
   calendar_saved=True
   page.click('#settings .close')
-  for prompt in ['Show my upcoming events', "What's on my calendar?", 'Summarize my schedule tomorrow', 'Check for conflicts this week','Do I have any conflicting meetings tomorrow?', 'Any conflicts today?', 'When am I free tomorrow?', 'What is my first meeting tomorrow?', 'What is my last meeting tomorrow?', 'How many meetings tomorrow?','Summarize my schedule tomorrow']:
+  for prompt in ['Show my upcoming events', "What's on my calendar?", 'Summarize my schedule tomorrow', 'Check for conflicts this week','Do I have any conflicting meetings tomorrow?', 'Any conflicts today?', 'When am I free tomorrow?', 'do i have any meeting after 12 noon tomorrow', 'Any meetings after 5 PM tomorrow?', 'What is my first meeting tomorrow?', 'What is my last meeting tomorrow?', 'How many meetings tomorrow?','Summarize my schedule tomorrow']:
    original=len(rows)
    empty_calendar=prompt.startswith("What’") or prompt.startswith("What's")
    page.fill('#message',prompt)
    page.click('#queue')
    conflict='conflict' in prompt
-   if prompt.startswith('What is my'):
+   if prompt.startswith(('do i have','Any meetings')):
+    positive=prompt.startswith('do i have')
+    expect(page.locator('.mailDigest')).to_contain_text('Yes, you have 1 meeting starting after noon tomorrow.' if positive else 'No, you have no meetings starting after 5 PM tomorrow.')
+    expect(page.locator('#readResults .messageStack li')).to_have_count(1 if positive else 0)
+    expect(page.locator('#readResults')).not_to_contain_text('Planning')
+    if positive:expect(page.locator('.messageStack')).to_contain_text('Standalone')
+   elif prompt.startswith('What is my'):
     first='first' in prompt
     expect(page.locator('#readResults .messageStack li')).to_have_count(1)
     expect(page.locator('#readResults .messageStack')).to_contain_text('Planning' if first else 'Standalone')

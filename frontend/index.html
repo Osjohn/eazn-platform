@@ -96,6 +96,18 @@
    <div class="row"><h2>Profile & memory</h2><button class="icon close" aria-label="Close settings"><i data-lucide="x"></i></button></div>
    <div id="who"></div>
    <form id="profile"><label>Display name<input id="alias" maxlength="80" required></label><button class="primary">Save name</button></form>
+   <details id="connections">
+    <summary>Connected accounts</summary>
+    <section class="providerCard">
+     <div class="row"><strong>Google</strong><span id="googleState" role="status">Not checked</span></div>
+     <p id="googleInfo">Check your account link before continuing.</p>
+     <button type="button" id="googleAction">Check status</button>
+    </section>
+    <section class="providerCard">
+     <div class="row"><strong>Microsoft 365</strong><span>Planned</span></div>
+     <p>Direct access to Outlook is coming later.</p>
+    </section>
+   </details>
    <details id="passwordSettings">
     <summary>Change password</summary>
     <form id="change">
@@ -191,6 +203,7 @@
       if (token) timer = setTimeout(() => refresh().catch(retry), 1800);
     }
     function clearSession() {
+      resetConnections();
       seq++;
       active=null;
       activeId="";
@@ -270,6 +283,66 @@
     };
     const deviceKey="eazn-device-v1";
     let active=null,activeId="",recovery=null,device=null,working=false;
+    const connections=$("connections"), googleAction=$("googleAction");
+    let connectionCheck;
+    function resetConnections(){
+      connectionCheck?.abort();
+      connections.open=false;
+      $("googleInfo").textContent="Check your account link before continuing.";
+      $("googleState").textContent="Not checked";
+      googleAction.textContent="Check status";
+      googleAction.disabled=false;
+      googleAction.hidden=false;
+      googleAction.dataset.action="status";
+    }
+    async function googleAccount(action){
+      if(!activeId || !token || !connections.open)return;
+      connectionCheck?.abort();
+      const controller=connectionCheck=new AbortController();
+      const current=activeId;
+      const timeout=setTimeout(()=>controller.abort(),10000);
+      googleAction.disabled=true;
+      $("googleState").textContent="Checking…";
+      try{
+        const response=await fetch(base+"/functions/v1/google-connection",{
+          method:"POST",redirect:"error",cache:"no-store",signal:controller.signal,
+          headers:{apikey:key,Authorization:"Bearer "+token,"Content-Type":"application/json"},
+          body:JSON.stringify({action})
+        });
+        if(!response.ok)throw Error();
+        const result=await response.json();
+        if(current!==activeId || connectionCheck!==controller || !connections.open)return;
+        if(action==="start"){
+          const link=new URL(result.url);
+          if(link.origin!=="https://accounts.google.com" || link.pathname!=="/o/oauth2/v2/auth" ||
+             link.searchParams.get("redirect_uri")!==base+"/functions/v1/google-oauth-callback")throw Error();
+          location.assign(link.href);
+          return;
+        }
+        if(result.connected===true && typeof result.email==="string" && result.email){
+          $("googleState").textContent="Connected";
+          $("googleInfo").textContent=result.email;
+          googleAction.hidden=true;
+        }else if(result.connected===false && result.ready===true){
+          $("googleState").textContent="Not connected";
+          $("googleInfo").textContent="Link your Google identity. This step does not read email or calendars.";
+          googleAction.dataset.action="start";
+          googleAction.textContent="Connect Google";
+        }else throw Error();
+      }catch{
+        if(current!==activeId || connectionCheck!==controller || !connections.open)return;
+        $("googleState").textContent="Unavailable";
+        $("googleInfo").textContent="Couldn’t verify the Google connection. Try again later.";
+        googleAction.dataset.action="status";
+        googleAction.textContent="Try again";
+      }finally{
+        clearTimeout(timeout);
+        if(connectionCheck===controller)googleAction.disabled=false;
+      }
+    }
+    connections.ontoggle=()=>connections.open?googleAccount("status"):resetConnections();
+    $("settings").addEventListener("close",resetConnections);
+    googleAction.onclick=()=>googleAccount(googleAction.dataset.action);
     function authClient(keep=false,refresh=true){
       return new EazNAuth({
         url:base+"/auth/v1",headers:{apikey:key},

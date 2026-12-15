@@ -56,6 +56,17 @@ with sync_playwright() as pw:
   page.click('[aria-label="Copy response"]');page.wait_for_selector('.lucide-check')
   page.click('[aria-label="Regenerate response"]');page.wait_for_selector('#feed article:nth-child(4)')
   page.click('.memory');page.fill('#alias','Riley');page.click('#profile button')
+  from playwright.sync_api import expect
+  page.click('#connections summary')
+  expect(page.locator('#googleState')).to_have_text('Unavailable')
+  def mock_status(route):
+   assert route.request.post_data_json=={'action':'status'}
+   route.fulfill(json={'ready':True,'connected':False},headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*,authorization'})
+  page.route('**/functions/v1/google-connection',mock_status)
+  page.click('#googleAction')
+  expect(page.locator('#googleAction')).to_have_text('Connect Google')
+  page.click('#connections summary')
+  expect(page.locator('#googleState')).to_have_text('Not checked')
   page.fill('#topic','Style');page.fill('#fact','Simple');page.click('#memory button');page.wait_for_selector('#facts button')
   page.click('#facts button');assert page.input_value('#fact')=='Simple'
   page.on('dialog',lambda d:d.accept());page.click('#facts button:last-child')

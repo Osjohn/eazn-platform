@@ -41,7 +41,7 @@ with sync_playwright() as pw:
    p.click('#backLogin');login(False);p.reload();p.wait_for_selector('#enter')
    assert not p.evaluate("localStorage.getItem('eazn-device-v1')")
    login(True);p.reload();p.wait_for_selector('#desk')
-   p.click('header .prefs');p.click('summary')
+   p.click('header .prefs');p.click('#passwordSettings summary')
    p.fill('#current','bad-password');p.fill('#nextPass','new-pass-test');p.fill('#repeatPass','new-pass-test');p.click('#change button');p.get_by_text('Couldn’t verify',exact=False).wait_for()
    assert ('PUT','user') not in calls
    p.fill('#current','fake-password');p.click('#change button');p.wait_for_selector('#enter');assert ('PUT','user') in calls

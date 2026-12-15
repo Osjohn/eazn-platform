@@ -252,3 +252,8 @@ html,body{min-height:100%;margin:0}
 #previewBody{white-space:pre-wrap;background:var(--soft);padding:16px;border-radius:14px;max-height:38vh;overflow:auto;margin-bottom:18px;line-height:1.55}
 #editDraft{display:block;margin:12px auto 0;color:var(--main)}
 #draftProvider{display:block;width:100%;margin:5px 0 12px;padding:11px;border-radius:12px;background:var(--surface);border:1px solid var(--line);color:var(--ink);font:inherit}
+.providerCard{background:var(--soft);border:1px solid var(--line);padding:14px;border-radius:15px;margin-top:12px}
+.providerCard .row{justify-content:space-between;flex-wrap:wrap;font-size:14px}
+.providerCard span{font-size:12px;color:var(--muted)}
+.providerCard p{margin-bottom:0}
+.providerCard button{background:var(--surface);color:var(--ink);border:1px solid var(--line);padding:9px 14px;margin-top:12px;border-radius:10px;font-weight:600}

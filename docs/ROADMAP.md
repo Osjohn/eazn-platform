@@ -85,3 +85,7 @@ Ask “What is my first meeting tomorrow?”, “When is my last meeting this we
 ### Calendar time questions
 
 “Do I have any meeting after 12 noon tomorrow?” returns a direct answer and only matching timed entries. Noon, midday and 12 PM represent the same local time. After and before exclude the boundary. From includes the start, and ranges such as “between noon and 5 PM” exclude the end. Filtering uses meeting start times. Ambiguous hours like “after 4” require clarification.
+
+### Meeting drafts from chat
+
+“Schedule a meeting with David tomorrow at noon for 45 minutes” opens an editable local draft. Supported dates include today, tomorrow, a weekday (next occurrence) and YYYY-MM-DD. Local times default to a 30-minute duration. Check the date, provider and account before saving. Ambiguous times require manual entry. Names remain in the title. EazN neither invites guests nor checks availability in this flow. Review stays local until the user opens the provider link, which contains draft details. Saving happens in Google Calendar or Outlook.

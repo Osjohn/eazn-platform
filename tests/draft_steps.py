@@ -56,3 +56,16 @@ def check_drafts(page):
     else:
         assert params["startdt"]==["2027-01-11T10:00:00.000Z"]
     page.keyboard.press('Escape')
+    page.evaluate('window.testLink=null')
+    page.fill('#message','Schedule a meeting with David tomorrow at noon for 45 minutes')
+    page.click('#queue')
+    expect(page.locator('#draftSubject')).to_have_value('Meeting with David')
+    assert page.input_value('#draftStart').endswith('T12:00')
+    assert page.input_value('#draftEnd').endswith('T12:45')
+    page.click('#draftFields button')
+    expect(page.locator('#previewTarget')).to_contain_text('12:00 PM – 12:45 PM')
+    assert page.evaluate('window.testLink') is None
+    page.click('#handoff')
+    params=parse_qs(urlparse(page.evaluate('window.testLink')).query)
+    assert params['text']==['Meeting with David'] and 'add' not in params
+    page.keyboard.press('Escape')

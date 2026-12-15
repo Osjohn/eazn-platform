@@ -222,5 +222,47 @@ const scheduleView=(()=>{
       'Time and overlaps exclude all-day events and events marked free.'
     ]};
   }
-  return {focus,select,availability,openings,labels,parse,range,summarize,conflictsOnly,meetingTime};
+  function eventDraft(input,now=new Date()){
+    const request=input.trim().replace(/[?.!]+$/,'').match(/^(?:(?:can|could|would) you )?(?:please )?(?:schedule|book|arrange|set up|plan|create|add)(?: me)? (?:an? |the |my )?(.+)$/i);
+    if(!request||!(/\b(?:meeting|event|appointment|call|sync|check-in|reminder)\b/i.test(request[1]))||
+       /\b(?:email|mail|draft|delete|cancel|reschedule|send|reminder)\b/i.test(request[1]))return null;
+    let text=request[1].replace(/\s+/g,' ').replace(/\s+(?:to|on) my calendar\b/i,'').trim();
+    const hint='Review the title and choose the local start and end times. No guests will be invited.';
+    const manual=()=>({title:text.length<=160?text:'',hint});
+    if(/\b(?:every|daily|weekly|monthly|recurring|repeat|except|until further|and then|invite|utc|gmt|est|pst|wat|cet|time zone)\b/i.test(text))return manual();
+    const days=text.match(/\b(?:today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{4}-\d{2}-\d{2})\b/gi);
+    if(days?.length!==1||/\b(?:next|last|this) (?:mon|tue|wed|thu|fri|sat|sun)/i.test(text))return manual();
+    const day=days[0].toLowerCase(),date=new Date(now);
+    if(day.includes('-')){
+      const [y,m,d]=day.split('-').map(Number);
+      date.setFullYear(y,m-1,d);
+      if(date.getFullYear()!==y||date.getMonth()!==m-1||date.getDate()!==d)return manual();
+    }else if(day!=='today'){
+      const weekday=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'].indexOf(day);
+      date.setDate(date.getDate()+(day==='tomorrow'?1:(weekday-date.getDay()+7)%7||7));
+    }
+    text=text.replace(/\b(?:(?:on|for) )?(?:today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{4}-\d{2}-\d{2})\b/i,' ').replace(/\s+/g,' ').trim();
+    const length=text.match(/\bfor (\d+) (minutes?|mins?|hours?|hrs?)\b/i);
+    const duration=length?Number(length[1])*(/^h/i.test(length[2])?60:1):30;
+    if(length)text=text.replace(length[0],'').trim();
+    const time=text.match(/\b(?:at|from|between) (?:\d|noon|midday|midnight|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve).*/i);
+    if(!time||duration<1||duration>1440)return manual();
+    const normalized=normalizeQuestion(time[0].toLowerCase());
+    const clock=readClock(normalized);
+    if(!clock||clock.error||!['at','between'].includes(clock.op)||clock.text.trim()!==normalized||length&&clock.to!==null)return manual();
+    const start=new Date(date);
+    start.setHours(Math.floor(clock.from/60),clock.from%60,0,0);
+    if(start<=now||start.getHours()*60+start.getMinutes()!==clock.from)return manual();
+    const end=new Date(+start+duration*60000);
+    if(clock.to!==null){
+      end.setTime(+date);
+      end.setHours(Math.floor(clock.to/60),clock.to%60,0,0);
+      if(end<=start||end.getHours()*60+end.getMinutes()!==clock.to)return manual();
+    }
+    let title=text.slice(0,time.index).replace(/[, ]+$/,'').replace(/^(?:meeting|event|appointment|call) (?:called|named|titled|about) /i,'').replace(/^["“](.*)["”]$/,'$1');
+    if(!title||title.length>160||/\b(?:before|after|between|at \d|for \d)\b/i.test(title))return manual();
+    title=title.charAt(0).toUpperCase()+title.slice(1);
+    return {title,start:+start,end:+end,hint:(!length&&clock.to===null?'I used 30 minutes. ':'')+'Review these local times. No guests will be invited. Save in your calendar to finish.'};
+  }
+  return {eventDraft,focus,select,availability,openings,labels,parse,range,summarize,conflictsOnly,meetingTime};
 })();

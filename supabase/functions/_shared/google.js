@@ -1,6 +1,15 @@
 const origin='https://eazn.com.ng';
 const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization,apikey,content-type','Access-Control-Allow-Methods':'POST,OPTIONS','Cache-Control':'no-store','Referrer-Policy':'no-referrer'};
 const json=(data,status=200)=>Response.json(data,{status,headers});
+export function safeCallUrl(value){
+ try{
+  const u=new URL(value),h=u.hostname.toLowerCase();
+  const allowed=['zoom.us','zoom.com','zoomgov.com','teams.microsoft.com','teams.live.com','meet.google.com','webex.com'];
+  if(u.protocol!=='https:'||u.username||u.password||u.port||u.pathname==='/'||value.length>2048||
+     !allowed.some(d=>h===d||h.endsWith('.'+d)))return '';
+  return u.href;
+ }catch{return ''}
+}
 const encode=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 const random=()=>encode(crypto.getRandomValues(new Uint8Array(32)));
 const digest=async value=>encode(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))));
@@ -12,6 +21,8 @@ const msBase='https://login.microsoftonline.com/common/oauth2/v2.0/';
 const scopes={
  'google-create':'openid email https://www.googleapis.com/auth/calendar.events.owned',
  'outlook-create':'openid profile email User.Read Calendars.ReadWrite',
+ 'google-mail':'openid email https://www.googleapis.com/auth/gmail.compose',
+ 'outlook-mail':'openid profile email User.Read Mail.ReadWrite Mail.Send',
  gmail:'https://www.googleapis.com/auth/gmail.readonly',
  calendar:'https://www.googleapis.com/auth/calendar.events.owned.readonly'
 };
@@ -49,6 +60,46 @@ async function protect(secret,row,value,open=false){
  const data=await crypto.subtle.encrypt(params,key,bytes(value));
  return btoa(String.fromCharCode(...iv,...new Uint8Array(data)));
 }
+// Build a local, extractive summary. Message text stays inside this function.
+export function summarizeMail(payload,snippet=''){
+ const plain=[],html=[];
+ function visit(part,depth=0){
+  if(!part||depth>8||part.filename||part.body?.attachmentId)return;
+  const type=(part.mimeType||'').toLowerCase();
+  if((type==='text/plain'||type==='text/html')&&typeof part.body?.data==='string'){
+   try{
+    const encoded=part.body.data.slice(0,65536).replace(/-/g,'+').replace(/_/g,'/');
+    const data=atob(encoded);
+    const decoded=new TextDecoder().decode(Uint8Array.from(data,c=>c.charCodeAt(0)));
+    (type==='text/plain'?plain:html).push(decoded);
+   }catch{}
+  }
+  for(const child of (part.parts||[]).slice(0,40))visit(child,depth+1);
+ }
+ visit(payload);
+ const stripHtml=s=>s.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,' ')
+  .replace(/<\/(?:p|div|li|tr|h[1-6])\s*>|<br\s*\/?\s*>/gi,'\n')
+  .replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&')
+  .replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'")
+  .replace(/&#(\d+);/g,(_,n)=>Number(n)<=0x10ffff?String.fromCodePoint(Number(n)):' ');
+ let body=(plain.length?plain.join('\n'):html.length?stripHtml(html.join('\n')):snippet).slice(0,48000);
+ body=body.split(/\n/).filter(line=>!/^\s*>/.test(line)).join('\n')
+  .split(/\n(?:On .{0,180} wrote:|From:|-----Original Message-----)/i)[0]
+  .replace(/https?:\/\/\S+/gi,' ').replace(/\r/g,'');
+ const lines=body.split(/\n+/).map(s=>s.trim()).filter(Boolean);
+ const useful=lines.filter(s=>!(/^(?:hi|hello|hey|dear)(?:\s+[\p{L} .'-]{1,45})?[,!]?$/iu.test(s)) &&
+  !/^(?:best(?: regards)?|kind regards|regards|thanks|thank you|cheers|unsubscribe|manage preferences)[,! .]*$/i.test(s) &&
+  !/^(?:you (?:are receiving|received) this|this (?:email|message) (?:was|is) (?:sent|generated)|unsubscribe\b)/i.test(s));
+ const sentences=useful.join(' ').replace(/\s+/g,' ').match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)/g)||[];
+ const clean=sentences.map(s=>s.trim()).filter(s=>s.length>=18 && !/^(?:unsubscribe|privacy policy|all rights reserved|view (?:this )?(?:email|message) in)/i.test(s));
+ if(!clean.length)return '';
+ const action=clean.find(s=>/\b(?:please|deadline|due|confirm|approve|action required|respond|reply|expires)\b/i.test(s));
+ const selected=[clean[0]];
+ if(action&&action!==clean[0])selected.push(action);
+ else if(clean[1])selected.push(clean[1]);
+ const result=selected.join(' ');
+ return result.length<=420?result:result.slice(0,417).replace(/\s+\S*$/,'')+'…';
+}
 async function preview(service,token,options={}){
  const get=async url=>{
   const res=await http(url,{headers:{Authorization:'Bearer '+token}});
@@ -80,9 +131,13 @@ async function preview(service,token,options={}){
   const items=[];
   for(let i=0;i<ids.length;i+=5){
    items.push(...await Promise.all(ids.slice(i,i+5).map(async ({id})=>{
-    const m=await get(base+'/'+encodeURIComponent(id)+'?format=metadata&metadataHeaders=From&metadataHeaders=Subject&fields=snippet,internalDate,labelIds,payload(headers)');
+    const summarize=options.summary===true;
+    const query=summarize?'?format=full&fields=snippet,internalDate,labelIds,payload':'?format=metadata&metadataHeaders=From&metadataHeaders=Subject&fields=snippet,internalDate,labelIds,payload(headers)';
+    const m=await get(base+'/'+encodeURIComponent(id)+query);
     const header=name=>m.payload?.headers?.find(h=>h.name.toLowerCase()===name)?.value||'';
-    return {title:header('subject')||'(No subject)',from:header('from'),text:(m.snippet||''),date:m.internalDate,unread:m.labelIds?.includes('UNREAD')||false};
+    return {title:header('subject')||'(No subject)',from:header('from'),
+     text:summarize?'':(m.snippet||''),...(summarize?{summary:summarizeMail(m.payload,m.snippet||'')}:{}),
+     date:m.internalDate,unread:m.labelIds?.includes('UNREAD')||false};
    })));
   }
   return {items:items.sort((a,b)=>Number(b.date)-Number(a.date)),more:!!result.nextPageToken};
@@ -138,7 +193,7 @@ export function createGoogle(env){
     return digest(authorization);
    };
    const {action,ticket,service='identity',options,pass,reuse,keep,confirmed}=await req.json();
-   if(!['identity','gmail','calendar','google-create','outlook-create','outlook-calendar'].includes(service))return json({},400);
+   if(!['identity','gmail','calendar','google-create','outlook-create','outlook-calendar','google-mail','outlook-mail'].includes(service))return json({},400);
    const mine={user_id:'eq.'+id};
    if(action==='disconnect'){
     await db(requests,mine,'DELETE');
@@ -223,6 +278,141 @@ export function createGoogle(env){
      return json({error:'preview_unavailable'},502);
     }
    }
+   if(['google-mail','outlook-mail'].includes(service)){
+    const ms=service==='outlook-mail';
+    if(!ready||ms&&!msReady)return json({unavailable:true});
+    if(!ms&&!link)return json({linkRequired:true});
+    if(action==='start'){
+     const state=random(),verifier=random(),proof=random();
+     await db(requests,{expires_at:'lte.'+new Date().toISOString()},'DELETE');
+     await db(requests,{},'POST',{user_id:id,state:await digest(state),verifier,ticket:await digest(proof),
+      expires_at:new Date(Date.now()+600000).toISOString(),subject:null,email:null,purpose:service,sealed:null,keep_mail:false,keep_calendar:false});
+     const args=new URLSearchParams({client_id:ms?msId:client_id,redirect_uri,response_type:'code',scope:scopes[service],
+      prompt:'select_account',state,code_challenge:await digest(verifier),code_challenge_method:'S256'});
+     if(!ms){args.set('access_type','online');args.set('login_hint',link.email)}
+     return json({url:(ms?msBase+'authorize':'https://accounts.google.com/o/oauth2/v2/auth')+'?'+args,ticket:proof});
+    }
+    const secret=client_secret+'|'+key,ctx={user_id:id,subject:ms?'outlook':link.subject,ticket:await session(),
+      purpose:service+(ms?'':':'+link.linked_at)};
+    if(action==='authorize'&&valid(ticket)){
+     const [row]=await db(requests,{...mine,purpose:'eq.'+service,ticket:'eq.'+await digest(ticket),
+      subject:ms?'not.is.null':'eq.'+link.subject,expires_at:'gt.'+new Date().toISOString()},'DELETE');
+     if(!row)return json({pending:true});
+     const grant=await protect(client_secret,row,row.sealed,true);
+     const {email,until}=JSON.parse(grant);
+     return json({email,until,pass:await protect(secret,ctx,grant)});
+    }
+    if(!['prepare','execute','find-draft','discard-draft'].includes(action)||typeof pass!=='string'||pass.length>32000)return json({},400);
+    let grant;
+    try{grant=JSON.parse(await protect(secret,ctx,pass,true))}catch{return json({reconnect:true})}
+    if(!grant.token||!(grant.until>Date.now())||!ms&&grant.subject!==link.subject)return json({reconnect:true});
+    if(action==='find-draft'||action==='discard-draft'){
+     const binding={...ctx,purpose:service+':draft-review:'+await digest(pass)};
+     const auth={Authorization:'Bearer '+grant.token};
+     const root=ms?'https://graph.microsoft.com/v1.0/me/messages':'https://gmail.googleapis.com/gmail/v1/users/me/drafts';
+     const snapshot=e=>{
+      if(ms)return e.isDraft&&e.id&&e.changeKey?{id:e.id,version:e.changeKey,title:e.subject||'(No subject)',
+       to:(e.toRecipients||[]).map(r=>r.emailAddress?.address||'').filter(Boolean).join(', ')}:null;
+      const h=name=>e.message?.payload?.headers?.find(x=>x.name.toLowerCase()===name)?.value||'';
+      return e.id&&e.message?.id?{id:e.id,version:e.message.id,title:h('subject')||'(No subject)',to:h('to')}:null;
+     };
+     if(action==='find-draft'){
+      const query=options?.query||'';
+      if(typeof query!=='string'||query.length>160)return json({invalid:true},400);
+      const list=await http(ms?'https://graph.microsoft.com/v1.0/me/mailFolders/drafts/messages?$top=25&$select=id,changeKey,subject,toRecipients,isDraft':
+       root+'?maxResults=25',{headers:auth});
+      if(list.status===401||list.status===403)return json({reconnect:true});
+      if(!list.ok)return json({error:'lookup_failed'},502);
+      const data=await list.json(),entries=ms?(data.value||[]):[];
+      if(!ms){
+       const drafts=(data.drafts||[]).slice(0,25);
+       for(let i=0;i<drafts.length;i+=5){
+        const batch=await Promise.all(drafts.slice(i,i+5).map(async d=>{
+         const res=await http(root+'/'+encodeURIComponent(d.id)+'?format=metadata&fields=id,message(id,payload(headers))',{headers:auth});
+         if(!res.ok)throw Error('Draft lookup failed');
+         return res.json();
+        }));
+        entries.push(...batch);
+       }
+      }
+      const items=[];
+      for(const e of entries){
+       const s=snapshot(e);
+       if(!s||!s.title.toLowerCase().includes(query.trim().toLowerCase()))continue;
+       items.push({title:s.title,to:s.to,proof:await protect(secret,binding,JSON.stringify({...s,expires:Date.now()+300000}))});
+      }
+      return json({items,more:!!(data.nextPageToken||data['@odata.nextLink']),email:grant.email});
+     }
+     if(confirmed!==true||typeof ticket!=='string'||ticket.length>16000)return json({},400);
+     let selected;
+     try{selected=JSON.parse(await protect(secret,binding,ticket,true))}catch{return json({review:true})}
+     if(!selected.id||!selected.version||selected.expires<=Date.now())return json({review:true});
+     const url=root+'/'+encodeURIComponent(selected.id);
+     const current=await http(url+(ms?'':'?format=metadata&fields=id,message(id,payload(headers))'),{headers:auth});
+     if(current.status===404)return json({gone:true});
+     if(!current.ok)return json({reconnect:true});
+     const s=snapshot(await current.json());
+     if(!s||JSON.stringify(s)!==JSON.stringify({id:selected.id,version:selected.version,title:selected.title,to:selected.to}))return json({review:true});
+     try{
+      const removed=await http(url,{method:'DELETE',headers:auth});
+      if(removed.status===404)return json({gone:true});
+      return removed.ok?json({discarded:true}):json({uncertain:true});
+     }catch{return json({uncertain:true})}
+    }
+    const {to,subject,body,mode,requestId}=options||{};
+    if(typeof to!=='string'||to.length>254||!/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(to)||
+      typeof subject!=='string'||!subject.trim()||subject.length>160||/[\r\n]/.test(subject)||
+      typeof body!=='string'||!body.trim()||body.length>20000||!['draft','send'].includes(mode)||
+      typeof requestId!=='string'||!/^[a-f0-9-]{36}$/i.test(requestId))return json({invalid:true},400);
+    const hash=await digest(JSON.stringify([to,subject,body,mode,requestId,grant.subject]));
+    const binding={...ctx,purpose:service+':review:'+await digest(pass)};
+    if(action==='prepare')return json({proof:await protect(secret,binding,JSON.stringify({hash,expires:Date.now()+600000})),email:grant.email});
+    if(confirmed!==true||typeof ticket!=='string')return json({},400);
+    try{
+     const review=JSON.parse(await protect(secret,binding,ticket,true));
+     if(review.expires<=Date.now()||review.hash!==hash)return json({review:true});
+    }catch{return json({review:true})}
+    const ledger='eazn_action_receipts',match={...mine,request_id:'eq.'+requestId};
+    try{await db(ledger,{},'POST',{user_id:id,request_id:requestId,operation:'mail-'+mode,request_hash:hash,status:'pending'})}
+    catch{
+     const [old]=await db(ledger,{...match,select:'request_hash,status'});
+     return json(old?.request_hash===hash&&['saved','sent'].includes(old.status)?{completed:old.status,email:grant.email}:{uncertain:true});
+    }
+    const headers={Authorization:'Bearer '+grant.token,'Content-Type':'application/json'};
+    try{
+     let created;
+     if(ms){
+      const res=await http('https://graph.microsoft.com/v1.0/me/messages',{method:'POST',headers,
+       body:JSON.stringify({subject,body:{contentType:'Text',content:body},toRecipients:[{emailAddress:{address:to}}]})});
+      if(!res.ok)throw Error();
+      created=(await res.json()).id;
+     }else{
+      const b64=s=>{const a=bytes(s);let out='';for(let i=0;i<a.length;i+=8192)out+=String.fromCharCode(...a.slice(i,i+8192));return btoa(out)};
+      const words=[];let word='';
+      for(const ch of subject){if(bytes(word+ch).length>42){words.push(word);word=''}word+=ch}
+      if(word)words.push(word);
+      const raw=b64('To: '+to+'\r\nSubject: '+words.map(w=>'=?UTF-8?B?'+b64(w)+'?=').join('\r\n ')+
+       '\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n'+
+       b64(body).match(/.{1,76}/g).join('\r\n')).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+      const res=await http('https://gmail.googleapis.com/gmail/v1/users/me/drafts',{method:'POST',headers,body:JSON.stringify({message:{raw}})});
+      if(!res.ok)throw Error();
+      created=(await res.json()).id;
+     }
+     if(!created)throw Error();
+     if(mode==='send'){
+      const url=ms?'https://graph.microsoft.com/v1.0/me/messages/'+encodeURIComponent(created)+'/send':
+       'https://gmail.googleapis.com/gmail/v1/users/me/drafts/send';
+      const sent=await http(url,{method:'POST',headers,body:ms?undefined:JSON.stringify({id:created})});
+      if(!sent.ok)throw Error();
+     }
+     const status=mode==='send'?'sent':'saved';
+     await db(ledger,match,'PATCH',{status});
+     return json({completed:status,email:grant.email});
+    }catch{
+     try{await db(ledger,match,'PATCH',{status:'uncertain'})}catch{}
+     return json({uncertain:true});
+    }
+   }
    if(service==='google-create'||service==='outlook-create'){
     const ms=service==='outlook-create';
     if(!ready||ms&&!msReady)return json({unavailable:true});
@@ -247,15 +437,69 @@ export function createGoogle(env){
      const {email,until}=JSON.parse(grant);
      return json({email,until,pass:await protect(secret,ctx,grant)});
     }
-    if(!['prepare','create'].includes(action)||typeof pass!=='string'||pass.length>32000)return json({},400);
+    if(!['prepare','create','find-cancel','cancel'].includes(action)||typeof pass!=='string'||pass.length>32000)return json({},400);
     let grant;
     try{grant=JSON.parse(await protect(secret,ctx,pass,true))}catch{return json({reconnect:true})}
     if(!(grant.until>Date.now())||!grant.token||(!ms&&grant.subject!==link.subject))return json({reconnect:true});
-    const {title,description,start,end,requestId}=options||{};
+    if(action==='find-cancel'||action==='cancel'){
+     const binding={...ctx,purpose:ctx.purpose+':cancel:'+await digest(pass)};
+     const endpoint=ms?'https://graph.microsoft.com/v1.0/me/events':
+       'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+     const auth={Authorization:'Bearer '+grant.token,...(ms?{Prefer:'outlook.timezone="UTC"'}:{})};
+     const snapshot=e=>{
+      const start=e.start?.dateTime||e.start?.date,end=e.end?.dateTime||e.end?.date;
+      if(!e.id||!start||!end||e.status==='cancelled'||e.isCancelled||
+        (ms?e.isOrganizer!==true:e.organizer?.self!==true))return null;
+      return {id:e.id,version:ms?(e['@odata.etag']||e.changeKey):e.etag,title:(ms?e.subject:e.summary)||'(Untitled meeting)',
+       start,end,guests:(e.attendees||[]).length};
+     };
+     if(action==='find-cancel'){
+      const {from,to,query=''}=options||{},now=Date.now();
+      if(!Number.isSafeInteger(from)||!Number.isSafeInteger(to)||from>=to||to-from>8*86400000||
+       from<now-366*86400000||to>now+366*86400000||typeof query!=='string'||query.length>160)return json({invalid:true},400);
+      const params=ms?new URLSearchParams({startDateTime:new Date(from).toISOString(),endDateTime:new Date(to).toISOString(),
+       '$top':'50','$select':'id,changeKey,subject,start,end,isOrganizer,isCancelled,attendees'}):
+       new URLSearchParams({timeMin:new Date(from).toISOString(),timeMax:new Date(to).toISOString(),singleEvents:'true',maxResults:'50',
+        fields:'nextPageToken,items(id,etag,summary,start,end,organizer,attendees(self),status)'});
+      const res=await http((ms?'https://graph.microsoft.com/v1.0/me/calendarView':endpoint)+'?'+params,{headers:auth});
+      if(res.status===401||res.status===403)return json({reconnect:true});
+      if(!res.ok)return json({error:'lookup_failed'},502);
+      const data=await res.json(),items=[];
+      for(const e of (ms?data.value:data.items)||[]){
+       const snap=snapshot(e);
+       if(!snap?.version||!snap.title.toLowerCase().includes(query.trim().toLowerCase()))continue;
+       const proof=await protect(secret,binding,JSON.stringify({...snap,expires:Date.now()+300000}));
+       items.push({title:snap.title,start:snap.start,end:snap.end,guests:snap.guests,proof});
+      }
+      return json({items,more:!!(data.nextPageToken||data['@odata.nextLink']),email:grant.email});
+     }
+     if(confirmed!==true||typeof ticket!=='string'||ticket.length>16000)return json({},400);
+     let selected;
+     try{selected=JSON.parse(await protect(secret,binding,ticket,true))}catch{return json({review:true})}
+     if(!selected.id||!selected.version||selected.expires<=Date.now())return json({review:true});
+     const url=endpoint+'/'+encodeURIComponent(selected.id);
+     const current=await http(url,{headers:auth});
+     if(current.status===404)return json({gone:true});
+     if(!current.ok)return json({reconnect:true});
+     const snap=snapshot(await current.json());
+     if(!snap||JSON.stringify(snap)!==JSON.stringify({id:selected.id,version:selected.version,title:selected.title,
+      start:selected.start,end:selected.end,guests:selected.guests}))return json({review:true});
+     try{
+      const conditional=/^(?:W\/)?"/.test(selected.version)?{'If-Match':selected.version}:{};
+      const removed=await http(url+(ms?'':'?sendUpdates=all'),{method:'DELETE',headers:{...auth,...conditional}});
+      if(removed.status===404)return json({gone:true});
+      if(removed.status===412)return json({review:true});
+      if(!removed.ok)return json({uncertain:true});
+      return json({cancelled:true,email:grant.email});
+     }catch{return json({uncertain:true})}
+    }
+    const {title,description,start,end,requestId,conference='none',joinUrl=''}=options||{};
     if(typeof title!=='string'||!title.trim()||title.length>160||typeof description!=='string'||description.length>4000||
       !Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||end<=start||end>8640000000000000||
-      typeof requestId!=='string'||!(/^[a-f0-9-]{36}$/i.test(requestId)))return json({invalid:true},400);
-    const details={title,description,start,end,requestId};
+      typeof requestId!=='string'||!(/^[a-f0-9-]{36}$/i.test(requestId))||
+      !['none','meet','teams','external'].includes(conference)||conference==='meet'&&ms||conference==='teams'&&!ms||
+      (conference==='external'?!safeCallUrl(joinUrl):!!joinUrl))return json({invalid:true},400);
+    const details={title,description,start,end,requestId,conference,joinUrl};
     const binding={...ctx,purpose:ctx.purpose+':review:'+await digest(pass)};
     if(action==='prepare'){
      const proof=await protect(secret,binding,JSON.stringify({hash:await digest(JSON.stringify(details)),expires:Date.now()+600000}));
@@ -270,18 +514,32 @@ export function createGoogle(env){
     const eid=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
     const time=t=>new Date(t).toISOString();
     const utc=t=>({dateTime:time(t).slice(0,-1),timeZone:'UTC'});
-    const data=ms?{subject:title,body:{contentType:'text',content:description},start:utc(start),end:utc(end),transactionId:eid}:
-      {id:eid,summary:title,description,start:{dateTime:time(start)},end:{dateTime:time(end)}};
+    const content=description+(conference==='external'?'\n\nJoin call: '+safeCallUrl(joinUrl):'');
+    const data=ms?{subject:title,body:{contentType:'text',content},start:utc(start),end:utc(end),transactionId:eid,
+       ...(conference==='teams'?{isOnlineMeeting:true,onlineMeetingProvider:'teamsForBusiness'}:{})}:
+      {id:eid,summary:title,description:content,start:{dateTime:time(start)},end:{dateTime:time(end)},
+       ...(conference==='meet'?{conferenceData:{createRequest:{requestId:eid,conferenceSolutionKey:{type:'hangoutsMeet'}}}}:{})};
     const endpoint=ms?'https://graph.microsoft.com/v1.0/me/events':'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+    const insertUrl=endpoint+(!ms&&conference==='meet'?'?conferenceDataVersion=1':'');
     const authHeaders={Authorization:'Bearer '+grant.token,'Content-Type':'application/json'};
     try{
-     let res=await http(endpoint,{method:'POST',headers:authHeaders,body:JSON.stringify(data)});
+     if(conference==='teams'){
+      const calendar=await http('https://graph.microsoft.com/v1.0/me/calendar?$select=allowedOnlineMeetingProviders',{headers:authHeaders});
+      if(!calendar.ok)return json({onlineUnavailable:true});
+      const supported=await calendar.json();
+      if(!supported.allowedOnlineMeetingProviders?.includes('teamsForBusiness'))return json({onlineUnavailable:true});
+     }
+     let res=await http(insertUrl,{method:'POST',headers:authHeaders,body:JSON.stringify(data)});
      if(res.status===401||res.status===403)return json({reconnect:true});
      if(!ms&&res.status===409)res=await http(endpoint+'/'+eid,{headers:authHeaders});
      if(!res.ok)return json({uncertain:true});
      const saved=await res.json();
      if(!saved.id||!ms&&(saved.id!==eid||saved.status==='cancelled'||saved.summary!==title||Date.parse(saved.start?.dateTime)!==start||Date.parse(saved.end?.dateTime)!==end))return json({uncertain:true});
-     return json({created:true,email:grant.email});
+     const link=conference==='external'?safeCallUrl(joinUrl):conference==='teams'?safeCallUrl(saved.onlineMeeting?.joinUrl):
+       conference==='meet'?safeCallUrl(saved.conferenceData?.entryPoints?.find(p=>p.entryPointType==='video')?.uri||saved.hangoutLink):'';
+     const failed=conference==='meet'&&saved.conferenceData?.createRequest?.status?.statusCode==='failure';
+     return json({created:true,email:grant.email,joinUrl:link||undefined,linkFailed:failed,
+       linkPending:!failed&&['meet','teams'].includes(conference)&&!link});
     }catch{return json({uncertain:true})}
    }
    if(service!=='identity'){
@@ -408,15 +666,17 @@ export function createGoogle(env){
     if(complete){message='Outlook read access verified. Return to EazN and check the connection.';return finish(true)}
     return finish(false);
    }
-   if(row.purpose==='google-create'||row.purpose==='outlook-create'||row.purpose==='outlook-calendar'){
+   if(['google-create','outlook-create','outlook-calendar','google-mail','outlook-mail'].includes(row.purpose)){
     const ms=row.purpose.startsWith('outlook-');
     if(ms&&!msReady)return finish(false);
     const token=await http(ms?msBase+'token':'https://oauth2.googleapis.com/token',{method:'POST',
      body:new URLSearchParams({client_id:ms?msId:client_id,client_secret:ms?msSecret:client_secret,code,redirect_uri,code_verifier:row.verifier,grant_type:'authorization_code'})});
     if(!token.ok)return finish(false);
     const {access_token,scope,expires_in,refresh_token}=await token.json();
-    const required=row.purpose==='outlook-calendar'?'Calendars.Read':ms?'Calendars.ReadWrite':'https://www.googleapis.com/auth/calendar.events.owned';
-    if(!access_token||!(expires_in>60)||!scope?.split(' ').includes(required))return finish(false);
+    const required=row.purpose==='outlook-calendar'?['Calendars.Read']:row.purpose==='outlook-mail'?['Mail.ReadWrite','Mail.Send']:
+      row.purpose==='google-mail'?['https://www.googleapis.com/auth/gmail.compose']:
+      [ms?'Calendars.ReadWrite':'https://www.googleapis.com/auth/calendar.events.owned'];
+    if(!access_token||!(expires_in>60)||!required.every(s=>scope?.split(' ').includes(s)))return finish(false);
     if(row.purpose==='outlook-calendar'&&row.keep_calendar&&!refresh_token)return finish(false);
     const profile=await http(ms?'https://graph.microsoft.com/v1.0/me?$select=id,mail,userPrincipalName':'https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+access_token}});
     if(!profile.ok)return finish(false);
@@ -441,7 +701,8 @@ export function createGoogle(env){
      return finish(saved?.purpose==='outlook-calendar');
     }
     const saved=await db(requests,filter,'PATCH',patch);
-    message=row.purpose==='outlook-calendar'?'Outlook read access verified. Return to EazN and check the connection.':
+    message=row.purpose.endsWith('-mail')?'Mail access verified. Return to EazN to review and confirm. Nothing has been sent.':
+      row.purpose==='outlook-calendar'?'Outlook read access verified. Return to EazN and check the connection.':
       'Calendar access verified. Return to EazN to review and confirm. Nothing has been scheduled.';
     return finish(saved.length===1);
    }
@@ -475,3 +736,5 @@ export function createGoogle(env){
  }
  return {connection,callback};
 }
+
+

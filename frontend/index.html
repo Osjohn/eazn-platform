@@ -13,7 +13,8 @@
   <script>
     try {document.documentElement.classList.toggle("dark",localStorage.getItem("eazn-theme")==="dark")} catch {}
   </script>
-  <link rel="stylesheet" href="./assets/workspace.css?v=26">
+  <link rel="stylesheet" href="./assets/schedule.css?v=27">
+  <link rel="stylesheet" href="./assets/profile-workspace.css?v=34">
   <link rel="icon" href="./assets/mark.svg">
   <body>
   <section id="login">
@@ -93,12 +94,19 @@
     <footer>EazN can make mistakes. Check important details. <button id="privacy">How your data is used</button> · <a href="./privacy.html">Privacy policy</a></footer>
    </section>
   </main>
-  <dialog id="settings">
-   <div class="row"><h2>Profile & memory</h2><button class="icon close" aria-label="Close settings"><i data-lucide="x"></i></button></div>
-   <div id="who"></div>
-   <form id="profile"><label>Display name<input id="alias" maxlength="80" required></label><button class="primary">Save name</button></form>
+  <dialog id="settings" aria-labelledby="settingsHeading">
+   <div class="row"><h2 id="settingsHeading">Profile &amp; memory</h2><button class="close settingsBack" aria-label="Close settings, back to chat"><i data-lucide="arrow-left"></i><span>Back to chat</span></button></div>
+   <section class="settingsOverview" aria-labelledby="settingsProvidersHeading">
+    <h3 id="settingsProvidersHeading">Calendars and inbox</h3>
+    <div class="settingsProviders">
+     <button type="button" id="googleCalendarOverview"><i data-lucide="calendar-days"></i><strong>Google Calendar</strong><span>View schedule</span></button>
+     <button type="button" id="outlookBrowse"><i data-lucide="calendar"></i><strong>Outlook Calendar</strong><span>View schedule</span></button>
+     <button type="button" id="zoomOpen"><i data-lucide="video"></i><strong>Zoom</strong><span>View meetings</span></button>
+     <button type="button" id="gmailOverview"><i data-lucide="mail"></i><strong>Gmail</strong><span>View inbox</span></button>
+    </div>
+   </section>
    <details id="connections">
-    <summary>Connected accounts</summary>
+    <summary>Manage Google connection and preview filters</summary>
     <section class="providerCard">
      <div class="row"><strong>Google</strong><span id="googleState" role="status">Not checked</span></div>
      <p id="googleInfo">Check your account link before continuing.</p>
@@ -134,12 +142,12 @@
      <a id="googleLink" hidden target="_blank" rel="noopener noreferrer">Continue to Google ↗</a>
      <button type="button" id="googleAction">Check status</button>
     </section>
-    <section class="providerCard">
-     <div class="row"><strong>Microsoft 365</strong><span>Calendar</span></div>
-     <p>Read your Outlook calendar in this tab. Try “Show my Outlook meetings tomorrow”.</p>
-     <button type="button" id="outlookBrowse">View Outlook calendar</button>
-    </section>
    </details>
+   <div class="settingsAccount">
+   <section class="settingsCard" aria-labelledby="profileHeading">
+   <h3 id="profileHeading">Your profile</h3>
+   <div id="who"></div>
+   <form id="profile"><label>Display name<input id="alias" maxlength="80" required></label><button class="primary">Save name</button></form>
    <details id="passwordSettings">
     <summary>Change password</summary>
     <form id="change">
@@ -150,25 +158,32 @@
      <button class="primary">Update password</button>
     </form>
    </details>
-   <hr><h3>Saved preferences</h3><p>Available across your chats. The 12 most recent entries guide your replies. Forgetting an entry leaves earlier chats visible.</p>
+   <button id="logout" hidden><i data-lucide="log-out"></i>Sign out</button>
+   </section>
+   <section class="settingsCard" aria-labelledby="preferencesHeading">
+   <h3 id="preferencesHeading">Saved preferences</h3><p>Available across your chats. The 12 most recent entries guide your replies. Forgetting an entry leaves earlier chats visible.</p>
    <div id="facts"></div>
    <form id="memory"><label>Preference<input id="topic" placeholder="Writing style" required maxlength="60"></label><label>Value<textarea id="fact" placeholder="Short answers with examples" required maxlength="400"></textarea></label><button class="primary">Save preference</button></form>
-   <button id="logout" hidden><i data-lucide="log-out"></i>Sign out</button>
+   </section>
+   </div>
   </dialog>
   <dialog id="dataInfo"><div class="row"><h2>About your data</h2><button class="close icon" aria-label="Close"><i data-lucide="x"></i></button></div><p>Supabase stores your chats and preferences. To answer a question, EazN sends your message, display name, up to 12 preferences and up to eight recent exchanges to Gemini through n8n. Operators can inspect execution logs.</p><p>Inferred profile changes require approval. Direct commands can change memory immediately. Keep sensitive information out of chats.</p><p><a href="./privacy.html">Read the full privacy policy</a></p></dialog>
   <dialog id="draftReview" aria-labelledby="draftHeading">
     <div class="row"><h2 id="draftHeading"></h2><button class="close icon" aria-label="Discard draft"><i data-lucide="x"></i></button></div>
     <p id="draftHint"></p>
     <form id="draftFields" autocomplete="off">
-      <label>Open with<select id="draftProvider"><option value="google">Google</option><option value="office">Microsoft 365</option></select></label>
+      <label>Provider<select id="draftProvider"><option value="google">Google</option><option value="office">Microsoft 365</option></select></label>
       <label id="mailFields">To<input id="draftTo" required type="email" maxlength="254" placeholder="name@example.com"></label>
       <label><span id="draftLabel"></span><input id="draftSubject" required maxlength="160" pattern=".*\S.*"></label>
       <fieldset id="eventFields">
         <label>Starts<input id="draftStart" type="datetime-local" required></label>
         <label>Ends<input id="draftEnd" type="datetime-local" required></label>
         <p id="draftZone"></p>
+        <label>Call link<select id="draftConference"><option value="none">No call link</option><option value="meet">Google Meet</option><option value="teams">Microsoft Teams</option><option value="external">Existing Zoom or other call link</option></select></label>
+        <label id="callLinkField" hidden>Join link<input id="draftJoinUrl" type="url" maxlength="2048" placeholder="https://zoom.us/j/..."></label>
+        <p id="zoomHelp" hidden>Need a Zoom link? <a href="https://zoom.us/meeting/schedule" target="_blank" rel="noopener noreferrer">Schedule in Zoom</a>, then paste the join link here.</p>
       </fieldset>
-      <label><span id="bodyLabel"></span><textarea id="draftBody" rows="5"></textarea></label>
+      <label><span id="bodyLabel"></span><textarea id="draftBody" rows="5" maxlength="20000"></textarea></label>
       <button class="primary">Review details</button>
     </form>
     <section id="draftPreview" hidden>
@@ -176,14 +191,65 @@
       <div id="previewBody"></div>
       <div id="calendarSave" hidden>
         <p id="saveNotice" role="status" style="overflow-wrap:anywhere"></p>
+        <p id="savedCall" hidden><a id="savedCallLink" target="_blank" rel="noopener noreferrer">Join call</a></p>
         <p><a id="authorizeMeeting" hidden target="_blank" rel="noopener noreferrer"></a></p>
         <button class="primary" id="saveMeeting" type="button">Connect calendar</button>
         <button id="forgetSave" type="button" hidden>Disconnect saving in this tab</button>
         <button id="saveDone" type="button" hidden>Done</button>
       </div>
+      <div id="mailActions" hidden>
+        <p>Save a draft or send this email after reviewing the connected account.</p>
+        <button id="saveMailDraft" type="button">Save draft</button>
+        <button id="sendMailDirect" type="button">Send email</button>
+        <p id="mailActionStatus" role="status"></p>
+        <p><a id="mailActionLink" hidden target="_blank" rel="noopener noreferrer"></a></p>
+        <button id="mailActionNext" class="primary" type="button" hidden></button>
+      </div>
       <button id="handoff" class="primary"></button>
       <button id="editDraft">Back to editing</button>
     </section>
+  </dialog>
+  <dialog id="zoomDialog" aria-labelledby="zoomHeading">
+    <div class="row"><h2 id="zoomHeading">Zoom meetings</h2><button class="close icon" aria-label="Close"><i data-lucide="x"></i></button></div>
+    <form id="zoomForm" hidden>
+      <label>Meeting title<input id="zoomTitle" required maxlength="160"></label>
+      <label>Starts (local time)<input id="zoomStart" type="datetime-local" required></label>
+      <label>Duration in minutes<input id="zoomMinutes" type="number" min="1" max="1440" value="30" required></label>
+      <button class="primary" type="submit">Review Zoom meeting</button>
+    </form>
+    <div class="row"><button id="zoomList" type="button">Upcoming meetings</button><button id="zoomNew" type="button">Schedule a Zoom meeting</button><button id="zoomDisconnect" type="button">End Zoom access in this tab</button></div>
+    <p id="zoomStatus" role="status"></p>
+    <a id="zoomAuthorize" hidden target="_blank" rel="noopener noreferrer">Continue to Zoom</a>
+    <button id="zoomNext" type="button" hidden></button>
+    <ul id="zoomRows"></ul>
+  </dialog>
+  <dialog id="cancelReview" aria-labelledby="cancelHeading">
+    <div class="row"><h2 id="cancelHeading">Cancel a meeting</h2><button class="close icon" aria-label="Close"><i data-lucide="x"></i></button></div>
+    <p>Find a meeting you organize, then review it before cancelling. Attendees may receive a cancellation.</p>
+    <form id="cancelSearch">
+      <label>Calendar<select id="cancelProvider"><option value="google">Google Calendar</option><option value="office">Outlook</option></select></label>
+      <label>Title contains<input id="cancelTitle" maxlength="160" placeholder="Optional meeting title"></label>
+      <label>From<input id="cancelFrom" type="date" required></label>
+      <label>Through<input id="cancelThrough" type="date" required></label>
+      <button class="primary" type="submit">Find meetings</button>
+    </form>
+    <p id="cancelStatus" role="status"></p>
+    <p><a id="cancelAuthLink" hidden target="_blank" rel="noopener noreferrer"></a></p>
+    <button id="cancelNext" class="primary" type="button" hidden></button>
+    <div id="cancelRows"></div>
+  </dialog>
+  <dialog id="discardReview" aria-labelledby="discardHeading">
+    <div class="row"><h2 id="discardHeading">Discard an email draft</h2><button class="close icon" aria-label="Close"><i data-lucide="x"></i></button></div>
+    <p>Only unsent drafts can be removed. Gmail draft deletion is permanent. Sent emails cannot be recalled here.</p>
+    <form id="discardSearch">
+      <label>Mailbox<select id="discardProvider"><option value="google">Gmail</option><option value="office">Outlook</option></select></label>
+      <label>Subject contains<input id="discardTitle" maxlength="160" placeholder="Optional subject"></label>
+      <button class="primary" type="submit">Find recent drafts</button>
+    </form>
+    <p id="discardStatus" role="status"></p>
+    <p><a id="discardAuthLink" hidden target="_blank" rel="noopener noreferrer"></a></p>
+    <button id="discardNext" class="primary" type="button" hidden></button>
+    <div id="discardRows"></div>
   </dialog>
   <dialog id="outlookDialog" class="outlookDialog">
     <section>
@@ -204,12 +270,14 @@
       <ul id="calendarRows" aria-live="polite"></ul>
     </section>
   </dialog>
-  <script src="./assets/schedule.js?v=25"></script>
-  <script src="./assets/calendar-query.js?v=25"></script>
+  <script src="./assets/schedule.js?v=33"></script>
+  <script src="./assets/calendar-query.js?v=30"></script>
   <script src="./assets/calendar-results.js?v=25"></script>
   <script src="./assets/outlook.js?v=25"></script>
-  <script src="./assets/senders.js"></script>
-  <script src="./assets/drafts.js?v=20"></script>
+  <script src="./assets/senders.js?v=33"></script>
+  <script src="./assets/actions.js?v=28"></script>
+  <script src="./assets/zoom.js?v=33"></script>
+  <script src="./assets/drafts.js?v=28"></script>
   <div id="status" role="status"></div>
   <script src="./assets/ui.min.js"></script>
   <script src="./assets/auth.js"></script>
@@ -266,7 +334,7 @@
       if (token) timer = setTimeout(() => refresh().catch(retry), 1800);
     }
     function clearSession() {
-      calendarSave.clear();outlookView.clear();calendarResults.close();endGmail();resetConnections();
+      calendarSave.clear();actionLinks.clear();zoomMeetings.clear();outlookView.clear();calendarResults.close();endGmail();resetConnections();
       seq++;
       active=null;
       activeId="";
@@ -486,13 +554,35 @@
       reading(true);
       const stack=document.createElement("div");
       stack.className="messageStack";
-      if(focused || ((!mail || mailPlan.summary) && items.length)){
+      if(focused || (!mail && items.length)){
         const digest=document.createElement("li");
         digest.className="mailDigest";
         const lead=document.createElement("strong");
         lead.textContent=focused?"Calendar answer":mail?"Inbox summary":conflicts?"Conflicting meetings":"Schedule summary";
         digest.append(lead,document.createTextNode(focused?focused.answer:mail?inbox.digest(items):agenda.lines.join("\n\n")));
         results.append(digest);
+      }
+      if(mail && mailPlan.summary && items.length){
+        const report=document.createElement("section");
+        report.className="mailReport";
+        const heading=document.createElement("h3");
+        heading.textContent="Email summaries";
+        report.append(heading);
+        for(const item of items){
+          const entry=document.createElement("article"), sender=document.createElement("strong"),
+            when=document.createElement("p"), subject=document.createElement("p"), body=document.createElement("p");
+          sender.textContent=item.from||"Unknown sender";
+          when.className="mailReportMeta";
+          when.textContent=(item.date?time(Number(item.date)):"Time unavailable")+(item.unread?" · Unread":"");
+          subject.className="mailReportMeta";
+          subject.textContent=item.title;
+          body.className="mailReportBody";
+          body.textContent=item.summary||"No readable message text was available to summarize.";
+          entry.append(sender,when,subject,body);report.append(entry);
+        }
+        results.append(report);
+        $( "endPreview" ).focus({preventScroll:true});
+        return;
       }
       for(const item of items){
         const li=document.createElement("li"), title=document.createElement("strong"), meta=document.createElement("p");
@@ -945,6 +1035,12 @@
     $("send").onsubmit = act(async () => {
       const prompt = $("message").value.trim();
       if (!prompt || !thread || $("queue").disabled) return;
+      if(zoomMeetings.route(prompt)){closeMobile();resetMessage();return;}
+      if(cancelMeetings.route(prompt)||discardDraft.route(prompt)){
+        closeMobile();resetMessage();return;
+      }
+      const mailPlan=directMail.parse(prompt);
+      if(mailPlan){closeMobile();openDraft("email",mailPlan.body,mailPlan);resetMessage();return}
       const draftPlan=scheduleView.eventDraft(prompt);
       if(draftPlan){
         closeMobile();openDraft("event","",draftPlan);
@@ -1088,6 +1184,16 @@
     document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!document.querySelector("dialog[open]"))closeMobile()});
     $("mobileFresh").onclick=()=>$("fresh").click();
     all(".close").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+    $("googleCalendarOverview").onclick=()=>{
+      const query=calendarQuery.parse("Show my Google Calendar meetings");
+      calendarResults.open(query);
+    };
+    $("gmailOverview").onclick=()=>{
+      mailCommand=inbox.parse("Show my latest emails");
+      if(connections.open)googleAccount("status");
+      else connections.open=true;
+      connections.scrollIntoView({block:"nearest"});
+    };
     all(".prefs").forEach(b=>b.onclick=()=>{closeMobile();$("settings").showModal();$("settings").scrollTop=0;act(loadMemory)()});
     $("privacy").onclick=()=>$("dataInfo").showModal();
     const searchText=new Map();

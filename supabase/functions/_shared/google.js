@@ -33,7 +33,7 @@ async function outlookPreview(token,options={}){
  if(!Number.isSafeInteger(from)||!Number.isSafeInteger(to)||from>=to||
     from<now-366*86400000||to>now+366*86400000||to-from>8*86400000)throw Error('Invalid calendar range');
  const params=new URLSearchParams({startDateTime:new Date(from).toISOString(),endDateTime:new Date(to).toISOString(),
-  '$top':'50','$orderby':'start/dateTime','$select':'subject,start,end,isAllDay,showAs,isCancelled'+(options.includeAttendees===true?',attendees':'')});
+  '$top':'50','$orderby':'start/dateTime','$select':'subject,start,end,isAllDay,showAs,isCancelled,onlineMeeting'+(options.includeAttendees===true?',attendees':'')});
  const res=await http('https://graph.microsoft.com/v1.0/me/calendarView?'+params,{
   headers:{Authorization:'Bearer '+token,Prefer:'outlook.timezone="UTC"'}});
  if(!res.ok)throw Object.assign(Error('Outlook read failed'),{status:res.status});
@@ -46,7 +46,7 @@ async function outlookPreview(token,options={}){
   return {dateTime:new Date(t).toISOString()};
  };
  const items=data.value.filter(e=>!e.isCancelled).slice(0,50).map(e=>({
-  title:e.subject||'Busy',start:stamp(e.start),end:stamp(e.end),free:e.showAs==='free',allDay:!!e.isAllDay,
+  title:e.subject||'Busy',start:stamp(e.start),end:stamp(e.end),free:e.showAs==='free',allDay:!!e.isAllDay,joinUrl:safeCallUrl(e.onlineMeeting?.joinUrl||''),
   ...(options.includeAttendees===true?{attendees:(e.attendees||[]).slice(0,50).map(a=>[a.emailAddress?.name,a.emailAddress?.address].filter(Boolean).join(' ')),attendeesIncomplete:(e.attendees||[]).length>50}:{})
  }));
  return {items,more:!!data['@odata.nextLink']||items.some(e=>e.attendeesIncomplete)};
@@ -130,12 +130,12 @@ async function preview(service,token,options={}){
   const ids=(result.messages||[]).slice(0,count);
   const items=[];
   for(let i=0;i<ids.length;i+=5){
-   items.push(...await Promise.all(ids.slice(i,i+5).map(async ({id})=>{
+   items.push(...await Promise.all(ids.slice(i,i+5).map(async ({id,threadId})=>{
     const summarize=options.summary===true;
     const query=summarize?'?format=full&fields=snippet,internalDate,labelIds,payload':'?format=metadata&metadataHeaders=From&metadataHeaders=Subject&fields=snippet,internalDate,labelIds,payload(headers)';
     const m=await get(base+'/'+encodeURIComponent(id)+query);
     const header=name=>m.payload?.headers?.find(h=>h.name.toLowerCase()===name)?.value||'';
-    return {title:header('subject')||'(No subject)',from:header('from'),
+    return {id:threadId||id,title:header('subject')||'(No subject)',from:header('from'),
      text:summarize?'':(m.snippet||''),...(summarize?{summary:summarizeMail(m.payload,m.snippet||'')}:{}),
      date:m.internalDate,unread:m.labelIds?.includes('UNREAD')||false};
    })));
@@ -149,11 +149,12 @@ async function preview(service,token,options={}){
     from<now-366*86400000||to>now+366*86400000||to-from>8*86400000)throw Error('Invalid calendar range');
  const limit=ranged?50:5;
  const params=new URLSearchParams({timeMin:new Date(from).toISOString(),timeMax:new Date(to).toISOString(),
-    singleEvents:'true',orderBy:'startTime',maxResults:String(limit),fields:'nextPageToken,summary,items(summary,start,end,transparency,status'+(options.includeAttendees===true?',attendeesOmitted,attendees(displayName,email)':'')+')'});
+    singleEvents:'true',orderBy:'startTime',maxResults:String(limit),fields:'nextPageToken,summary,items(summary,start,end,transparency,status,hangoutLink,conferenceData(entryPoints(entryPointType,uri))'+(options.includeAttendees===true?',attendeesOmitted,attendees(displayName,email)':'')+')'});
   if(options.includeAttendees===true)params.set('maxAttendees','50');
  const result=await get('https://www.googleapis.com/calendar/v3/calendars/primary/events?'+params);
  const items=(result.items||[]).filter(e=>e.status!=='cancelled').slice(0,limit)
    .map(e=>({title:e.summary||'Busy',start:e.start,end:e.end,free:e.transparency==='transparent',
+    joinUrl:safeCallUrl(e.hangoutLink||e.conferenceData?.entryPoints?.find(p=>p.entryPointType==='video')?.uri||''),
     ...(options.includeAttendees===true?{attendees:(e.attendees||[]).slice(0,50).map(a=>[a.displayName,a.email].filter(Boolean).join(' ')),attendeesIncomplete:!!e.attendeesOmitted}:{})}));
   return {items,more:!!result.nextPageToken||items.some(e=>e.attendeesIncomplete)};
 }
@@ -206,6 +207,10 @@ export function createGoogle(env){
     const ctx={user_id:id,subject:'outlook',ticket:await session(),purpose:service};
     const secret=client_secret+'|'+key;
     const savedCtx=subject=>({user_id:id,subject,ticket:'v1',purpose:'outlook-saved-v1'});
+    if(action==='status'){
+     const [row]=await db(outlookLinks,{...mine,select:'subject'});
+     return json({saved:!!row});
+    }
     if(action==='forget'){
      await db(outlookLinks,mine,'DELETE');
      await db(requests,{...mine,purpose:'eq.'+service},'DELETE');

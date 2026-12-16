@@ -58,13 +58,13 @@ const outlookView=(()=>{
       if(rev!==revision||account!==activeId)return;
       if(!res.ok)throw Error();
       if(data.connectRequired){
-        saved=false;grant=null;ticket=null;
+        resultsWorkspace.status("outlook","attention");saved=false;grant=null;ticket=null;
         el("outlookKeepWrap").hidden=false;el("outlookKeep").disabled=false;
         el("outlookEnd").hidden=true;button.hidden=false;button.dataset.action="start";button.textContent="Connect Outlook";
         status("Connect Outlook once. Keep Outlook connected to load meetings across EazN sessions.");return;
       }
       if(data.reconnect||data.unavailable){
-        saved=false;grant=null;ticket=null;button.dataset.action="start";button.textContent="Connect Outlook";
+        resultsWorkspace.status("outlook","attention");saved=false;grant=null;ticket=null;button.dataset.action="start";button.textContent="Connect Outlook";
         el("outlookKeepWrap").hidden=false;el("outlookKeep").disabled=false;
         status(data.unavailable?"Outlook is not configured.":"Outlook access expired. Connect again to continue.");return;
       }
@@ -78,7 +78,7 @@ const outlookView=(()=>{
       }
       if(data.pending){status("Finish Microsoft sign-in first, then check the connection.");return}
       if(data.service!=="outlook-calendar"||!Array.isArray(data.items))throw Error();
-      saved=!!data.saved;
+      saved=!!data.saved;resultsWorkspace.status("outlook","connected");
       if(data.pass){grant={pass:data.pass,until:data.until};owner=account;}
       ticket=null;el("outlookLink").hidden=true;el("outlookEnd").hidden=false;button.hidden=true;
       el("outlookKeepWrap").hidden=true;
@@ -106,13 +106,14 @@ const outlookView=(()=>{
     const lead=document.createElement("p");
     lead.textContent=focused?focused.answer:conflicts?(more?"Conflicts in the first 50 events: ":"Conflicting meetings: ")+shown.length:
       more?"Showing the first 50 events.":shown.length+" event"+(shown.length===1?"":"s")+".";
-    root.append(lead);
+    lead.className="resultSummary";root.append(lead);
     const list=document.createElement("ul");
     for(const e of shown){
-      const row=document.createElement("li"),title=document.createElement("strong"),time=document.createElement("p");
-      title.textContent=e.title;
-      time.textContent=e.allDay?"All day · "+new Date(e.start.dateTime).toLocaleDateString():scheduleView.meetingTime(e.start.dateTime,e.end.dateTime);
-      row.append(title,time);list.append(row);
+      const when=e.allDay?"All day · "+new Date(e.start.dateTime).toLocaleDateString():scheduleView.meetingTime(e.start.dateTime,e.end.dateTime);
+      const row=resultsWorkspace.row(e.title,when,"Outlook Calendar");
+      const join=typeof safeCallLink==="function"?safeCallLink(e.joinUrl):"";
+      resultsWorkspace.action(row,join?"Join meeting":"Open Outlook Calendar",join||"https://outlook.live.com/calendar/");
+      list.append(row);
     }
     root.append(list);
   }

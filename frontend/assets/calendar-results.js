@@ -20,7 +20,7 @@ const calendarResults=(()=>{
   async function open(query){
     const rev=++revision,account=activeId,auth=token;
     const dialog=el("calendarResults"),rows=el("calendarRows"),actions=el("calendarConnections");
-    rows.replaceChildren();actions.replaceChildren();el("calendarResultStatus").textContent="Checking connected calendars…";
+    rows.replaceChildren();actions.replaceChildren();if(el("calendarAnswer"))el("calendarAnswer").hidden=true;el("calendarResultStatus").textContent="Checking connected calendars…";
     if(!dialog.open)dialog.showModal();
     const result=await Promise.all(query.providers.map(async provider=>{
       try{return await fetchProvider(provider,query.plan,auth)}catch{return {provider,error:true}}
@@ -45,12 +45,21 @@ const calendarResults=(()=>{
     if(!available.length)answer="No connected calendars could be checked.";
     el("calendarResultStatus").textContent=[query.plan.label||scheduleView.labels[query.plan.period],
       "Checked: "+(available.map(r=>r.provider).join(", ")||"none")].join(" · ");
-    if(answer)rows.append(row("Calendar answer",answer));
+    const summary=el("calendarAnswer");
+    if(summary){summary.textContent=answer||chosen.length+" matching events.";summary.hidden=false;}
+    else if(answer)rows.append(row("Calendar answer",answer));
     const stamp=e=>Date.parse(e.start?.dateTime||e.start?.date+"T00:00:00");
     chosen.sort((a,b)=>stamp(a)-stamp(b));
     for(const e of chosen){
       let when=e.allDay||e.start?.date?"All day · "+(e.start?.date||new Date(stamp(e)).toLocaleDateString()):scheduleView.meetingTime(e.start?.dateTime,e.end?.dateTime);
-      rows.append(row(e.title||"Busy",e.provider+" Calendar · "+when));
+      const item=typeof resultsWorkspace==="undefined"?row(e.title||"Busy",e.provider+" Calendar · "+when):
+        resultsWorkspace.row(e.title||"Busy",when,e.provider+" Calendar");
+      if(typeof resultsWorkspace!=="undefined"){
+        const join=typeof safeCallLink==="function"?safeCallLink(e.joinUrl):"";
+        resultsWorkspace.action(item,join?"Join meeting":e.provider==="Google"?"Open Google Calendar":"Open Outlook Calendar",
+          join||(e.provider==="Google"?"https://calendar.google.com/":"https://outlook.live.com/calendar/"));
+      }
+      rows.append(item);
     }
     if(!chosen.length&&available.length&&!answer)rows.append(row("No matching meetings","No events found in the calendars checked."));
     if(more)rows.append(row("Partial results","A calendar returned more events. Try a shorter range."));
@@ -60,7 +69,7 @@ const calendarResults=(()=>{
       button.onclick=()=>{
         close();
         if(r.provider==="Google"){
-          $("settings").showModal();connections.open=true;connections.scrollIntoView({block:"start"});
+          if(!$("settings").open)$("settings").showModal();connections.open=true;connections.scrollIntoView({block:"start"});
         }else outlookView.open(query.plan,query.selection,query.conflicts);
       };
       actions.append(button);

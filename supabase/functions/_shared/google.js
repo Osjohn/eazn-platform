@@ -398,7 +398,13 @@ export function createGoogle(env){
    if(!ready||req.method!=='GET'||!valid(state)||!code||args.has('error'))return finish(false);
    const filter={state:'eq.'+await digest(state),expires_at:'gt.'+new Date().toISOString(),subject:'is.null'};
    const [row]=await db(requests,{...filter,select:'verifier,purpose,user_id,ticket,keep_mail,keep_calendar'});
-   if(!row)return finish(false);
+   if(!row){
+    // A browser may revisit the redirect after the authorization code was used.
+    const [complete]=await db(requests,{state:filter.state,expires_at:filter.expires_at,
+     purpose:'eq.outlook-calendar',subject:'not.is.null',sealed:'not.is.null',select:'purpose'});
+    if(complete){message='Outlook read access verified. Return to EazN and check the connection.';return finish(true)}
+    return finish(false);
+   }
    if(row.purpose==='google-create'||row.purpose==='outlook-create'||row.purpose==='outlook-calendar'){
     const ms=row.purpose.startsWith('outlook-');
     if(ms&&!msReady)return finish(false);
@@ -422,7 +428,16 @@ export function createGoogle(env){
     const sealed=await protect(client_secret,{...row,subject},JSON.stringify({subject,email,token:access_token,until,
       refresh:row.purpose==='outlook-calendar'&&row.keep_calendar?refresh_token:undefined}));
     filter.expires_at='gt.'+new Date().toISOString();
-    const saved=await db(requests,filter,'PATCH',{subject,email,verifier:'',sealed,expires_at:new Date(Math.min(until,Date.now()+600000)).toISOString()});
+    const patch={subject,email,verifier:'',sealed,expires_at:new Date(Math.min(until,Date.now()+600000)).toISOString()};
+    if(row.purpose==='outlook-calendar'){
+     // Verify the stored row independently of the PATCH response representation.
+     try{await db(requests,filter,'PATCH',patch)}catch{}
+     const [saved]=await db(requests,{state:filter.state,subject:'eq.'+subject,
+      expires_at:'gt.'+new Date().toISOString(),sealed:'not.is.null',select:'purpose'});
+     message='Outlook read access verified. Return to EazN and check the connection.';
+     return finish(saved?.purpose==='outlook-calendar');
+    }
+    const saved=await db(requests,filter,'PATCH',patch);
     message=row.purpose==='outlook-calendar'?'Outlook read access verified. Return to EazN and check the connection.':
       'Calendar access verified. Return to EazN to review and confirm. Nothing has been scheduled.';
     return finish(saved.length===1);

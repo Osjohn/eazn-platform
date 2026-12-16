@@ -1,3 +1,10 @@
+function safeCallLink(value){
+  try{
+    const u=new URL(value),hosts=['zoom.us','zoom.com','zoomgov.com','teams.microsoft.com','teams.live.com','meet.google.com','webex.com'];
+    return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&u.pathname!=='/'&&value.length<=2048&&
+      hosts.some(h=>u.hostname===h||u.hostname.endsWith('.'+h))?u.href:'';
+  }catch{return ''}
+}
 // The tab holds only a session-bound sealed grant. OAuth completion cannot create events.
 const calendarSave=(()=>{
   const el=id=>document.getElementById(id);
@@ -6,6 +13,7 @@ const calendarSave=(()=>{
   let current;
   function reset(){
     current=null;el('saveDone').hidden=true;el('forgetSave').hidden=true;panel.hidden=true;link.hidden=true;link.removeAttribute('href');
+    el('savedCall').hidden=true;el('savedCallLink').removeAttribute('href');
     el('handoff').hidden=false;el('editDraft').hidden=false;el('editDraft').disabled=false;
     notice.textContent='';button.hidden=false;button.disabled=false;
   }
@@ -44,11 +52,15 @@ const calendarSave=(()=>{
       if(!res.ok)throw Error();
       if(result.linkRequired||result.unavailable){
         notice.textContent=result.linkRequired?'First link Google in Connected accounts.':'Direct saving is not configured for '+state.provider+'.';
-        button.hidden=true;el('handoff').hidden=false;
+        button.hidden=true;el('handoff').hidden=['meet','teams'].includes(state.details.conference);
         el('draftHint').textContent='Optional fallback opens a draft link containing the event details. Save it in the selected account.';
         return;
       }
       if(result.reconnect){connect(state);notice.textContent='Reconnect to verify calendar access. Nothing was confirmed.';return}
+      if(result.onlineUnavailable){
+        notice.textContent='This Outlook calendar does not support Teams meeting creation. Choose no call link or paste an existing link.';
+        button.hidden=true;return;
+      }
       if(result.review){state.action='prepare';button.textContent='Review again';notice.textContent='Review expired. Check the details again.';return}
       if(action==='start'&&result.url&&result.ticket){
         const url=new URL(result.url);
@@ -72,6 +84,10 @@ const calendarSave=(()=>{
       }
       if(writing&&result.created===true&&result.email===state.email){
         state.done=true;notice.textContent='Saved to '+state.provider+' · '+state.email;
+        const join=safeCallLink(result.joinUrl);
+        if(join){el('savedCallLink').href=join;el('savedCall').hidden=false}
+        else if(result.linkFailed)notice.textContent+=' · The event was saved, but Google could not create a Meet link. Add one in Calendar.';
+        else if(result.linkPending)notice.textContent+=' · The calendar may take a moment to generate the call link. Check the saved event.';
         el('draftHeading').textContent='Event saved';el('draftHint').textContent='No invitations were sent.';
         button.hidden=true;el('editDraft').hidden=true;el('forgetSave').hidden=true;
         el('saveDone').hidden=false;return;
@@ -103,8 +119,24 @@ const openDraft = (() => {
   const local = date => new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
 
   let email, approvedURL;
+  const conference=el('draftConference'),joinField=el('draftJoinUrl'),calendar=el('draftProvider');
+  function updateConference(preferred=conference.value){
+    const google=calendar.value==='google';
+    conference.replaceChildren();
+    for(const [value,label] of [['none','No call link'],google?['meet','Google Meet']:['teams','Microsoft Teams'],['external','Existing Zoom or other call link']]){
+      const option=document.createElement('option');option.value=value;option.textContent=label;conference.append(option);
+    }
+    conference.value=['none',google?'meet':'teams','external'].includes(preferred)?preferred:'none';
+    const external=conference.value==='external';
+    el('callLinkField').hidden=!external;el('zoomHelp').hidden=!external;
+    joinField.disabled=!external;joinField.required=external;
+  }
+  calendar.onchange=()=>updateConference();
+  conference.onchange=()=>updateConference();
   function edit(){
     calendarSave.reset();
+    mailActions.reset();
+    el('editDraft').hidden=false;
     approvedURL = null;
     form.hidden = false;
     preview.hidden = true;
@@ -126,27 +158,38 @@ const openDraft = (() => {
     const provider=google?'Google':'Microsoft';
     let url, target;
     if(email){
-      url=new URL(google?'https://mail.google.com/mail/':'https://outlook.office.com/mail/deeplink/compose');
-      url.search=new URLSearchParams(google?{view:'cm',fs:'1',to:to.value,su:title,body:text}:{to:to.value,subject:title,body:text});
       target='To: '+to.value;
     }else{
       const a=new Date(start.value), b=new Date(end.value);
       if(!Number.isFinite(+a)||local(a)!==start.value)return invalid(start,'Choose a valid local time.');
       if(!Number.isFinite(+b)||local(b)!==end.value||b<=a)return invalid(end,'Choose a valid time after the start.');
       url=new URL(google?'https://calendar.google.com/calendar/render':'https://outlook.office.com/calendar/0/deeplink/compose');
-      url.search=new URLSearchParams(google?{action:'TEMPLATE',text:title,details:text,dates:stamp(a)+'/'+stamp(b)}:{subject:title,body:text,startdt:a.toISOString(),enddt:b.toISOString()});
+      const join=conference.value==='external'?safeCallLink(joinField.value):'';
+      if(conference.value==='external'&&!join)return invalid(joinField,'Use a valid HTTPS Zoom, Teams, Google Meet or Webex join link.');
+      const content=text+(join?'\n\nJoin call: '+join:'');
+      url.search=new URLSearchParams(google?{action:'TEMPLATE',text:title,details:content,dates:stamp(a)+'/'+stamp(b)}:{subject:title,body:content,startdt:a.toISOString(),enddt:b.toISOString()});
       target=scheduleView.meetingTime(a,b)+' ('+zone+')';
     }
-    if(email&&url.href.length>8000)return invalid(body,'Shorten the text to fit the link.');
     el('previewSubject').textContent=title;
     el('previewTarget').textContent=target;
     el('previewBody').textContent=text;
-    el('draftHint').textContent='Opening '+provider+' puts these details in the link and may save them in browser history. Check the selected account before you '+(email?'send.':'save.');
+    el('draftHint').textContent=email?'Review the recipient, subject and message before saving or sending.':
+      'Opening a calendar fallback puts these details in the link and may save them in browser history.';
     el('handoff').textContent=google?(email?'Open in Gmail':'Open in Google Calendar'):'Open in Outlook';
-    approvedURL=url.href;
+    approvedURL=email?null:url.href;
     form.hidden=true;
     preview.hidden=false;
-    if(!email)calendarSave.show(google,{title,description:text,start:+new Date(start.value),end:+new Date(end.value)});
+    if(email){
+      el('handoff').hidden=true;
+      mailActions.show(google,{to:to.value.trim(),subject:title,body:text});
+    }else{
+      const choice=conference.value,join=choice==='external'?safeCallLink(joinField.value):'';
+      el('previewTarget').textContent+=' · '+({none:'No call link',meet:'Google Meet',teams:'Microsoft Teams',external:'Existing call link'})[choice];
+      if(join)el('previewBody').textContent=text+'\nJoin call: '+join;
+      // Calendar compose links cannot generate a conference automatically.
+      if(choice==='meet'||choice==='teams')approvedURL=null;
+      calendarSave.show(google,{title,description:text,start:+new Date(start.value),end:+new Date(end.value),conference:choice,joinUrl:join});
+    }
     el('editDraft').focus();
   };
   el('handoff').onclick=()=>{
@@ -164,7 +207,14 @@ const openDraft = (() => {
     body.required=email;
     el('draftZone').textContent='Local time · '+zone;
     body.value=text;
+    if(plan&&email){
+      calendar.value=plan.provider||'google';
+      to.value=plan.to||'';subject.value=plan.subject||'';
+    }
     if(plan&&!email){
+      calendar.value=plan.provider||'google';
+      updateConference(plan.conference==='zoom'?'external':plan.conference||'none');
+      joinField.value='';
       subject.value=plan.title;
       if(plan.start){
         start.value=local(new Date(plan.start));
@@ -172,6 +222,7 @@ const openDraft = (() => {
       }
       el('draftHint').textContent=plan.hint;
     }
+    if(!plan&&!email){calendar.value='google';updateConference('none');joinField.value=''}
     dialog.showModal();
     (email?to:subject).focus();
   };

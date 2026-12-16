@@ -3,8 +3,24 @@ const calendarQuery=(()=>{
   const days=["sunday","monday","tuesday","wednesday","thursday","friday","saturday"];
   function parse(input,now=new Date()){
     let s=input.toLowerCase().trim().replace(/’/g,"'").replace(/[?.!]+$/,"").replace(/\s+/g," ");
+    s=s.replace(/^(?:hey eazn[, ]+|eazn[, ]+)/,"")
+      .replace(/^(?:(?:can|could|would|will) you )?(?:please )?(?:pull up|bring up|look up|let me see|walk me through|fill me in on|fetch|tell me about|tell me|read out)\b/,"show")
+      .replace(/^(?:i(?:'d| would) like to (?:see|know)|i (?:want|need) to (?:see|know))\b/,"show")
+      .replace(/^have i (?:got )?/,"do i have ")
+      .replace(/^am i (?:booked|scheduled) for (?:any )?/,"do i have any ")
+      .replace(/\bwhat(?:'s| is) (?:on (?:my )?(?:plate|diary)|lined up|on the books|coming up)\b/,"show my meetings")
+      .replace(/\bwhat (?:have i got|do i have) (?:lined up|scheduled|booked|coming up)\b/,"show my meetings")
+      .replace(/\b(diaries|diary|calendars|caledar|calender)\b/g,"calendar")
+      .replace(/\b(?:video calls?|video conferences?|conferences?|check-ins?|syncs?|sessions?)\b/g,"meetings")
+      .replace(/\b(?:this coming|the coming) week\b/g,"this week")
+      .replace(/\b(?:in the next|over the next|within the next)\b/g,"next")
+      .replace(/\b(?:end of day|eod)\b/g,"evening")
+      .replace(/\bhow many (?:of my )?(?:scheduled )?(?:meetings?|events?|calls?) (?:have i got|am i hosting|are on my calendar|do i have)\b/g,"how many meetings")
+      .replace(/\b(?:am i hosting|are booked|are lined up|that's scheduled)\b/g,"scheduled")
+      .replace(/\b(?:kindly|thanks|thank you)\b/g," ")
+      .replace(/\s+/g," ").trim();
     if(!/\b(calendar|schedule|agenda|meetings?|events?|appointments?|bookings?|calls?)\b/.test(s)||
-       !/^(?:(?:can|could|would) you )?(?:please )?(?:show|list|check|display|preview|summari[sz]e|give|find|what|when|which|do i|am i|are there|any|my|today|tomorrow|this week|next week|how many|is anything)\b/.test(s)||
+       !/^(?:(?:can|could|would) you )?(?:please )?(?:show|list|check|display|preview|summari[sz]e|give|find|first|last|next|meetings?|events?|calls?|calendar|agenda|what|when|which|do i|am i|are there|any|my|today|tomorrow|this week|next week|how many|is anything)\b/.test(s)||
        /\b(email|emails|mail|inbox|create|book|cancel|move|invite|reschedule|add|delete|send|draft|set up|plan|write|explain|should)\b/.test(s)||
        /\b(?:schedule (?:a|an|my|the)|free time|availability|available slots)\b/.test(s))return null;
     const google=/\bgoogle(?: calendar)?\b/.test(s),outlook=/\b(?:outlook|microsoft 365)\b/.test(s);
@@ -50,6 +66,9 @@ const calendarQuery=(()=>{
       }
       s=s.replace(dateMatch[0]," today ").replace(/\s+/g," ").trim();
     }
+    const abbreviations={jan:"january",feb:"february",mar:"march",apr:"april",jun:"june",jul:"july",aug:"august",sep:"september",sept:"september",oct:"october",nov:"november",dec:"december"};
+    s=s.replace(/\b(jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\.?\b/g,m=>abbreviations[m.replace(".","")])
+      .replace(/\b(\d{1,2})(?:st|nd|rd|th)? (?:of )?(january|february|march|april|may|june|july|august|september|october|november|december)\b/g,"$2 $1");
     const monthMatch=!date&&s.match(/\b(?:(?:on|for) )?(january|february|march|april|may|june|july|august|september|october|november|december)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?\b/);
     if(monthMatch){
       const months=["january","february","march","april","may","june","july","august","september","october","november","december"];

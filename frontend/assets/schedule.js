@@ -139,7 +139,7 @@ const scheduleView=(()=>{
       return {at:m===from,before:m<from,after:m>from,from:m>=from,by:m<=from,between:m>=from&&m<to}[op];
     }).sort((a,b)=>start(a)-start(b));
     const n=matches.length;
-    if(q.count)return none('You have '+n+(q.conflicts||q.name||q.part||q.op?' matching meeting':' meeting')+(n===1?'':'s')+' '+when+'.');
+    if(q.count)return {items:matches,answer:'You have '+n+(q.conflicts||q.name||q.part||q.op?' matching meeting':' meeting')+(n===1?'':'s')+' '+when+'.'};
     if(q.yesNo&&!q.order&&!q.conflicts){
       const scope=q.clock?' starting '+q.clock.label:'';
       const noun=q.name||q.part?'matching meeting':'meeting';
@@ -226,11 +226,17 @@ const scheduleView=(()=>{
   }
   function eventDraft(input,now=new Date()){
     const request=input.trim().replace(/[?.!]+$/,'').match(/^(?:(?:can|could|would) you )?(?:please )?(?:schedule|book|arrange|set up|plan|create|add)(?: me)? (?:an? |the |my )?(.+)$/i);
-    if(!request||!(/\b(?:meeting|event|appointment|call|sync|check-in|reminder)\b/i.test(request[1]))||
+    if(!request||!(/\b(?:meeting|event|appointment|call|sync|check-in|reminder|google meet|zoom|microsoft teams)\b/i.test(request[1]))||
        /\b(?:email|mail|draft|delete|cancel|reschedule|send|reminder)\b/i.test(request[1]))return null;
-    let text=request[1].replace(/\s+/g,' ').replace(/\s+(?:to|on) my calendar\b/i,'').trim();
+    const raw=request[1];
+    const conference=/\b(?:google meet|meet link)\b/i.test(raw)?'meet':/\b(?:microsoft teams|teams meeting|teams call|teams link|(?:on|via|using|with) teams)\b/i.test(raw)?'teams':/\bzoom\b/i.test(raw)?'zoom':'none';
+    const provider=/\b(?:outlook|microsoft 365)\b/i.test(raw)||conference==='teams'?'office':'google';
+    let text=raw.replace(/\s+/g,' ').replace(/\s+(?:to|on) my calendar\b/i,'')
+      .replace(/\b(?:on|via|using|with|in) (?:google meet|microsoft teams|teams|zoom|outlook|google calendar|microsoft 365)(?:\s+with (?:a )?(?:meeting|call) link)?\b/ig,' ')
+      .replace(/\b(?:google meet|microsoft teams|zoom) (?=meeting|call)\b/ig,'')
+      .replace(/\s+/g,' ').trim();
     const hint='Review the title and choose the local start and end times. No guests will be invited.';
-    const manual=()=>({title:text.length<=160?text:'',hint});
+    const manual=()=>({title:text.length<=160?text:'',hint,conference,provider});
     if(/\b(?:every|daily|weekly|monthly|recurring|repeat|except|until further|and then|invite|utc|gmt|est|pst|wat|cet|time zone)\b/i.test(text))return manual();
     const days=text.match(/\b(?:today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{4}-\d{2}-\d{2})\b/gi);
     if(days?.length!==1||/\b(?:next|last|this) (?:mon|tue|wed|thu|fri|sat|sun)/i.test(text))return manual();
@@ -264,7 +270,7 @@ const scheduleView=(()=>{
     let title=text.slice(0,time.index).replace(/[, ]+$/,'').replace(/^(?:meeting|event|appointment|call) (?:called|named|titled|about) /i,'').replace(/^["“](.*)["”]$/,'$1');
     if(!title||title.length>160||/\b(?:before|after|between|at \d|for \d)\b/i.test(title))return manual();
     title=title.charAt(0).toUpperCase()+title.slice(1);
-    return {title,start:+start,end:+end,hint:(!length&&clock.to===null?'I used 30 minutes. ':'')+'Review these local times. No guests will be invited. Review the details before confirming.'};
+    return {title,start:+start,end:+end,conference,provider,hint:(!length&&clock.to===null?'I used 30 minutes. ':'')+'Review these local times. No guests will be invited. Review the details before confirming.'};
   }
   return {eventDraft,focus,select,availability,openings,labels,parse,range,summarize,conflictsOnly,meetingTime};
 })();

@@ -25,21 +25,26 @@
       <h2>Google account connections</h2>
       <p>Connecting Google shares your Google account identifier and email address with EazN to link the account. Gmail and Calendar access are separate, optional permissions that you approve with Google.</p>
       <ul>
-        <li><strong>Gmail</strong> — EazN reads inbox information such as sender, subject, snippet, date and labels to display and summarize requested previews. Google’s read-only permission covers more mailbox data than the preview uses.</li>
+        <li><strong>Gmail</strong> — EazN reads sender, subject, date, labels and snippets for requested previews. When you request summaries, the Supabase connection function also reads message text to select key sentences for each summary. Attachments are not opened for summaries. Google’s read-only permission covers more mailbox data than the preview uses.</li>
         <li><strong>Calendar</strong> — EazN reads event titles, times and availability on your primary calendar to answer schedule requests. When you ask for meetings with a person, it also requests attendee information to filter results.</li>
-        <li><strong>Meeting creation</strong> — If you choose to save a meeting and confirm its details, EazN sends the title, description and times to the calendar provider. The calendar permission for creating events is requested separately.</li>
+        <li><strong>Email actions</strong> — With separate permission, EazN can save drafts, send messages you confirm, and permanently delete a selected Gmail draft after confirmation. These actions share the message details with Google. Sent messages cannot be recalled through EazN.</li>
+        <li><strong>Meeting creation</strong> — If you confirm a meeting, EazN sends its title, description and times to the calendar provider. You can request a Google Meet or supported Microsoft Teams link, or include an existing call link in the event description. Calendar permission for creating and cancelling events is requested separately. Cancelling a confirmed event may notify attendees.</li>
       </ul>
       <p>Google previews are displayed to you in the workspace. EazN does not automatically add them to chat history or send them to Gemini. If you manually paste information into a chat, it follows the chat processing described above.</p>
       <p>When you choose to keep access connected, EazN stores an encrypted refresh token in Supabase so it can renew access for signed-in requests. One-time access is limited to the applicable session or preview flow. You can remove saved access in Connected accounts and can also revoke access in <a href="https://myaccount.google.com/permissions">your Google Account</a>.</p>
       <p>EazN’s use and transfer of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including its Limited Use requirements. Google data is used to provide the features you request and is not used for advertising or to train general-purpose AI models.</p>
     </section>
     <section>
+      <h2>Zoom connection</h2>
+      <p>With your permission, EazN lists meetings you host and creates meetings after you confirm. Zoom receives the meeting title, start time and duration. EazN uses encrypted, short-lived OAuth data for this tab and stores an encrypted creation result to prevent duplicate requests. Upcoming meeting details are displayed in the workspace.</p>
+    </section>
+    <section>
       <h2>Microsoft connections</h2>
-      <p>If you connect Outlook, EazN uses Microsoft Graph to read requested calendar events and, when you explicitly confirm a meeting, to create the event. If you choose to keep calendar access connected, an encrypted refresh token is stored in Supabase for signed-in requests. You can remove saved Outlook access in EazN’s calendar view.</p>
+      <p>If you connect Outlook, EazN uses Microsoft Graph to read requested calendar events and, when you explicitly confirm a meeting, to create the event. If you choose to keep calendar access connected, an encrypted refresh token is stored in Supabase for signed-in requests. With separate mail permission, EazN can save drafts, send confirmed messages, and move selected drafts to Deleted Items. Confirmed calendar cancellations may notify attendees. You can remove saved Outlook calendar access in EazN’s calendar view. Mail action access is limited to the current session.</p>
     </section>
     <section>
       <h2>Storage and access</h2>
-      <p>Saved connections and workspace data remain in the service until removed. Removing a saved connection stops EazN from using its stored refresh token. You may also need to revoke the provider’s grant through your Google or Microsoft account settings. Operational logs and backups may remain according to the relevant service’s retention settings.</p>
+      <p>Saved connections and workspace data remain in the service until removed. Removing a saved connection stops EazN from using its stored refresh token. You may also need to revoke the provider’s grant through your Google or Microsoft account settings. For email actions, EazN stores a request identifier, a content hash and action status to help prevent duplicate sends or saves. Operational logs and backups may remain according to the relevant service’s retention settings.</p>
       <p>Supabase hosts authentication, database and connection functions. n8n and Gemini process chat requests as described above. Connected Google or Microsoft services receive the requests needed to provide the features you authorize.</p>
     </section>
     <section>

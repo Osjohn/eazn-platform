@@ -304,3 +304,9 @@ html,body{min-height:100%;margin:0}
 #periodLabel{display:block;margin-top:16px}
 #period{display:block;width:100%;padding:11px;margin-top:6px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit}
 #readResults .overlap{display:inline-block;margin-top:10px;font-size:13px;padding:4px 10px;background:#fff1ce;color:#754100;font-weight:700;border-radius:8px}
+
+.outlookDialog{width:min(760px,94vw)}
+#outlookItems ul{list-style:none;padding:0;display:grid;gap:10px}
+#outlookItems li{padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+#outlookItems li p{margin:5px 0 0}
+#outlookLink{color:var(--main);text-decoration:underline}

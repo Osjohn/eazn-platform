@@ -44,3 +44,8 @@
   .resultItem, #calendarRows .resultItem { grid-template-columns: minmax(0,1fr); padding: 12px; }
   .resultAction { grid-column: 1; grid-row: auto; justify-self: start; }
 }
+#draftFollowUpOption input { display: inline-block; min-height: 0; width: auto; margin-inline-end: 8px; }
+.mailFollowUps { grid-column: 1/-1; display: grid; gap: 8px; }
+.mailFollowUps h3 { margin: 0; }
+.resultItem .replySuggestion { color: var(--main); font-weight: 650; }
+.resultItem > button { grid-column: 1/-1; justify-self: start; }

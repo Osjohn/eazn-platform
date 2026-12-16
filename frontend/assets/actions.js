@@ -98,7 +98,7 @@ const mailActions=(()=>{
             if(!alive())return;
             ui.next.hidden=true;
             if(result.completed){
-              ui.status.textContent=result.completed==='sent'?'Email sent.':'Draft saved to your mailbox.';
+              ui.status.textContent=result.completed==='sent'?(result.followUpScheduled?'Email sent. EazN will check for a reply in two days.':'Email sent.'):'Draft saved to your mailbox.';
               ui.next.hidden=false;ui.next.textContent='Done';ui.next.onclick=()=>view.close();
               el('editDraft').hidden=true;
             }

@@ -132,10 +132,10 @@ async function preview(service,token,options={}){
   for(let i=0;i<ids.length;i+=5){
    items.push(...await Promise.all(ids.slice(i,i+5).map(async ({id,threadId})=>{
     const summarize=options.summary===true;
-    const query=summarize?'?format=full&fields=snippet,internalDate,labelIds,payload':'?format=metadata&metadataHeaders=From&metadataHeaders=Subject&fields=snippet,internalDate,labelIds,payload(headers)';
+    const query=summarize?'?format=full&fields=snippet,internalDate,labelIds,payload':'?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Message-ID&metadataHeaders=References&fields=snippet,internalDate,labelIds,payload(headers)';
     const m=await get(base+'/'+encodeURIComponent(id)+query);
     const header=name=>m.payload?.headers?.find(h=>h.name.toLowerCase()===name)?.value||'';
-    return {id:threadId||id,title:header('subject')||'(No subject)',from:header('from'),
+    return {id:threadId||id,messageId:id,replyMeta:{threadId,messageId:header('message-id'),references:header('references')},title:header('subject')||'(No subject)',from:header('from'),
      text:summarize?'':(m.snippet||''),...(summarize?{summary:summarizeMail(m.payload,m.snippet||'')}:{}),
      date:m.internalDate,unread:m.labelIds?.includes('UNREAD')||false};
    })));
@@ -364,12 +364,14 @@ export function createGoogle(env){
       return removed.ok?json({discarded:true}):json({uncertain:true});
      }catch{return json({uncertain:true})}
     }
-    const {to,subject,body,mode,requestId}=options||{};
+    const {to,subject,body,mode,requestId,replyTo='',replyProof='',followUp=false}=options||{};
+    if(typeof followUp!=='boolean'||typeof replyTo!=='string'||replyTo&&!/^[a-zA-Z0-9_-]{1,128}$/.test(replyTo)||
+      ms&&(replyTo||followUp)||followUp&&!replyTo||replyTo&&(typeof replyProof!=='string'||replyProof.length>16000))return json({invalid:true},400);
     if(typeof to!=='string'||to.length>254||!/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(to)||
       typeof subject!=='string'||!subject.trim()||subject.length>160||/[\r\n]/.test(subject)||
       typeof body!=='string'||!body.trim()||body.length>20000||!['draft','send'].includes(mode)||
       typeof requestId!=='string'||!/^[a-f0-9-]{36}$/i.test(requestId))return json({invalid:true},400);
-    const hash=await digest(JSON.stringify([to,subject,body,mode,requestId,grant.subject]));
+    const hash=await digest(JSON.stringify([to,subject,body,mode,requestId,grant.subject,replyTo,replyProof,followUp]));
     const binding={...ctx,purpose:service+':review:'+await digest(pass)};
     if(action==='prepare')return json({proof:await protect(secret,binding,JSON.stringify({hash,expires:Date.now()+600000})),email:grant.email});
     if(confirmed!==true||typeof ticket!=='string')return json({},400);
@@ -385,7 +387,7 @@ export function createGoogle(env){
     }
     const headers={Authorization:'Bearer '+grant.token,'Content-Type':'application/json'};
     try{
-     let created;
+     let created, sentMessage;
      if(ms){
       const res=await http('https://graph.microsoft.com/v1.0/me/messages',{method:'POST',headers,
        body:JSON.stringify({subject,body:{contentType:'Text',content:body},toRecipients:[{emailAddress:{address:to}}]})});
@@ -396,10 +398,21 @@ export function createGoogle(env){
       const words=[];let word='';
       for(const ch of subject){if(bytes(word+ch).length>42){words.push(word);word=''}word+=ch}
       if(word)words.push(word);
+      let threading='',threadId;
+      if(replyTo){
+       const source=JSON.parse(await protect(secret,{user_id:id,subject:link.subject,ticket:link.linked_at,purpose:'reply-source'},replyProof,true));
+       const {recipient,messageId,references}=source;
+       if(source.id!==replyTo||source.until<Date.now()||recipient.toLowerCase()!==to.toLowerCase()||
+         !/^<[^<>\s]+>$/.test(messageId)||!source.threadId||
+         subject.replace(/^Re:\s*/i,'')!==source.title.replace(/^Re:\s*/i,''))throw Error();
+       threadId=source.threadId;
+       const refs=(references.match(/<[^<>\s]+>/g)||[]).slice(-8);
+       threading='In-Reply-To: '+messageId+'\r\nReferences: '+[...refs,messageId].join(' ')+'\r\n';
+      }
       const raw=b64('To: '+to+'\r\nSubject: '+words.map(w=>'=?UTF-8?B?'+b64(w)+'?=').join('\r\n ')+
-       '\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n'+
+       '\r\n'+threading+'MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n'+
        b64(body).match(/.{1,76}/g).join('\r\n')).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
-      const res=await http('https://gmail.googleapis.com/gmail/v1/users/me/drafts',{method:'POST',headers,body:JSON.stringify({message:{raw}})});
+      const res=await http('https://gmail.googleapis.com/gmail/v1/users/me/drafts',{method:'POST',headers,body:JSON.stringify({message:{raw,...(threadId?{threadId}:{})}})});
       if(!res.ok)throw Error();
       created=(await res.json()).id;
      }
@@ -409,10 +422,13 @@ export function createGoogle(env){
        'https://gmail.googleapis.com/gmail/v1/users/me/drafts/send';
       const sent=await http(url,{method:'POST',headers,body:ms?undefined:JSON.stringify({id:created})});
       if(!sent.ok)throw Error();
+      if(!ms&&followUp)sentMessage=await sent.json();
      }
      const status=mode==='send'?'sent':'saved';
-     await db(ledger,match,'PATCH',{status});
-     return json({completed:status,email:grant.email});
+     const tracking=sentMessage?.id&&sentMessage.threadId?{follow_up_due:new Date(Date.now()+172800000).toISOString(),
+      follow_up_thread:sentMessage.threadId,follow_up_message:sentMessage.id,follow_up_subject:grant.subject}:{};
+     await db(ledger,match,'PATCH',{status,...tracking});
+     return json({completed:status,email:grant.email,followUpScheduled:!!tracking.follow_up_due});
     }catch{
      try{await db(ledger,match,'PATCH',{status:'uncertain'})}catch{}
      return json({uncertain:true});
@@ -554,6 +570,45 @@ export function createGoogle(env){
      if(!grant.token || !Number.isFinite(grant.until)||grant.until<=Date.now())return json({reconnect:true});
      try{
       const data=await preview('gmail',grant.token,options);
+      const proofContext={user_id:id,subject:link.subject,ticket:link.linked_at,purpose:'reply-source'};
+      const proofFor=async (item,meta,recipient)=>{
+       recipient=recipient?.match(/<([^<>]+)>\s*$/)?.[1]||recipient?.trim();
+       if(!recipient||!meta?.messageId||!meta.threadId)return;
+       item.replyProof=await protect(client_secret+'|'+key,proofContext,JSON.stringify({
+        id:item.messageId,title:item.title,recipient,threadId:meta.threadId,messageId:meta.messageId,
+        references:(meta.references||'').slice(-3000),until:Date.now()+3600000}));
+      };
+      for(const item of data.items){
+       const {replyMeta}=item;
+       delete item.replyMeta;
+       await proofFor(item,replyMeta,item.from);
+      }
+      try{
+       const due=await db('eazn_action_receipts',{...mine,status:'eq.sent',follow_up_subject:'eq.'+link.subject,
+        follow_up_due:'lte.'+new Date().toISOString(),select:'request_id,follow_up_thread,follow_up_message,follow_up_due',
+        order:'follow_up_due.asc',limit:'10'});
+       const headers={Authorization:'Bearer '+grant.token};
+       data.followUps=(await Promise.all(due.map(async row=>{
+        try{
+         const response=await http('https://gmail.googleapis.com/gmail/v1/users/me/threads/'+encodeURIComponent(row.follow_up_thread)+
+          '?format=metadata&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Message-ID&metadataHeaders=References&fields=messages(id,labelIds,internalDate,payload(headers))',{headers});
+         if(!response.ok)return null;
+         const {messages}=await response.json();
+         const sent=messages?.find(m=>m.id===row.follow_up_message);
+         if(!sent)return null;
+         const later=messages.some(m=>m.id!==sent.id&&Number(m.internalDate)>=Number(sent.internalDate)&&
+          !m.labelIds?.some(label=>label==='DRAFT'||label==='TRASH'||label==='SPAM'));
+         if(later){
+          await db('eazn_action_receipts',{...mine,request_id:'eq.'+row.request_id},'PATCH',{follow_up_due:null});
+          return null;
+         }
+         const h=name=>sent.payload?.headers?.find(x=>x.name.toLowerCase()===name)?.value||'';
+         const item={messageId:sent.id,id:row.follow_up_thread,title:h('subject'),to:h('to'),due:row.follow_up_due};
+         await proofFor(item,{threadId:row.follow_up_thread,messageId:h('message-id'),references:h('references')},item.to);
+         return item;
+        }catch{return null}
+       }))).filter(Boolean);
+      }catch{}
       if(issue){
        data.pass=await protect(client_secret,await context(),JSON.stringify(grant));
        data.until=grant.until;

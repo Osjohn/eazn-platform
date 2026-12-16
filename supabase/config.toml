@@ -7,3 +7,7 @@ verify_jwt = false
 [functions.zoom-oauth-callback]
 # The handler validates EazN sessions on POST and checks one-time OAuth state on GET.
 verify_jwt = false
+
+[functions.gmail-gemini-review]
+# The handler validates the bearer token with Supabase Auth.
+verify_jwt = false

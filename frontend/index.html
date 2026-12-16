@@ -281,7 +281,7 @@
   <script src="./assets/senders.js?v=33"></script>
   <script src="./assets/actions.js?v=36"></script>
   <script src="./assets/zoom.js?v=35"></script>
-  <script src="./assets/mail-assistance.js?v=36"></script>
+  <script src="./assets/mail-assistance.js?v=37"></script>
   <script src="./assets/drafts.js?v=36"></script>
   <div id="status" role="status"></div>
   <script src="./assets/ui.min.js"></script>
@@ -563,6 +563,7 @@
         results.prepend(answer);
         const due=mailAssistance.duePanel(followUps);
         if(due)results.prepend(due);
+        mailAssistance.geminiReview(items,results);
       }
       if(mail && more)previewNotice.textContent+=" · More matches available";
       reading(true);

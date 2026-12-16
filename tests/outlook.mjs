@@ -31,7 +31,11 @@ globalThis.fetch=async(url,opt={})=>{
  const matches=table.filter(r=>[...u.searchParams].every(([k,v])=>k==='select'||(v.startsWith('eq.')?r[k]===v.slice(3):v==='is.null'?!r[k]:v==='not.is.null'?!!r[k]:v.startsWith('gt.')?r[k]>v.slice(3):r[k]<=v.slice(4))));
  const body=opt.body&&JSON.parse(opt.body);
  if(opt.method==='POST'){table.push(body);return json([body])}
- if(opt.method==='PATCH')matches.forEach(r=>Object.assign(r,body));
+ if(opt.method==='PATCH'){
+  matches.forEach(r=>Object.assign(r,body));
+  // The write can succeed even when its response has no returned rows.
+  if(u.pathname.endsWith('eazn_google_requests'))return json([]);
+ }
  if(opt.method==='DELETE')matches.forEach(r=>table.splice(table.indexOf(r),1));
  return json(matches);
 };
@@ -72,6 +76,7 @@ const sp=new URL(startSaved.url).searchParams;
 assert.ok(sp.get('scope').includes('offline_access'));
 assert.equal(sp.get('prompt'),'consent');
 assert.equal((await callback(new Request(base+'?code=test&state='+sp.get('state')))).status,200);
+assert.equal((await callback(new Request(base+'?code=used&state='+sp.get('state')))).status,200);
 assert.equal(savedRows.length,0);
 const connected=await call({action:'authorize',ticket:startSaved.ticket,keep:true,options});
 assert.equal(connected.saved,true);

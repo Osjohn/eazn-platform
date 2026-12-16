@@ -3,15 +3,21 @@ import {createGoogle} from '../supabase/functions/_shared/google.js';
 const base='https://example.invalid',origin='https://eazn.com.ng';
 const env={SUPABASE_URL:base,SUPABASE_SERVICE_ROLE_KEY:'fixture',GOOGLE_CLIENT_ID:'test.apps.googleusercontent.com',GOOGLE_CLIENT_SECRET:'fixture',MICROSOFT_CLIENT_ID:'ms-id',MICROSOFT_CLIENT_SECRET:'ms-secret'};
 const {connection,callback}=createGoogle(k=>env[k]);
-let rows=[],reads=0,scope='Calendars.Read',session='s1';
+let rows=[],savedRows=[],reads=0,scope='Calendars.Read',refreshes=0,invalid=false;
 const json=d=>Response.json(d);
 globalThis.fetch=async(url,opt={})=>{
  const u=new URL(url);
  if(u.pathname==='/auth/v1/user')return json({id:opt.headers.authorization.slice(7).split(':')[0]});
  if(u.hostname==='login.microsoftonline.com'){
   assert.equal(opt.body.get('client_secret'),'ms-secret');
+  if(opt.body.get('grant_type')==='refresh_token'){
+   assert.equal(opt.body.get('refresh_token'),refreshes?'rotated-secret':'refresh-secret');
+   refreshes++;
+   if(invalid)return Response.json({error:'invalid_grant'},{status:400});
+   return json({access_token:'private-token',refresh_token:'rotated-secret',scope,expires_in:3600});
+  }
   assert.equal(opt.body.get('code_verifier'),rows[0].verifier);
-  return json({access_token:'private-token',scope,expires_in:3600});
+  return json({access_token:'private-token',refresh_token:'refresh-secret',scope,expires_in:3600});
  }
  if(u.hostname==='graph.microsoft.com'){
   assert.equal(opt.headers.Authorization,'Bearer private-token');
@@ -21,7 +27,7 @@ globalThis.fetch=async(url,opt={})=>{
   assert.ok(u.searchParams.has('startDateTime'));reads++;
   return json({value:[{subject:'Meeting',start:{dateTime:'2026-12-17T10:00:00.0000000',timeZone:'UTC'},end:{dateTime:'2026-12-17T11:00:00.0000000',timeZone:'UTC'},showAs:'busy'}]});
  }
- const table=u.pathname.endsWith('_links')?[]:rows;
+ const table=u.pathname.endsWith('eazn_outlook_connections')?savedRows:u.pathname.endsWith('_links')?[]:rows;
  const matches=table.filter(r=>[...u.searchParams].every(([k,v])=>k==='select'||(v.startsWith('eq.')?r[k]===v.slice(3):v==='is.null'?!r[k]:v==='not.is.null'?!!r[k]:v.startsWith('gt.')?r[k]>v.slice(3):r[k]<=v.slice(4))));
  const body=opt.body&&JSON.parse(opt.body);
  if(opt.method==='POST'){table.push(body);return json([body])}
@@ -60,3 +66,26 @@ assert.equal((await call({action:'reuse',pass:result.pass,options})).items.lengt
 assert.equal((await call({action:'reuse',pass:result.pass,options:{from:0,to:1}})).error,'preview_unavailable');
 assert.equal(reads,before+1);
 console.log('Outlook read consent, Graph preview, session isolation, replay and range checks passed');
+
+const startSaved=await call({action:'start',keep:true});
+const sp=new URL(startSaved.url).searchParams;
+assert.ok(sp.get('scope').includes('offline_access'));
+assert.equal(sp.get('prompt'),'consent');
+assert.equal((await callback(new Request(base+'?code=test&state='+sp.get('state')))).status,200);
+assert.equal(savedRows.length,0);
+const connected=await call({action:'authorize',ticket:startSaved.ticket,keep:true,options});
+assert.equal(connected.saved,true);
+assert.ok(!connected.pass&&!JSON.stringify(connected).includes('refresh-secret'));
+assert.equal(savedRows.length,1);
+assert.ok(!JSON.stringify(savedRows).includes('refresh-secret'));
+assert.equal((await call({action:'saved',options},'two','other')).connectRequired,true);
+const previous=savedRows[0].sealed_refresh;
+const reused=await call({action:'saved',options},'one','new-session');
+assert.equal(reused.saved,true);assert.equal(reused.items[0].title,'Meeting');
+assert.notEqual(savedRows[0].sealed_refresh,previous);
+assert.ok(!JSON.stringify(reused).includes('rotated-secret'));
+invalid=true;
+assert.equal((await call({action:'saved',options})).connectRequired,true);
+assert.equal(savedRows.length,0);
+assert.equal((await call({action:'forget'})).saved,false);
+console.log('Persistent opt-in, encrypted refresh rotation, cross-session reuse, isolation and revocation passed');

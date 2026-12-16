@@ -6,6 +6,7 @@ const random=()=>encode(crypto.getRandomValues(new Uint8Array(32)));
 const digest=async value=>encode(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))));
 const valid=value=>typeof value==='string' && /^[\w-]{43}$/.test(value);
 const links='eazn_google_links', requests='eazn_google_requests';
+const outlookLinks='eazn_outlook_connections';
 const http=(url,opts={})=>fetch(url,{...opts,redirect:'error',signal:AbortSignal.timeout(12000)});
 const msBase='https://login.microsoftonline.com/common/oauth2/v2.0/';
 const scopes={
@@ -108,7 +109,7 @@ export function createGoogle(env){
  async function db(table,query,method='GET',body){
    const res=await http(base+'/rest/v1/'+table+'?'+new URLSearchParams(query),{
     method,headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json',
-    Prefer:'return=representation'+(table===requests && method==='POST'?',resolution=merge-duplicates':'')},
+    Prefer:'return=representation'+([requests,outlookLinks].includes(table) && method==='POST'?',resolution=merge-duplicates':'')},
     body:body?JSON.stringify(body):undefined});
    if(!res.ok)throw Error('Storage unavailable');
    return await res.json();
@@ -146,13 +147,50 @@ export function createGoogle(env){
     if(!msReady||!key||!client_secret)return json({unavailable:true});
     const ctx={user_id:id,subject:'outlook',ticket:await session(),purpose:service};
     const secret=client_secret+'|'+key;
+    const savedCtx=subject=>({user_id:id,subject,ticket:'v1',purpose:'outlook-saved-v1'});
+    if(action==='forget'){
+     await db(outlookLinks,mine,'DELETE');
+     await db(requests,{...mine,purpose:'eq.'+service},'DELETE');
+     return json({saved:false});
+    }
+    if(action==='saved'){
+     const [row]=await db(outlookLinks,{...mine,select:'subject,email,sealed_refresh'});
+     if(!row)return json({connectRequired:true});
+     let refresh;
+     try{refresh=await protect(secret,savedCtx(row.subject),row.sealed_refresh,true)}
+     catch{return json({connectRequired:true})}
+     const response=await http(msBase+'token',{method:'POST',body:new URLSearchParams({
+      client_id:msId,client_secret:msSecret,grant_type:'refresh_token',refresh_token:refresh,
+      scope:'https://graph.microsoft.com/User.Read https://graph.microsoft.com/Calendars.Read offline_access'
+     })});
+     const fresh=await response.json();
+     const match={...mine,subject:'eq.'+row.subject,sealed_refresh:'eq.'+row.sealed_refresh};
+     if(!response.ok){
+      if(fresh.error==='invalid_grant'||fresh.error==='interaction_required'){
+       await db(outlookLinks,match,'DELETE');return json({connectRequired:true});
+      }
+      return json({error:'temporary_failure'},503);
+     }
+     if(!fresh.access_token)return json({error:'temporary_failure'},503);
+     const profile=await http('https://graph.microsoft.com/v1.0/me?$select=id,mail,userPrincipalName',{
+       headers:{Authorization:'Bearer '+fresh.access_token}});
+     if(!profile.ok)return json({error:'identity_check_failed'},503);
+     const info=await profile.json();
+     if(info.id!==row.subject)return json({connectRequired:true});
+     const sealed=await protect(secret,savedCtx(row.subject),fresh.refresh_token||refresh);
+     const updated=await db(outlookLinks,match,'PATCH',{sealed_refresh:sealed});
+     if(!updated.length)return json({error:'connection_changed'},409);
+     try{return json({service,email:row.email,saved:true,...await outlookPreview(fresh.access_token,options)})}
+     catch(err){return json({error:'preview_unavailable'},err.status===401||err.status===403?403:502)}
+    }
     if(action==='start'){
      const state=random(),verifier=random(),proof=random();
      await db(requests,{expires_at:'lte.'+new Date().toISOString()},'DELETE');
      await db(requests,{},'POST',{user_id:id,state:await digest(state),verifier,ticket:await digest(proof),
-       expires_at:new Date(Date.now()+600000).toISOString(),subject:null,email:null,purpose:service,sealed:null,keep_mail:false,keep_calendar:false});
+       expires_at:new Date(Date.now()+600000).toISOString(),subject:null,email:null,purpose:service,sealed:null,keep_mail:false,keep_calendar:keep===true});
      const args=new URLSearchParams({client_id:msId,redirect_uri,response_type:'code',
-       scope:'openid profile email User.Read Calendars.Read',prompt:'select_account',state,
+       scope:'openid profile email User.Read Calendars.Read'+(keep===true?' offline_access':''),
+       prompt:keep===true?'consent':'select_account',state,
        code_challenge:await digest(verifier),code_challenge_method:'S256'});
      return json({url:msBase+'authorize?'+args,ticket:proof});
     }
@@ -162,6 +200,13 @@ export function createGoogle(env){
        subject:'not.is.null',expires_at:'gt.'+new Date().toISOString()},'DELETE');
      if(!row)return json({pending:true});
      grant=JSON.parse(await protect(client_secret,row,row.sealed,true));
+     if(row.keep_calendar&&(!grant.refresh||keep!==true))return json({reconnect:true});
+     if(row.keep_calendar){
+      const data=await outlookPreview(grant.token,options);
+      await db(outlookLinks,{},'POST',{user_id:id,subject:grant.subject,email:grant.email,
+        sealed_refresh:await protect(secret,savedCtx(grant.subject),grant.refresh)});
+      return json({service,email:grant.email,saved:true,...data});
+     }
     }else if(action==='reuse'&&typeof pass==='string'&&pass.length<32000){
      try{grant=JSON.parse(await protect(secret,ctx,pass,true))}catch{return json({reconnect:true})}
     }else return json({},400);
@@ -360,9 +405,10 @@ export function createGoogle(env){
     const token=await http(ms?msBase+'token':'https://oauth2.googleapis.com/token',{method:'POST',
      body:new URLSearchParams({client_id:ms?msId:client_id,client_secret:ms?msSecret:client_secret,code,redirect_uri,code_verifier:row.verifier,grant_type:'authorization_code'})});
     if(!token.ok)return finish(false);
-    const {access_token,scope,expires_in}=await token.json();
+    const {access_token,scope,expires_in,refresh_token}=await token.json();
     const required=row.purpose==='outlook-calendar'?'Calendars.Read':ms?'Calendars.ReadWrite':'https://www.googleapis.com/auth/calendar.events.owned';
     if(!access_token||!(expires_in>60)||!scope?.split(' ').includes(required))return finish(false);
+    if(row.purpose==='outlook-calendar'&&row.keep_calendar&&!refresh_token)return finish(false);
     const profile=await http(ms?'https://graph.microsoft.com/v1.0/me?$select=id,mail,userPrincipalName':'https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+access_token}});
     if(!profile.ok)return finish(false);
     const info=await profile.json();
@@ -373,7 +419,8 @@ export function createGoogle(env){
      if(!info.email_verified||linked?.subject!==subject)return finish(false);
     }
     const until=Date.now()+(Math.min(3600,expires_in)-30)*1000;
-    const sealed=await protect(client_secret,{...row,subject},JSON.stringify({subject,email,token:access_token,until}));
+    const sealed=await protect(client_secret,{...row,subject},JSON.stringify({subject,email,token:access_token,until,
+      refresh:row.purpose==='outlook-calendar'&&row.keep_calendar?refresh_token:undefined}));
     filter.expires_at='gt.'+new Date().toISOString();
     const saved=await db(requests,filter,'PATCH',{subject,email,verifier:'',sealed,expires_at:new Date(Math.min(until,Date.now()+600000)).toISOString()});
     message=row.purpose==='outlook-calendar'?'Outlook read access verified. Return to EazN and check the connection.':

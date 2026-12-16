@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="How EazN handles account information and connected Google and Microsoft data.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Privacy policy · EazN</title>
+  <link rel="icon" href="./assets/mark.svg">
+  <link rel="stylesheet" href="./assets/privacy.css">
+</head>
+<body>
+  <header><a class="brand" href="./"><img src="./assets/mark.svg" alt=""> EazN</a><a href="./">Back to EazN</a></header>
+  <main>
+    <p class="eyebrow">EazN · Data and privacy</p>
+    <h1>Privacy policy</h1>
+    <p class="intro">This policy explains how the EazN workspace handles your account, conversations and optional connected accounts.</p>
+    <p class="updated">Last updated December 16, 2026</p>
+    <section>
+      <h2>Account and workspace data</h2>
+      <p>Supabase provides account authentication and stores your profile, saved preferences and chat messages. To generate a reply, EazN sends your message, display name, up to 12 saved preferences and up to eight recent exchanges to Gemini through n8n. Operators can inspect n8n execution logs. Avoid entering sensitive information you do not want processed in this way.</p>
+      <p>You can manage your display name and saved preferences in Profile &amp; memory. Removing a preference does not remove earlier chat messages.</p>
+    </section>
+    <section>
+      <h2>Google account connections</h2>
+      <p>Connecting Google shares your Google account identifier and email address with EazN to link the account. Gmail and Calendar access are separate, optional permissions that you approve with Google.</p>
+      <ul>
+        <li><strong>Gmail</strong> — EazN reads inbox information such as sender, subject, snippet, date and labels to display and summarize requested previews. Google’s read-only permission covers more mailbox data than the preview uses.</li>
+        <li><strong>Calendar</strong> — EazN reads event titles, times and availability on your primary calendar to answer schedule requests. When you ask for meetings with a person, it also requests attendee information to filter results.</li>
+        <li><strong>Meeting creation</strong> — If you choose to save a meeting and confirm its details, EazN sends the title, description and times to the calendar provider. The calendar permission for creating events is requested separately.</li>
+      </ul>
+      <p>Google previews are displayed to you in the workspace. EazN does not automatically add them to chat history or send them to Gemini. If you manually paste information into a chat, it follows the chat processing described above.</p>
+      <p>When you choose to keep access connected, EazN stores an encrypted refresh token in Supabase so it can renew access for signed-in requests. One-time access is limited to the applicable session or preview flow. You can remove saved access in Connected accounts and can also revoke access in <a href="https://myaccount.google.com/permissions">your Google Account</a>.</p>
+      <p>EazN’s use and transfer of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including its Limited Use requirements. Google data is used to provide the features you request and is not used for advertising or to train general-purpose AI models.</p>
+    </section>
+    <section>
+      <h2>Microsoft connections</h2>
+      <p>If you connect Outlook, EazN uses Microsoft Graph to read requested calendar events and, when you explicitly confirm a meeting, to create the event. If you choose to keep calendar access connected, an encrypted refresh token is stored in Supabase for signed-in requests. You can remove saved Outlook access in EazN’s calendar view.</p>
+    </section>
+    <section>
+      <h2>Storage and access</h2>
+      <p>Saved connections and workspace data remain in the service until removed. Removing a saved connection stops EazN from using its stored refresh token. You may also need to revoke the provider’s grant through your Google or Microsoft account settings. Operational logs and backups may remain according to the relevant service’s retention settings.</p>
+      <p>Supabase hosts authentication, database and connection functions. n8n and Gemini process chat requests as described above. Connected Google or Microsoft services receive the requests needed to provide the features you authorize.</p>
+    </section>
+    <section>
+      <h2>Managing your choices</h2>
+      <p>Use Profile &amp; memory to manage saved preferences and Google connections. You can choose whether to save calendar access when connecting Outlook. Review Google permissions in your Google Account at any time.</p>
+      <p>For questions about Google access, use the support email shown on EazN’s Google consent screen.</p>
+    </section>
+  </main>
+  <footer><a href="./">Return to EazN</a></footer>
+</body>
+</html>

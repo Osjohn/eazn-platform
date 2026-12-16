@@ -318,3 +318,5 @@ html,body{min-height:100%;margin:0}
 #calendarRows li{padding:18px 22px;border:1px solid var(--line);border-radius:14px;overflow-wrap:anywhere}
 #calendarRows li p{margin:6px 0 0;white-space:pre-wrap}
 #calendarConnections{display:flex;gap:8px;flex-wrap:wrap}
+
+.privacyLink{font-size:14px;margin:12px 0}.privacyLink a,#space footer a,#dataInfo a{color:var(--main);text-underline-offset:3px}

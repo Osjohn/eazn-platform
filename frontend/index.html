@@ -13,7 +13,7 @@
   <script>
     try {document.documentElement.classList.toggle("dark",localStorage.getItem("eazn-theme")==="dark")} catch {}
   </script>
-  <link rel="stylesheet" href="./assets/workspace.css?v=25">
+  <link rel="stylesheet" href="./assets/workspace.css?v=26">
   <link rel="icon" href="./assets/mark.svg">
   <body>
   <section id="login">
@@ -60,6 +60,7 @@
      <div class="switch" id="switchRow"><span id="switchHint">New to EazN?</span> <button id="mode">Create an account</button></div>
     </div>
     <div class="security"><i data-lucide="shield-check"></i> <span id="deviceHint">Your session stays in this tab</span></div>
+    <p class="privacyLink"><a href="./privacy.html">Privacy policy</a></p>
    </div>
   </section>
   <main id="desk" hidden>
@@ -89,7 +90,7 @@
        <div class="ideas"></div>
      </section>
     </div>
-    <footer>EazN can make mistakes. Check important details. <button id="privacy">How your data is used</button></footer>
+    <footer>EazN can make mistakes. Check important details. <button id="privacy">How your data is used</button> · <a href="./privacy.html">Privacy policy</a></footer>
    </section>
   </main>
   <dialog id="settings">
@@ -154,7 +155,7 @@
    <form id="memory"><label>Preference<input id="topic" placeholder="Writing style" required maxlength="60"></label><label>Value<textarea id="fact" placeholder="Short answers with examples" required maxlength="400"></textarea></label><button class="primary">Save preference</button></form>
    <button id="logout" hidden><i data-lucide="log-out"></i>Sign out</button>
   </dialog>
-  <dialog id="dataInfo"><div class="row"><h2>About your data</h2><button class="close icon" aria-label="Close"><i data-lucide="x"></i></button></div><p>Supabase stores your chats and preferences. To answer a question, EazN sends your message, display name, up to 12 preferences and up to eight recent exchanges to Gemini through n8n. Operators can inspect execution logs.</p><p>Inferred profile changes require approval. Direct commands can change memory immediately. Keep sensitive information out of chats.</p></dialog>
+  <dialog id="dataInfo"><div class="row"><h2>About your data</h2><button class="close icon" aria-label="Close"><i data-lucide="x"></i></button></div><p>Supabase stores your chats and preferences. To answer a question, EazN sends your message, display name, up to 12 preferences and up to eight recent exchanges to Gemini through n8n. Operators can inspect execution logs.</p><p>Inferred profile changes require approval. Direct commands can change memory immediately. Keep sensitive information out of chats.</p><p><a href="./privacy.html">Read the full privacy policy</a></p></dialog>
   <dialog id="draftReview" aria-labelledby="draftHeading">
     <div class="row"><h2 id="draftHeading"></h2><button class="close icon" aria-label="Discard draft"><i data-lucide="x"></i></button></div>
     <p id="draftHint"></p>

@@ -13,7 +13,7 @@
   <script>
     try {document.documentElement.classList.toggle("dark",localStorage.getItem("eazn-theme")==="dark")} catch {}
   </script>
-  <link rel="stylesheet" href="./assets/workspace.css">
+  <link rel="stylesheet" href="./assets/workspace.css?v=21">
   <link rel="icon" href="./assets/mark.svg">
   <body>
   <section id="login">
@@ -134,8 +134,9 @@
      <button type="button" id="googleAction">Check status</button>
     </section>
     <section class="providerCard">
-     <div class="row"><strong>Microsoft 365</strong><span>Planned</span></div>
-     <p>Direct access to Outlook is coming later.</p>
+     <div class="row"><strong>Microsoft 365</strong><span>Calendar</span></div>
+     <p>Read your Outlook calendar in this tab. Try “Show my Outlook meetings tomorrow”.</p>
+     <button type="button" id="outlookBrowse">View Outlook calendar</button>
     </section>
    </details>
    <details id="passwordSettings">
@@ -183,7 +184,7 @@
       <button id="editDraft">Back to editing</button>
     </section>
   </dialog>
-  <script src="./assets/schedule.js?v=20"></script>
+  <script src="./assets/schedule.js?v=21"></script>
   <script src="./assets/inbox.js"></script>
   <script src="./assets/drafts.js?v=20"></script>
   <div id="status" role="status"></div>
@@ -242,7 +243,7 @@
       if (token) timer = setTimeout(() => refresh().catch(retry), 1800);
     }
     function clearSession() {
-      calendarSave.clear();endGmail();resetConnections();
+      calendarSave.clear();outlookView.clear();endGmail();resetConnections();
       seq++;
       active=null;
       activeId="";
@@ -921,6 +922,7 @@
     $("send").onsubmit = act(async () => {
       const prompt = $("message").value.trim();
       if (!prompt || !thread || $("queue").disabled) return;
+      if(outlookView.route(prompt)){resetMessage();closeMobile();return;}
       const draftPlan=scheduleView.eventDraft(prompt);
       if(draftPlan){
         closeMobile();openDraft("event","",draftPlan);
@@ -1147,7 +1149,7 @@
         })
       }
     }
-    icons();
+    outlookView.init();icons();
 
     $("settings").addEventListener("close",()=>{$("change").reset();$("passwordSettings").open=false});
     window.addEventListener("pagehide", clearSession);

@@ -15,7 +15,7 @@
   </script>
   <link rel="stylesheet" href="./assets/schedule.css?v=27">
   <link rel="stylesheet" href="./assets/profile-workspace.css?v=34">
-  <link rel="stylesheet" href="./assets/results-workspace.css?v=35">
+  <link rel="stylesheet" href="./assets/results-workspace.css?v=36">
   <link rel="icon" href="./assets/mark.svg">
   <body>
   <section id="login">
@@ -185,6 +185,7 @@
         <p id="zoomHelp" hidden>Need a Zoom link? <a href="https://zoom.us/meeting/schedule" target="_blank" rel="noopener noreferrer">Schedule in Zoom</a>, then paste the join link here.</p>
       </fieldset>
       <label><span id="bodyLabel"></span><textarea id="draftBody" rows="5" maxlength="20000"></textarea></label>
+      <label id="draftFollowUpOption" hidden><input id="draftFollowUp" type="checkbox"> Remind me after two days if there’s no reply</label>
       <button class="primary">Review details</button>
     </form>
     <section id="draftPreview" hidden>
@@ -278,9 +279,10 @@
   <script src="./assets/calendar-results.js?v=35"></script>
   <script src="./assets/outlook.js?v=35"></script>
   <script src="./assets/senders.js?v=33"></script>
-  <script src="./assets/actions.js?v=28"></script>
+  <script src="./assets/actions.js?v=36"></script>
   <script src="./assets/zoom.js?v=35"></script>
-  <script src="./assets/drafts.js?v=28"></script>
+  <script src="./assets/mail-assistance.js?v=36"></script>
+  <script src="./assets/drafts.js?v=36"></script>
   <div id="status" role="status"></div>
   <script src="./assets/ui.min.js"></script>
   <script src="./assets/auth.js"></script>
@@ -499,7 +501,7 @@
       results.replaceChildren();previewNotice.textContent="";
       readPanel.hidden=true;$("endPreview").hidden=true;
     }
-    function showResults(items,more){
+    function showResults(items,more,followUps=[]){
       const mail=readService==="gmail";
       const time=d=>new Date(d).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
       results.replaceChildren();
@@ -559,6 +561,8 @@
         answer.className="resultSummary";
         answer.textContent=items.length?items.length+" matching email"+(items.length===1?"":"s")+(more?" in this preview.":"."):"No matching emails.";
         results.prepend(answer);
+        const due=mailAssistance.duePanel(followUps);
+        if(due)results.prepend(due);
       }
       if(mail && more)previewNotice.textContent+=" · More matches available";
       reading(true);
@@ -591,6 +595,7 @@
           entry.classList.add("resultItem");
           entry.append(sender,when,subject,body);
           if(/^[a-zA-Z0-9_-]+$/.test(item.id||""))resultsWorkspace.action(entry,"Open email","https://mail.google.com/mail/#all/"+item.id);
+          mailAssistance.decorate(entry,item);
           report.append(entry);
         }
         results.append(report);
@@ -615,6 +620,7 @@
           if(/^[a-zA-Z0-9_-]+$/.test(item.id||""))resultsWorkspace.action(li,"Open email","https://mail.google.com/mail/#all/"+item.id);
         }
         if(mail && item.text){const snippet=document.createElement("p");snippet.textContent=item.text;li.append(snippet)}
+        if(mail)mailAssistance.decorate(li,item);
         stack.append(li);
       }
       results.append(stack);
@@ -761,7 +767,7 @@
           $("googleState").textContent="Connected";
           $("googleInfo").textContent="Read-only preview · Close to clear";
           googleAction.hidden=true;
-          showResults(result.items,result.more);
+          showResults(result.items,result.more,result.followUps);
           connections.scrollTop=0;
           return;
         }

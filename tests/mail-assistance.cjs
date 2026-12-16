@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const context=vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../frontend/assets/mail-assistance.js'),'utf8'),context);
+const api=vm.runInContext('mailAssistance',context);
+assert.equal(api.classify({from:'Ada <ada@example.org>',title:'Pricing question',text:'Could you share your pricing?'})?.reason,'Pricing inquiry');
+assert.equal(api.classify({from:'no-reply@example.org',title:'Account update',text:'Can you confirm?'}),null);
+assert.equal(api.classify({from:'Ada <ada@example.org>',title:'FYI',text:'The files are in the folder.'}),null);
+assert.equal(api.requestsAction('Thanks. Could you complete the form?'),true);
+assert.equal(api.requestsAction('Thanks for sending the details.'),false);
+console.log('Gmail inquiry suggestions and follow-up detection passed');

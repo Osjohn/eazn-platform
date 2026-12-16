@@ -118,7 +118,7 @@ const openDraft = (() => {
   const stamp = date => date.toISOString().replace(/[-:]/g,'').replace(/\.000Z$/,'Z');
   const local = date => new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
 
-  let email, approvedURL;
+  let email, approvedURL, replyTo="",replyProof="",followUpEdited=false;
   const conference=el('draftConference'),joinField=el('draftJoinUrl'),calendar=el('draftProvider');
   function updateConference(preferred=conference.value){
     const google=calendar.value==='google';
@@ -143,9 +143,13 @@ const openDraft = (() => {
     for (const id of ['previewSubject','previewTarget','previewBody']) el(id).textContent='';
     el('draftHint').textContent = 'Edit the details here. Nothing is sent or scheduled.';
   }
-  dialog.addEventListener('close',()=>{form.reset();for(const field of form.elements)field.setCustomValidity?.('');edit()});
+  dialog.addEventListener('close',()=>{replyTo='';replyProof='';followUpEdited=false;form.reset();for(const field of form.elements)field.setCustomValidity?.('');edit()});
   el('editDraft').onclick = edit;
-  form.oninput = e => e.target.setCustomValidity('');
+  form.oninput = e => {
+    e.target.setCustomValidity?.('');
+    if(e.target===el('draftFollowUp'))followUpEdited=true;
+    if(replyTo&&e.target===body&&!followUpEdited)el('draftFollowUp').checked=mailAssistance.requestsAction(body.value);
+  };
   function invalid(field,message){
     field.setCustomValidity(message);
     field.reportValidity();
@@ -181,7 +185,7 @@ const openDraft = (() => {
     preview.hidden=false;
     if(email){
       el('handoff').hidden=true;
-      mailActions.show(google,{to:to.value.trim(),subject:title,body:text});
+      mailActions.show(google,{to:to.value.trim(),subject:title,body:text,replyTo,replyProof,followUp:!!replyTo&&el('draftFollowUp').checked});
     }else{
       const choice=conference.value,join=choice==='external'?safeCallLink(joinField.value):'';
       el('previewTarget').textContent+=' · '+({none:'No call link',meet:'Google Meet',teams:'Microsoft Teams',external:'Existing call link'})[choice];
@@ -198,6 +202,7 @@ const openDraft = (() => {
   };
   return (kind,text,plan)=>{
     email=kind==='email';
+    replyTo=email?plan?.replyTo||'':'';replyProof=replyTo?plan.replyProof:'';followUpEdited=false;
     edit();
     el('draftHeading').textContent=email?'Draft email':'Plan event';
     el('draftLabel').textContent=email?'Subject':'Event title';
@@ -207,6 +212,10 @@ const openDraft = (() => {
     body.required=email;
     el('draftZone').textContent='Local time · '+zone;
     body.value=text;
+    el('draftFollowUpOption').hidden=!replyTo;
+    el('draftFollowUp').checked=!!replyTo&&mailAssistance.requestsAction(text);
+    for(const field of [to,subject])field.readOnly=!!replyTo;
+    calendar.toggleAttribute('disabled',!!replyTo);
     if(plan&&email){
       calendar.value=plan.provider||'google';
       to.value=plan.to||'';subject.value=plan.subject||'';

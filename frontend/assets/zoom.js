@@ -62,6 +62,7 @@ const zoomMeetings = (() => {
         if (connection.pending) { status.textContent = 'Waiting for Zoom approval. Complete it and check again.'; return; }
         if (!connection.pass || !(connection.until > Date.now())) throw Error('Zoom access expired. Start again.');
         grant = {...connection,owner};
+        resultsWorkspace.status("zoom","connected");
         authorize.hidden = next.hidden = true;
         authorize.removeAttribute('href');
         await run();
@@ -69,26 +70,17 @@ const zoomMeetings = (() => {
     },alive);
   }
   function append(title, link) {
-    const row = document.createElement('li');
-    row.textContent = title;
-    if (link) {
-      const safe = safeCallLink(link);
-      if (safe) {
-        const anchor = document.createElement('a');
-        anchor.href = safe; anchor.target = '_blank'; anchor.rel = 'noopener noreferrer';
-        anchor.textContent = 'Join Zoom';
-        row.append(' · ',anchor);
-      }
-    }
+    const row = resultsWorkspace.row(title,"","Zoom");
+    resultsWorkspace.action(row,"Join Zoom",link?safeCallLink(link):"");
     rows.append(row);
   }
   function list(query) {
     form.hidden = true;
     useZoom(async (pass, alive) => {
-      status.textContent = 'Loading upcoming Zoom meetings…';
+      if(alive())status.textContent = 'Loading upcoming Zoom meetings…';
       const result = await call('list',{pass});
       if (!alive()) return;
-      if (result.reconnect) { grant = undefined; status.textContent = 'Zoom access expired. Select Upcoming meetings to reconnect.'; return; }
+      if (result.reconnect) { grant = undefined; resultsWorkspace.status("zoom","attention"); status.textContent = 'Zoom access expired. Select Upcoming meetings to reconnect.'; return; }
       if (query) {
         if (query.selection.person) {status.textContent='Zoom meeting previews support title filtering. Try “Show Zoom meetings called Project Review.”';return;}
         const items=result.items.map(m=>({...m,start:{dateTime:m.start},
@@ -151,10 +143,10 @@ const zoomMeetings = (() => {
   get('zoomOpen').onclick=()=>open();
   get('zoomList').onclick=()=>list();
   get('zoomNew').onclick=()=>{reset();form.reset();form.hidden=false;get('zoomTitle').focus();};
-  get('zoomDisconnect').onclick=()=>{grant=undefined;reset();status.textContent='Zoom access cleared from this tab.';};
+  get('zoomDisconnect').onclick=()=>{grant=undefined;resultsWorkspace.status("zoom","available");reset();status.textContent='Zoom access cleared from this tab.';};
   dialog.addEventListener('close',reset);
   return {
-    clear(){grant=undefined;reset();},
+    clear(){grant=undefined;resultsWorkspace.status("zoom","available");reset();},
     route(prompt){
       if (!/\bzoom\b/i.test(prompt)) return false;
       const plan=scheduleView.eventDraft(prompt);

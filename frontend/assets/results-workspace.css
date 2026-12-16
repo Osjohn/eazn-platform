@@ -1,0 +1,46 @@
+.settingsProviders [data-provider-status] {
+  display: inline-block; padding: 3px 7px; border-radius: 6px;
+  background: var(--soft); color: var(--ink); font-size: 12px;
+  font-weight: 650; line-height: 1.4;
+}
+.settingsProviders [data-state="connected"] { color: var(--main); }
+.settingsProviders [data-state="attention"] { border: 1px solid var(--line); }
+#zoomDialog[open], #calendarResults[open], #outlookDialog[open] {
+  box-sizing: border-box; width: min(1040px,94vw); max-width: 94vw;
+  max-height: 90dvh; padding: clamp(16px,4vw,38px); overflow: auto;
+}
+#zoomRows, #calendarRows, #outlookItems ul {
+  display: grid; gap: 10px; list-style: none; padding: 0; margin: 16px 0 0;
+}
+.resultItem, #calendarRows .resultItem {
+  display: grid; grid-template-columns: minmax(0,1fr) auto;
+  gap: 5px 14px; align-items: start; padding: 15px 18px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.resultItem > strong, .resultItem > p { grid-column: 1; }
+.resultItem > p, #calendarRows .resultItem p { margin: 0; }
+.resultAction {
+  grid-column: 2; grid-row: 1 / span 2; align-self: center;
+  color: var(--main); font-weight: 700; font-size: 13px;
+  text-underline-offset: 3px; padding-block: 10px; white-space: normal;
+}
+.resultSummary, #zoomDialog #zoomStatus:not(:empty) {
+  background: var(--soft); border: 1px solid var(--line); border-radius: 10px;
+  color: var(--ink); font-size: 15px; font-weight: 650; padding: 13px 15px;
+}
+#settings.reading #readResults > .resultSummary { grid-column: 1/-1; margin: 0; }
+#settings.reading #readResults:has(> .resultSummary) .mailDigest { grid-row: 2; }
+#settings.reading #readResults > .mailReport { grid-column: 1/-1; }
+#settings.reading #readResults > .messageStack:only-of-type { grid-column: 1/-1; }
+:is(#settings,#zoomDialog,#calendarResults,#outlookDialog) :is(button,a,input,select,textarea,summary):focus-visible {
+  outline: 2px solid var(--main); outline-offset: 3px;
+}
+@media(max-width: 670px) {
+  #zoomDialog[open], #calendarResults[open], #outlookDialog[open] {
+    width: 100%; max-width: none; max-height: 100dvh; margin: auto 0 0;
+    border-radius: 18px 18px 0 0;
+  }
+  .resultItem, #calendarRows .resultItem { grid-template-columns: minmax(0,1fr); padding: 12px; }
+  .resultAction { grid-column: 1; grid-row: auto; justify-self: start; }
+}

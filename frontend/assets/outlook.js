@@ -1,11 +1,11 @@
 "use strict";
-// Read-only Outlook previews. The sealed grant lives in this tab's memory only.
+// Read-only Outlook previews with optional encrypted, server-side saved access.
 const outlookView=(()=>{
-  let grant=null,owner="",ticket=null,plan=null,selection=null,conflicts=false,revision=0;
+  let grant=null,owner="",ticket=null,plan=null,selection=null,conflicts=false,revision=0,saved=false,pendingKeep=true;
   const el=id=>document.getElementById(id);
   const status=s=>el("outlookNotice").textContent=s;
   function clear(){
-    revision++;grant=null;owner="";ticket=null;plan=null;selection=null;conflicts=false;
+    revision++;grant=null;owner="";ticket=null;plan=null;selection=null;conflicts=false;saved=false;pendingKeep=true;
     if(el("outlookDialog").open)el("outlookDialog").close();
     el("outlookItems").replaceChildren();el("outlookLink").hidden=true;
     el("outlookLink").removeAttribute("href");
@@ -38,45 +38,60 @@ const outlookView=(()=>{
     revision++;plan=range;selection=focus;conflicts=onlyConflicts;ticket=null;
     el("outlookItems").replaceChildren();el("outlookLink").hidden=true;el("outlookAction").hidden=false;
     el("outlookAction").textContent="Connect Outlook";el("outlookAction").dataset.action="start";
-    el("outlookEnd").hidden=!grant;
+    el("outlookAction").disabled=false;el("outlookKeep").disabled=false;
+    el("outlookKeepWrap").hidden=false;el("outlookEnd").hidden=!grant&&!saved;
     if(!el("outlookDialog").open)el("outlookDialog").showModal();
     if(grant&&owner===activeId&&grant.until>Date.now())call("reuse");
-    else {grant=null;status("Allow read-only access to your Outlook calendar for this tab. No events can be changed here.");}
+    else {grant=null;call("saved");}
   }
   async function call(action){
     const rev=revision,account=activeId,auth=token;
     if(!account||!auth)return;
     const button=el("outlookAction");button.disabled=true;
     status(action==="start"?"Preparing Microsoft sign-in…":"Checking Outlook calendar…");
+    if(action==="start")pendingKeep=el("outlookKeep").checked;
     try{
       const res=await fetch(base+"/functions/v1/google-connection",{method:"POST",cache:"no-store",
         headers:{apikey:key,Authorization:"Bearer "+auth,"Content-Type":"application/json"},
-        body:JSON.stringify({service:"outlook-calendar",action,ticket,pass:grant?.pass,options:plan})});
+        body:JSON.stringify({service:"outlook-calendar",action,ticket,pass:grant?.pass,options:plan,keep:pendingKeep})});
       const data=await res.json();
       if(rev!==revision||account!==activeId)return;
       if(!res.ok)throw Error();
+      if(data.connectRequired){
+        saved=false;grant=null;ticket=null;
+        el("outlookKeepWrap").hidden=false;el("outlookKeep").disabled=false;
+        el("outlookEnd").hidden=true;button.hidden=false;button.dataset.action="start";button.textContent="Connect Outlook";
+        status("Connect Outlook once. Keep Outlook connected to load meetings across EazN sessions.");return;
+      }
       if(data.reconnect||data.unavailable){
-        grant=null;ticket=null;button.dataset.action="start";button.textContent="Connect Outlook";
+        saved=false;grant=null;ticket=null;button.dataset.action="start";button.textContent="Connect Outlook";
+        el("outlookKeepWrap").hidden=false;el("outlookKeep").disabled=false;
         status(data.unavailable?"Outlook is not configured.":"Outlook access expired. Connect again to continue.");return;
       }
       if(action==="start"&&data.url&&data.ticket){
         const url=new URL(data.url);
         if(url.origin!=="https://login.microsoftonline.com")throw Error();
         ticket=data.ticket;const link=el("outlookLink");link.href=url.href;link.hidden=false;
+        el("outlookKeep").disabled=true;
         button.dataset.action="authorize";button.textContent="Check connection";
         status("Continue to Microsoft and approve read-only calendar access, then check the connection.");return;
       }
       if(data.pending){status("Finish Microsoft sign-in first, then check the connection.");return}
       if(data.service!=="outlook-calendar"||!Array.isArray(data.items))throw Error();
+      saved=!!data.saved;
       if(data.pass){grant={pass:data.pass,until:data.until};owner=account;}
       ticket=null;el("outlookLink").hidden=true;el("outlookEnd").hidden=false;button.hidden=true;
+      el("outlookKeepWrap").hidden=true;
+      el("outlookEnd").textContent=saved?"Remove saved Outlook access":"End Outlook access in this tab";
       status("Outlook · "+data.email+" · "+(plan.label||scheduleView.labels[plan.period])+
         (data.more?" · More events available. Try a shorter range.":""));
       render(data.items,data.more);
     }catch{
       if(rev===revision){
-        status("Couldn’t read Outlook calendar. Connect again to retry.");button.hidden=false;
-        button.dataset.action="start";button.textContent="Connect Outlook";el("outlookLink").hidden=true;
+        status("Couldn’t read Outlook calendar. Try again.");button.hidden=false;
+        button.dataset.action=["saved","reuse"].includes(action)?action:"start";
+        button.textContent=["saved","reuse"].includes(action)?"Retry calendar":"Connect Outlook";el("outlookLink").hidden=true;
+        el("outlookKeepWrap").hidden=false;el("outlookKeep").disabled=false;
       }
     }finally{if(rev===revision)button.disabled=false;}
   }
@@ -103,12 +118,25 @@ const outlookView=(()=>{
   }
   function init(){
     el("outlookAction").onclick=()=>call(el("outlookAction").dataset.action);
-    el("outlookEnd").onclick=()=>{grant=null;owner="";ticket=null;revision++;el("outlookItems").replaceChildren();
+    el("outlookEnd").onclick=async()=>{
+      if(saved){
+        if(!confirm("Remove saved Outlook calendar access from EazN? You can reconnect later."))return;
+        const rev=++revision,account=activeId;
+        try{
+          const res=await fetch(base+"/functions/v1/google-connection",{method:"POST",cache:"no-store",
+            headers:{apikey:key,Authorization:"Bearer "+token,"Content-Type":"application/json"},
+            body:JSON.stringify({service:"outlook-calendar",action:"forget"})});
+          if(!res.ok||!(await res.json()).hasOwnProperty("saved"))throw Error();
+          if(rev!==revision||account!==activeId)return;
+        }catch{if(rev===revision)status("Couldn’t remove saved access. Try again.");return;}
+      }
+      saved=false;grant=null;owner="";ticket=null;revision++;el("outlookItems").replaceChildren();
       el("outlookLink").hidden=true;el("outlookAction").hidden=false;el("outlookAction").dataset.action="start";
-      el("outlookAction").textContent="Connect Outlook";el("outlookEnd").hidden=true;status("Outlook access ended in this tab.");};
+      el("outlookAction").textContent="Connect Outlook";el("outlookEnd").hidden=true;
+      el("outlookKeepWrap").hidden=false;el("outlookKeep").disabled=false;status("Outlook access ended in EazN.");};
     el("outlookClose").onclick=()=>el("outlookDialog").close();
     el("outlookDialog").addEventListener("close",()=>{revision++;ticket=null;el("outlookLink").hidden=true;
-      el("outlookLink").removeAttribute("href");el("outlookItems").replaceChildren();});
+      el("outlookLink").removeAttribute("href");el("outlookItems").replaceChildren();el("outlookKeep").disabled=false;});
     el("outlookBrowse").onclick=()=>open(scheduleView.range("upcoming"));
   }
   return {route,clear,init};

@@ -311,3 +311,10 @@ html,body{min-height:100%;margin:0}
 #outlookItems li p{margin:5px 0 0}
 #outlookLink{color:var(--main);text-decoration:underline}
 #outlookKeep{display:inline-block;min-height:0;width:auto;margin:0 6px 0 0;padding:0;vertical-align:middle}
+@media(max-width:520px){.scene h1 br{display:block}.scene h1 em:before{content:none}}
+.dark #status:not(:empty){background:#25434b;color:#eef9f8;border:1px solid #48666d}
+#calendarResults{width:min(1120px,96vw);max-width:96vw;max-height:92dvh;overflow:auto}
+#calendarRows{list-style:none;padding:0;display:grid;gap:12px}
+#calendarRows li{padding:18px 22px;border:1px solid var(--line);border-radius:14px;overflow-wrap:anywhere}
+#calendarRows li p{margin:6px 0 0;white-space:pre-wrap}
+#calendarConnections{display:flex;gap:8px;flex-wrap:wrap}

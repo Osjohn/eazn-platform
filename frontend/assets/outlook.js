@@ -139,5 +139,5 @@ const outlookView=(()=>{
       el("outlookLink").removeAttribute("href");el("outlookItems").replaceChildren();el("outlookKeep").disabled=false;});
     el("outlookBrowse").onclick=()=>open(scheduleView.range("upcoming"));
   }
-  return {route,clear,init};
+  return {route,clear,init,open};
 })();

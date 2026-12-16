@@ -13,7 +13,7 @@
   <script>
     try {document.documentElement.classList.toggle("dark",localStorage.getItem("eazn-theme")==="dark")} catch {}
   </script>
-  <link rel="stylesheet" href="./assets/workspace.css?v=23">
+  <link rel="stylesheet" href="./assets/workspace.css?v=25">
   <link rel="icon" href="./assets/mark.svg">
   <body>
   <section id="login">
@@ -184,8 +184,30 @@
       <button id="editDraft">Back to editing</button>
     </section>
   </dialog>
-  <script src="./assets/schedule.js?v=21"></script>
-  <script src="./assets/inbox.js"></script>
+  <dialog id="outlookDialog" class="outlookDialog">
+    <section>
+      <div class="row"><h2>Outlook calendar</h2><button type="button" id="outlookClose">Close</button></div>
+      <p id="outlookNotice" role="status"></p>
+      <p id="outlookKeepWrap"><label><input id="outlookKeep" type="checkbox" checked> Keep Outlook connected</label><br> EazN will securely save read-only access for future signed-in sessions. You can remove it anytime.</p>
+      <p><a id="outlookLink" target="_blank" rel="noopener noreferrer" hidden>Continue to Microsoft</a></p>
+      <button type="button" class="primary" id="outlookAction" data-action="start">Connect Outlook</button>
+      <button type="button" id="outlookEnd" hidden>End Outlook access in this tab</button>
+      <div id="outlookItems" aria-live="polite"></div>
+    </section>
+  </dialog>
+  <dialog id="calendarResults" class="outlookDialog">
+    <section>
+      <div class="row"><h2>Calendar results</h2><button type="button" id="calendarResultsClose">Close</button></div>
+      <p id="calendarResultStatus" role="status"></p>
+      <div id="calendarConnections"></div>
+      <ul id="calendarRows" aria-live="polite"></ul>
+    </section>
+  </dialog>
+  <script src="./assets/schedule.js?v=25"></script>
+  <script src="./assets/calendar-query.js?v=25"></script>
+  <script src="./assets/calendar-results.js?v=25"></script>
+  <script src="./assets/outlook.js?v=25"></script>
+  <script src="./assets/senders.js"></script>
   <script src="./assets/drafts.js?v=20"></script>
   <div id="status" role="status"></div>
   <script src="./assets/ui.min.js"></script>
@@ -243,7 +265,7 @@
       if (token) timer = setTimeout(() => refresh().catch(retry), 1800);
     }
     function clearSession() {
-      calendarSave.clear();outlookView.clear();endGmail();resetConnections();
+      calendarSave.clear();outlookView.clear();calendarResults.close();endGmail();resetConnections();
       seq++;
       active=null;
       activeId="";
@@ -922,12 +944,15 @@
     $("send").onsubmit = act(async () => {
       const prompt = $("message").value.trim();
       if (!prompt || !thread || $("queue").disabled) return;
-      if(outlookView.route(prompt)){resetMessage();closeMobile();return;}
       const draftPlan=scheduleView.eventDraft(prompt);
       if(draftPlan){
         closeMobile();openDraft("event","",draftPlan);
         resetMessage();return;
       }
+      const query=calendarQuery.parse(prompt);
+      if(query?.error)return tell(query.error);
+      if(query){resetMessage();closeMobile();calendarResults.open(query);return;}
+      if(outlookView.route(prompt)){resetMessage();closeMobile();return;}
       const selection=scheduleView.focus(prompt);
       if(selection?.error)return tell(selection.error);
       const period=selection?.period||scheduleView.parse(prompt);
@@ -1149,7 +1174,7 @@
         })
       }
     }
-    outlookView.init();icons();
+    outlookView.init();calendarResults.init();icons();
 
     $("settings").addEventListener("close",()=>{$("change").reset();$("passwordSettings").open=false});
     window.addEventListener("pagehide", clearSession);

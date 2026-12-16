@@ -25,7 +25,8 @@ globalThis.fetch=async(url,opt={})=>{
   assert.equal(u.pathname,'/v1.0/me/calendarView');
   assert.equal(opt.method||'GET','GET');assert.equal(opt.headers.Prefer,'outlook.timezone="UTC"');
   assert.ok(u.searchParams.has('startDateTime'));reads++;
-  return json({value:[{subject:'Meeting',start:{dateTime:'2026-12-17T10:00:00.0000000',timeZone:'UTC'},end:{dateTime:'2026-12-17T11:00:00.0000000',timeZone:'UTC'},showAs:'busy'}]});
+  return json({value:[{subject:'Meeting',start:{dateTime:'2026-12-17T10:00:00.0000000',timeZone:'UTC'},end:{dateTime:'2026-12-17T11:00:00.0000000',timeZone:'UTC'},showAs:'busy',
+    ...(u.searchParams.get('$select').includes('attendees')?{attendees:[{emailAddress:{name:'David',address:'david@example.org'}}]}:{})}]});
  }
  const table=u.pathname.endsWith('eazn_outlook_connections')?savedRows:u.pathname.endsWith('_links')?[]:rows;
  const matches=table.filter(r=>[...u.searchParams].every(([k,v])=>k==='select'||(v.startsWith('eq.')?r[k]===v.slice(3):v==='is.null'?!r[k]:v==='not.is.null'?!!r[k]:v.startsWith('gt.')?r[k]>v.slice(3):r[k]<=v.slice(4))));
@@ -87,6 +88,8 @@ assert.equal((await call({action:'saved',options},'two','other')).connectRequire
 const previous=savedRows[0].sealed_refresh;
 const reused=await call({action:'saved',options},'one','new-session');
 assert.equal(reused.saved,true);assert.equal(reused.items[0].title,'Meeting');
+const withPerson=await call({action:'saved',options:{...options,includeAttendees:true}},'one','new-session');
+assert.ok(withPerson.items[0].attendees[0].includes('David'));
 assert.notEqual(savedRows[0].sealed_refresh,previous);
 assert.ok(!JSON.stringify(reused).includes('rotated-secret'));
 invalid=true;

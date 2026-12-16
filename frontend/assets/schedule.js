@@ -121,17 +121,19 @@ const scheduleView=(()=>{
       single:/\b(meeting|appointment|event|booking|call)\b/.test(input.toLowerCase())};
   }
   function select(items,q,plan,more,now=Date.now()){
-    const when=({today:'today',tomorrow:'tomorrow',week:'this week',next:'next week',upcoming:'in the next seven days'})[plan.period]||plan.label;
+    const when=plan.label||({today:'today',tomorrow:'tomorrow',week:'this week',next:'next week',upcoming:'in the next seven days'})[plan.period];
     const none=answer=>({items:[],answer});
     if(more)return none("I couldn’t check the full schedule. Try a shorter date range.");
-    const start=e=>Date.parse(e.start?.dateTime), duration=e=>Date.parse(e.end?.dateTime)-start(e);
+    const point=p=>Date.parse(p?.dateTime||(p?.date?p.date+'T00:00:00':''));
+    const start=e=>point(e.start), duration=e=>point(e.end)-start(e);
     const conflicts=q.conflicts?summarize(items,plan).overlaps:null;
     const matches=items.filter(e=>{
       const t=start(e),d=new Date(t),m=d.getHours()*60+d.getMinutes();
       if(!(t>=plan.from&&t<plan.to&&duration(e)>0)||q.order==='next'&&t<now)return false;
       if(conflicts&&!conflicts.has(e))return false;
       if(q.name&&!String(e.title).toLowerCase().includes(q.name))return false;
-      if(q.part&&q.part!==(m<720?'morning':m<1020?'afternoon':'evening'))return false;
+      if(q.person&&!(e.attendees||[]).some(a=>String(a).toLowerCase().includes(q.person)))return false;
+      if(q.part&&(e.allDay||e.start?.date||q.part!==(m<720?'morning':m<1020?'afternoon':'evening')))return false;
       if(!q.clock)return true;
       const {op,from,to}=q.clock;
       return {at:m===from,before:m<from,after:m>from,from:m>=from,by:m<=from,between:m>=from&&m<to}[op];

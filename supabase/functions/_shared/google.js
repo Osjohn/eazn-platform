@@ -20,9 +20,9 @@ const bytes=s=>new TextEncoder().encode(s);
 async function outlookPreview(token,options={}){
  const now=Date.now(),{from=now,to=now+7*86400000}=options||{};
  if(!Number.isSafeInteger(from)||!Number.isSafeInteger(to)||from>=to||
-    from<now-8*86400000||to>now+15*86400000||to-from>8*86400000)throw Error('Invalid calendar range');
+    from<now-366*86400000||to>now+366*86400000||to-from>8*86400000)throw Error('Invalid calendar range');
  const params=new URLSearchParams({startDateTime:new Date(from).toISOString(),endDateTime:new Date(to).toISOString(),
-  '$top':'50','$orderby':'start/dateTime','$select':'subject,start,end,isAllDay,showAs,isCancelled'});
+  '$top':'50','$orderby':'start/dateTime','$select':'subject,start,end,isAllDay,showAs,isCancelled'+(options.includeAttendees===true?',attendees':'')});
  const res=await http('https://graph.microsoft.com/v1.0/me/calendarView?'+params,{
   headers:{Authorization:'Bearer '+token,Prefer:'outlook.timezone="UTC"'}});
  if(!res.ok)throw Object.assign(Error('Outlook read failed'),{status:res.status});
@@ -35,9 +35,10 @@ async function outlookPreview(token,options={}){
   return {dateTime:new Date(t).toISOString()};
  };
  const items=data.value.filter(e=>!e.isCancelled).slice(0,50).map(e=>({
-  title:e.subject||'Busy',start:stamp(e.start),end:stamp(e.end),free:e.showAs==='free',allDay:!!e.isAllDay
+  title:e.subject||'Busy',start:stamp(e.start),end:stamp(e.end),free:e.showAs==='free',allDay:!!e.isAllDay,
+  ...(options.includeAttendees===true?{attendees:(e.attendees||[]).slice(0,50).map(a=>[a.emailAddress?.name,a.emailAddress?.address].filter(Boolean).join(' ')),attendeesIncomplete:(e.attendees||[]).length>50}:{})
  }));
- return {items,more:!!data['@odata.nextLink']};
+ return {items,more:!!data['@odata.nextLink']||items.some(e=>e.attendeesIncomplete)};
 }
 async function protect(secret,row,value,open=false){
  const key=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',bytes('eazn-preview-v1:'+secret)),'AES-GCM',false,['encrypt','decrypt']);
@@ -90,14 +91,16 @@ async function preview(service,token,options={}){
  const now=Date.now(), ranged=!!options?.period;
  const from=ranged?options.from:now,to=ranged?options.to:now+7*86400000;
  if(!Number.isSafeInteger(from)||!Number.isSafeInteger(to)||from>=to||
-    from<now-8*86400000||to>now+15*86400000||to-from>8*86400000)throw Error('Invalid calendar range');
+    from<now-366*86400000||to>now+366*86400000||to-from>8*86400000)throw Error('Invalid calendar range');
  const limit=ranged?50:5;
  const params=new URLSearchParams({timeMin:new Date(from).toISOString(),timeMax:new Date(to).toISOString(),
-    singleEvents:'true',orderBy:'startTime',maxResults:String(limit),fields:'nextPageToken,summary,items(summary,start,end,transparency,status)'});
+    singleEvents:'true',orderBy:'startTime',maxResults:String(limit),fields:'nextPageToken,summary,items(summary,start,end,transparency,status'+(options.includeAttendees===true?',attendeesOmitted,attendees(displayName,email)':'')+')'});
+  if(options.includeAttendees===true)params.set('maxAttendees','50');
  const result=await get('https://www.googleapis.com/calendar/v3/calendars/primary/events?'+params);
  const items=(result.items||[]).filter(e=>e.status!=='cancelled').slice(0,limit)
-   .map(e=>({title:e.summary||'Busy',start:e.start,end:e.end,free:e.transparency==='transparent'}));
- return {items,more:!!result.nextPageToken};
+   .map(e=>({title:e.summary||'Busy',start:e.start,end:e.end,free:e.transparency==='transparent',
+    ...(options.includeAttendees===true?{attendees:(e.attendees||[]).slice(0,50).map(a=>[a.displayName,a.email].filter(Boolean).join(' ')),attendeesIncomplete:!!e.attendeesOmitted}:{})}));
+  return {items,more:!!result.nextPageToken||items.some(e=>e.attendeesIncomplete)};
 }
 
 export function createGoogle(env){

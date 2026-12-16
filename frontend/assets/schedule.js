@@ -121,7 +121,7 @@ const scheduleView=(()=>{
       single:/\b(meeting|appointment|event|booking|call)\b/.test(input.toLowerCase())};
   }
   function select(items,q,plan,more,now=Date.now()){
-    const when=({today:'today',tomorrow:'tomorrow',week:'this week',next:'next week',upcoming:'in the next seven days'})[plan.period];
+    const when=({today:'today',tomorrow:'tomorrow',week:'this week',next:'next week',upcoming:'in the next seven days'})[plan.period]||plan.label;
     const none=answer=>({items:[],answer});
     if(more)return none("I couldn’t check the full schedule. Try a shorter date range.");
     const start=e=>Date.parse(e.start?.dateTime), duration=e=>Date.parse(e.end?.dateTime)-start(e);
@@ -198,7 +198,7 @@ const scheduleView=(()=>{
     const overlaps=new Set(),slots=[];
     let allDay=0,total=0,until=0;
     for(const e of items){
-      if(e.start?.date){allDay++;continue}
+      if(e.start?.date||e.allDay){allDay++;continue}
       if(e.free)continue;
       const from=Math.max(Date.parse(e.start?.dateTime),plan.from);
       const to=Math.min(Date.parse(e.end?.dateTime),plan.to);

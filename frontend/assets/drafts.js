@@ -118,7 +118,7 @@ const openDraft = (() => {
   const stamp = date => date.toISOString().replace(/[-:]/g,'').replace(/\.000Z$/,'Z');
   const local = date => new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
 
-  let email, approvedURL, replyTo="",replyProof="",followUpEdited=false;
+  let email, approvedURL, replyTo="",replyProof="",followUpEdited=false,onReplySent;
   const conference=el('draftConference'),joinField=el('draftJoinUrl'),calendar=el('draftProvider');
   function updateConference(preferred=conference.value){
     const google=calendar.value==='google';
@@ -143,7 +143,7 @@ const openDraft = (() => {
     for (const id of ['previewSubject','previewTarget','previewBody']) el(id).textContent='';
     el('draftHint').textContent = 'Edit the details here. Nothing is sent or scheduled.';
   }
-  dialog.addEventListener('close',()=>{replyTo='';replyProof='';followUpEdited=false;form.reset();for(const field of form.elements)field.setCustomValidity?.('');edit()});
+  dialog.addEventListener('close',()=>{replyTo='';replyProof='';followUpEdited=false;onReplySent=null;form.reset();for(const field of form.elements)field.setCustomValidity?.('');edit()});
   el('editDraft').onclick = edit;
   form.oninput = e => {
     e.target.setCustomValidity?.('');
@@ -185,7 +185,7 @@ const openDraft = (() => {
     preview.hidden=false;
     if(email){
       el('handoff').hidden=true;
-      mailActions.show(google,{to:to.value.trim(),subject:title,body:text,replyTo,replyProof,followUp:!!replyTo&&el('draftFollowUp').checked});
+      mailActions.show(google,{to:to.value.trim(),subject:title,body:text,replyTo,replyProof,followUp:!!replyTo&&el('draftFollowUp').checked},onReplySent);
     }else{
       const choice=conference.value,join=choice==='external'?safeCallLink(joinField.value):'';
       el('previewTarget').textContent+=' · '+({none:'No call link',meet:'Google Meet',teams:'Microsoft Teams',external:'Existing call link'})[choice];
@@ -202,7 +202,7 @@ const openDraft = (() => {
   };
   return (kind,text,plan)=>{
     email=kind==='email';
-    replyTo=email?plan?.replyTo||'':'';replyProof=replyTo?plan.replyProof:'';followUpEdited=false;
+    replyTo=email?plan?.replyTo||'':'';replyProof=replyTo?plan.replyProof:'';followUpEdited=false;onReplySent=replyTo?plan?.onSent:null;
     edit();
     el('draftHeading').textContent=email?'Draft email':'Plan event';
     el('draftLabel').textContent=email?'Subject':'Event title';

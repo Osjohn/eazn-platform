@@ -64,18 +64,42 @@ const mailAssistance = (() => {
     if (!recipient || !message.messageId || !message.replyProof || !title || subject.length>160) return null;
     return {provider:"google",to:recipient,subject,replyTo:message.messageId,replyProof:message.replyProof};
   }
+  function recipientLabel(value) {
+    return senderName(value)||address(value)||"the sender";
+  }
   function decorate(item, message) {
     const suggested=classify(message);
     const plan=suggested&&replyPlan(message,suggested.recipient);
-    if(!plan)return;
+    if(!plan&&!message.replyState)return;
     const label=document.createElement("p");
     label.className="replySuggestion";
-    label.textContent="May need a reply · "+suggested.reason;
+    label.textContent=message.replyState==="awaiting"?"Awaiting reply from "+recipientLabel(message.replyRecipient||message.from):
+      message.replyState==="sent"?"Reply sent": "May need a reply · "+suggested.reason;
     const button=document.createElement("button");
     button.type="button";
-    button.textContent="Review suggested reply";
-    button.onclick=()=>openDraft("email",suggested.body,plan);
+    button.textContent=message.replyState?"Reply reviewed and sent":"Review suggested reply";
+    button.disabled=!!message.replyState;
+    if(!message.replyState)button.onclick=()=>{
+      button.textContent="Continue reviewing reply";
+      plan.onSent=result=>{
+        message.replyState=result.followUpScheduled?"awaiting":"sent";
+        message.replyRecipient=message.from;
+        button.textContent="Reply reviewed and sent";button.disabled=true;
+        label.textContent=result.followUpScheduled?"Awaiting reply from "+recipientLabel(message.from):"Reply sent";
+      };
+      openDraft("email",suggested.body,plan);
+    };
     item.append(label,button);
+  }
+  function awaitingPanel(messages) {
+    if(!messages?.length)return null;
+    const section=document.createElement("section"),heading=document.createElement("h3");
+    section.className="mailFollowUps";heading.textContent="Awaiting replies";section.append(heading);
+    for(const message of messages){
+      const row=resultsWorkspace.row("Awaiting reply from "+recipientLabel(message.to),message.title,"Gmail");
+      section.append(row);
+    }
+    return section;
   }
   function duePanel(followUps) {
     const section=document.createElement("section");
@@ -89,8 +113,15 @@ const mailAssistance = (() => {
       const row=resultsWorkspace.row(message.title,recipient,"Gmail");
       const button=document.createElement("button");
       button.type="button";
+      const state=document.createElement("p");
+      state.textContent="Awaiting reply from "+recipientLabel(message.to);
       button.textContent="Review follow-up";
+      plan.onSent=result=>{
+        button.textContent="Reply reviewed and sent";button.disabled=true;
+        state.textContent=result.followUpScheduled?"Awaiting reply from "+recipientLabel(message.to):"Follow-up sent";
+      };
       button.onclick=()=>openDraft("email","Hi"+(senderName(message.to)?" "+senderName(message.to):"")+",\n\nI’m following up on my previous email. Were you able to complete the steps we discussed? Please let me know if you have any questions or need more time.\n\nBest,",plan);
+      row.append(state);
       row.append(button);section.append(row);
     }
     return section.childElementCount>1?section:null;
@@ -159,6 +190,6 @@ const mailAssistance = (() => {
       finally{if(current())button.disabled=false;}
     };
   }
-  return {classify,requestsAction,decorate,duePanel,geminiReview};
+  return {classify,requestsAction,decorate,duePanel,awaitingPanel,geminiReview};
 
 })();

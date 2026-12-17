@@ -1,4 +1,8 @@
-.noticeBell{position:relative}
+#noticeBell{position:relative;color:var(--ink,#142e30);background:var(--surface,#fff);border:1px solid var(--line,#dce4e0)}
+#noticeBell .bellGlyph{display:block;width:21px;height:21px;stroke:currentColor;fill:none;opacity:1}
+.dark #noticeBell{color:#ecf5f1;background:#19292c;border-color:#40565a}
+#noticeBell:hover{background:var(--tint,#e0f1eb)}
+
 #noticeBadge{position:absolute;top:-4px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:12px;background:#b84236;color:#fff;font:700 10px/17px system-ui;text-align:center}
 #noticeDialog{width:min(440px,calc(100vw - 28px));max-height:85vh;overflow:auto}
 .noticeHead,.noticeActions{display:flex;align-items:center;justify-content:space-between;gap:10px}

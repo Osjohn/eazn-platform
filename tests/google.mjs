@@ -36,7 +36,7 @@ globalThis.fetch=async (url,options)=>{
    return json({messages:[{id:'example'}]});
   }
   if(u.pathname.endsWith('/messages/example')){
-   assert.equal(u.searchParams.get('format'),'metadata');
+   assert.equal(u.searchParams.get('format'),'full');
    return json({snippet:'Preview',payload:{headers:[{name:'Subject',value:'Test'}]}});
   }
   assert.ok(u.pathname.endsWith('/primary/events'));

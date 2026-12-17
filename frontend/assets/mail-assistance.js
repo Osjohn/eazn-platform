@@ -20,40 +20,74 @@ const mailAssistance = (() => {
     if(!/^[\p{L}\p{M} .’'-]{1,70}$/u.test(name)||name.split(/\s+/).length>5)return "";
     return name.split(/\s+/)[0].replace(/\.$/,"");
   }
-  function topicOf(subject,text) {
-    let topic=String(subject).replace(/^(?:(?:re|fw|fwd):\s*)+/i,"")
-      .replace(/^(?:(?:please\s+)?(?:review(?: of)?|request for|question about|inquiry about|update on|follow[- ]up on)\s+)+/i,"")
-      .replace(/^(?:the|a|an)\s+/i,"").replace(/[.!?:]+$/,"").trim();
-    if(!topic||/^(?:no subject|hello|hi|question|inquiry|request|update|test|fyi|re)$/i.test(topic)){
-      topic=String(text).match(/\b(?:please|could you|can you|would you)\s+(?:review|check|approve|confirm|provide|send|share)\s+(?:the\s+|our\s+|my\s+)?([\p{L}\p{M}0-9][\p{L}\p{M}0-9 -]{2,65}?)(?=[.!?,\n]|$)/iu)?.[1]||"";
+  // Use the current message body only. Subjects often contain test IDs or thread labels.
+  function cleanPhrase(value) {
+    let phrase=String(value||"").trim()
+      .replace(/^(?:(?:of|the|my|our|your|this|these|a|an|new|attached)\s+)+/i,"")
+      .split(/\s+(?:and|but|because|which|that|is|are|was|were|has|have|needs?|requires?|you|I|we|yesterday|today|tomorrow|for (?:your |a )?(?:review|approval|checking)|by|before|please)\b/i)[0]
+      .replace(/[,:;.!?]+$/,"").trim();
+    if(phrase.length>75||phrase.split(/\s+/).length>8||
+       !/^[\p{L}\p{M}\d][\p{L}\p{M}\d '’&/-]*$/u.test(phrase)||
+       /^(?:it|this|that|these|those|them|you|me|your message|the details|information|something|anything|best|regards|thanks|thank you)$/i.test(phrase))return "";
+    return phrase[0].toLocaleLowerCase()+phrase.slice(1);
+  }
+  function topicOf(text) {
+    const patterns=[
+      /\b(?:review|check|approve|assess|verify|examine|look (?:at|over)|sign off on)\s+([^.!?,;\n]{2,90})/iu,
+      /\b(?:regarding|concerning|about|an update on|follow(?:ing)? up on)\s+([^.!?,;\n]{2,90})/iu,
+      /\b(?:send|share|provide|confirm|submit|complete)\s+([^.!?,;\n]{2,90})/iu,
+      /\b(?:the|my|our|your)\s+([\p{L}\p{M}\d][\p{L}\p{M}\d '’/-]{2,60}?)\s+(?:is|are|was|were|has|needs?|requires?|arrived|stopped)\b/iu
+    ];
+    for(const pattern of patterns){
+      const phrase=cleanPhrase(text.match(pattern)?.[1]);
+      if(phrase)return phrase;
     }
-    if(!topic||topic.length>75||!/^[\p{L}\p{M}0-9 &'’()/.-]+$/u.test(topic)||/https?:|@/i.test(topic))return "";
-    return topic[0].toLocaleLowerCase()+topic.slice(1);
+    return cleanPhrase(text.match(/\b(?:procurement|purchase|sales|delivery|shipping|payment|account|budget|project|product|customer|invoice|contract|refund|replacement)\s+(?:orders?|requests?|plans?|reports?|details|issues?|status|invoices?|agreements?|forms?|payments?)\b/iu)?.[0]);
+  }
+  function productOf(text) {
+    const patterns=[
+      /\b(?:issue|problem|complaint|complain(?:ing)?|fault|disappointed|unhappy|dissatisfied)\s+(?:with|about|regarding)\s+([^.!?,;\n]{2,80})/iu,
+      /\b(?:my|the|your|our)\s+([\p{L}\p{M}\d][\p{L}\p{M}\d '’/-]{1,55}?)\s+(?:is|was|arrived|came|stopped|keeps|doesn['’]t|does not|has been)\b/iu,
+      /\b(?:received|bought|ordered|purchased)\s+([^.!?,;\n]{2,65})/iu
+    ];
+    for(const pattern of patterns){
+      const phrase=cleanPhrase(text.match(pattern)?.[1]);
+      if(phrase&&!/^(?:order|item|product|package|delivery|experience|it|this)$/i.test(phrase))return phrase;
+    }
+    return "";
   }
   function classify(message) {
-    const recipient = address(message.from);
-    if (!recipient || /(?:^|[._-])(?:no[._-]?reply|do[._-]?not[._-]?reply|mailer[._-]?daemon)(?:[._-]|@)/i.test(recipient)) return null;
-    const text = message.text || message.summary || "";
-    const current = text.split(/(?:\bOn .{1,100} wrote:|\bOriginal Message\b|^>)/im)[0];
-    const subject = message.title || "";
-    if (/\b(?:verification code|password reset|order shipped|out of office|newsletter|automatic reply|unsubscribe)\b/i.test(subject)) return null;
-    if (/\b(?:(?:please|kindly) (?:let me know|confirm|respond|reply|send|share|provide|advise|review|check|approve|assess)|(?:can|could|would) you\b|i(?:'d| would) like to know|let me know if|waiting for your (?:response|reply))\b/i.test(current) ||
-        /\b(?:request for|question about|inquir[yi]es?|review of|review requested)\b/i.test(subject) ||
-        /\b(?:what|where|when|how|why|is there|do you|are you|have you)\b[^?]{0,160}\?/i.test(current)) {
-      const greeting="Hi"+(senderName(message.from)?" "+senderName(message.from):"")+",";
-      const topic=topicOf(subject,current);
-      const draft=(paragraph)=>greeting+"\n\n"+paragraph+"\n\nBest,";
-      if (/\b(?:price|pricing|quotation|quote|cost)\b/i.test(subject+" "+current))
-        return {recipient,reason:"Pricing inquiry",body:draft("Thanks for asking about "+(topic||"pricing")+". Could you share the scope and your target timeline so I can give you an accurate answer?")};
-      if (/\b(?:meeting|appointment|availability|schedule|time slot)\b/i.test(subject+" "+current))
-        return {recipient,reason:"Scheduling inquiry",body:draft("Thanks for reaching out"+(topic?" about "+topic:" about scheduling")+". Could you confirm your time zone and share a couple of times that suit you?")};
-      const review=/\b(?:review|check|approve|look (?:at|over))\b/i.test(subject+" "+current);
-      return {recipient,reason:"Question or request detected",body:draft(
-        (topic?"Thanks for your email about "+topic+".":"Thanks for your message.")+
-        (review?" I’ll review the details and get back to you with an update.":" I’ll look into this and get back to you.")
-      )};
+    const recipient=address(message.from);
+    if(!recipient||/(?:^|[._-])(?:no[._-]?reply|do[._-]?not[._-]?reply|mailer[._-]?daemon)(?:[._-]|@)/i.test(recipient))return null;
+    const text=message.bodyContext||message.text||message.summary||"";
+    const current=text.split(/(?:\bOn .{1,100} wrote:|\bOriginal Message\b|^>)/im)[0];
+    const subject=message.title||"";
+    if(/\b(?:verification code|password reset|newsletter|automatic reply|out of office|unsubscribe)\b/i.test(subject))return null;
+    const name=senderName(message.from),greeting="Hi"+(name?" "+name:"")+",";
+    const draft=paragraph=>greeting+"\n\n"+paragraph+"\n\nBest,";
+    const complaint=/\b(?:complain(?:ing)?|complaint (?:about|with)|(?:have|file|raise|make) (?:a |my |an )?complaint|disappointed|unhappy|dissatisfied|defective|faulty|broken|damaged|wrong (?:item|product|order)|not working|stopped working|does(?:n['’]t| not) work|poor quality|missing (?:item|product|parts?))\b/i.test(current);
+    if(complaint){
+      const product=productOf(current);
+      const apology=product?"I’m sorry to hear about the issue with your "+product+".":"I’m sorry about the experience you’ve described.";
+      const hasOrder=/\b(?:order|receipt|reference)\s*(?:number|no\.?|#|:)\s*[:#]?\s*[a-z0-9-]+/i.test(current);
+      const damaged=/\b(?:defective|faulty|broken|damaged|wrong (?:item|product|order)|not working|stopped working)\b/i.test(current);
+      const next=hasOrder?(damaged?"I’ll check the available replacement or refund options and get back to you.":
+        "I’ll review the details and check the available options for resolving this."):
+        "Could you share your order number so I can "+(damaged?"check the available replacement or refund options?":"review the details and find the best way to resolve this?");
+      return {recipient,reason:"Customer complaint",body:draft(apology+" I understand how frustrating that can be. "+next)};
     }
-    return null;
+    if(!(/\b(?:(?:please|kindly) (?:let me know|confirm|respond|reply|send|share|provide|advise|review|check|approve|assess)|(?:can|could|would) you\b|i(?:'d| would) like to know|let me know if|waiting for your (?:response|reply))\b/i.test(current)||
+      /\b(?:what|where|when|how|why|is there|do you|are you|have you)\b[^?]{0,160}\?/i.test(current)))return null;
+    const topic=topicOf(current);
+    if(/\b(?:price|pricing|quotation|quote|cost)\b/i.test(current))
+      return {recipient,reason:"Pricing inquiry",body:draft("Thanks for asking about "+(topic||"pricing")+". I’ll review the details and get back to you with an accurate answer.")};
+    if(/\b(?:availability|time slot|schedule (?:a|the|our)|arrange (?:a|the) meeting)\b/i.test(current))
+      return {recipient,reason:"Scheduling inquiry",body:draft("Thanks for reaching out"+(topic?" about "+topic:" about scheduling")+". Could you share a couple of times that suit you and your time zone?")};
+    const review=/\b(?:review|check|approve|assess|look (?:at|over))\b/i.test(current);
+    return {recipient,reason:review?"Review requested":"Question or request detected",body:draft(
+      (topic?"Thanks for your message about "+topic+".":"Thanks for explaining the situation.")+
+      (review?" I’ll review the details and get back to you with an update.":" I’ll look into this and get back to you.")
+    )};
   }
   function requestsAction(body) {
     return /(?:^|[.!?\n]\s*|[,;]\s*)\s*(?:please\s+(?:confirm|send|submit|complete|review|share|upload|return|provide|check|let (?:me|us) know)|(?:can|could|would) you\s+(?:confirm|send|submit|complete|review|share|upload|return|provide|check|let (?:me|us) know)|let (?:me|us) know (?:once|when|if))/i.test(body);

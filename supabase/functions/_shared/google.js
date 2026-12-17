@@ -97,8 +97,8 @@ async function protect(secret,row,value,open=false){
  const data=await crypto.subtle.encrypt(params,key,bytes(value));
  return btoa(String.fromCharCode(...iv,...new Uint8Array(data)));
 }
-// Build a local, extractive summary. Message text stays inside this function.
-export function summarizeMail(payload,snippet=''){
+// Extract bounded message text without fetching attachments or following links.
+export function mailBody(payload,snippet=''){
  const plain=[],html=[];
  function visit(part,depth=0){
   if(!part||depth>8||part.filename||part.body?.attachmentId)return;
@@ -123,6 +123,11 @@ export function summarizeMail(payload,snippet=''){
  body=body.split(/\n/).filter(line=>!/^\s*>/.test(line)).join('\n')
   .split(/\n(?:On .{0,180} wrote:|From:|-----Original Message-----)/i)[0]
   .replace(/https?:\/\/\S+/gi,' ').replace(/\r/g,'');
+ return body.trim();
+}
+// Build a local, extractive summary.
+export function summarizeMail(payload,snippet=''){
+ const body=mailBody(payload,snippet);
  const lines=body.split(/\n+/).map(s=>s.trim()).filter(Boolean);
  const useful=lines.filter(s=>!(/^(?:hi|hello|hey|dear)(?:\s+[\p{L} .'-]{1,45})?[,!]?$/iu.test(s)) &&
   !/^(?:best(?: regards)?|kind regards|regards|thanks|thank you|cheers|unsubscribe|manage preferences)[,! .]*$/i.test(s) &&
@@ -169,11 +174,12 @@ async function preview(service,token,options={}){
   for(let i=0;i<ids.length;i+=5){
    items.push(...await Promise.all(ids.slice(i,i+5).map(async ({id,threadId})=>{
     const summarize=options.summary===true;
-    const query=summarize?'?format=full&fields=snippet,internalDate,labelIds,payload':'?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Message-ID&metadataHeaders=References&fields=snippet,internalDate,labelIds,payload(headers)';
+    const query='?format=full&fields=snippet,internalDate,labelIds,payload';
     const m=await get(base+'/'+encodeURIComponent(id)+query);
     const header=name=>m.payload?.headers?.find(h=>h.name.toLowerCase()===name)?.value||'';
     return {id:threadId||id,messageId:id,replyMeta:{threadId,messageId:header('message-id'),references:header('references')},title:header('subject')||'(No subject)',from:header('from'),
-     text:summarize?'':(m.snippet||''),...(summarize?{summary:summarizeMail(m.payload,m.snippet||'')}:{}),
+     text:summarize?'':(m.snippet||''),bodyContext:mailBody(m.payload,m.snippet||'').slice(0,4000),
+     ...(summarize?{summary:summarizeMail(m.payload,m.snippet||'')}:{}),
      date:m.internalDate,unread:m.labelIds?.includes('UNREAD')||false};
    })));
   }

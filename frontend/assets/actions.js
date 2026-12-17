@@ -19,14 +19,25 @@ const actionLinks=(()=>{
       if(!alive())return;
       const grant=grants.get(service);
       if(grant?.owner===owner&&grant.until>Date.now()){
-        ui.link.hidden=true;ui.next.hidden=true;await ready(grant.pass);return;
+        ui.link.hidden=true;ui.next.hidden=true;if(ui.keep)ui.keep.hidden=true;await ready(grant.pass);return;
       }
-      ui.link.hidden=true;ui.next.hidden=false;ui.next.textContent='Connect '+provider;
-      ui.status.textContent='Approve '+provider+' access for this action. Nothing has been saved, sent or cancelled.';
+      if(service==='google-mail'){
+        ui.status.textContent='Checking saved Gmail sending access…';
+        const saved=await request(service,'saved');
+        if(!alive())return;
+        if(saved.pass&&saved.until>Date.now()){
+          grants.set(service,{pass:saved.pass,until:saved.until,owner});
+          ui.link.hidden=true;ui.next.hidden=true;if(ui.keep)ui.keep.hidden=true;
+          await ready(saved.pass);return;
+        }
+      }
+      ui.link.hidden=true;ui.next.hidden=false;ui.next.textContent=service==='google-mail'?'Enable Gmail sending':'Connect '+provider;
+      if(ui.keep)ui.keep.hidden=service!=='google-mail';
+      ui.status.textContent=service==='google-mail'?'Google requires permission to send Gmail. Choose whether to keep access below. Nothing has been sent.':'Approve '+provider+' access for this action. Nothing has been saved, sent or cancelled.';
       ui.next.onclick=async()=>{
         ui.next.disabled=true;
         try{
-          const r=await request(service,'start');
+          const r=await request(service,'start',service==='google-mail'?{keep:!!ui.keep?.querySelector('input')?.checked}:{});
           if(!alive())return;
           if(r.linkRequired||r.unavailable){ui.status.textContent='Connect '+provider+' in Connected accounts first.';ui.next.hidden=true;return}
           const url=new URL(r.url),expected=provider==='Google'?'https://accounts.google.com':'https://login.microsoftonline.com';
@@ -40,9 +51,10 @@ const actionLinks=(()=>{
               const result=await request(service,'authorize',{ticket:r.ticket});
               if(!alive())return;
               if(result.pending){ui.status.textContent='Approval is not complete yet. Return after approving.';return}
+              if(result.reconnect){ui.status.textContent='Google did not provide reusable access. Go back to editing and try again.';ui.next.hidden=true;return}
               if(!result.pass||!(result.until>Date.now()))throw Error();
               grants.set(service,{pass:result.pass,until:result.until,owner});
-              ui.link.hidden=true;ui.link.removeAttribute('href');ui.next.hidden=true;
+              ui.link.hidden=true;ui.link.removeAttribute('href');ui.next.hidden=true;if(ui.keep)ui.keep.hidden=true;
               await ready(result.pass);
             }catch(e){if(alive())ui.status.textContent=e.message||'Could not verify access.'}
             finally{ui.next.disabled=false}
@@ -71,7 +83,7 @@ const mailActions=(()=>{
   function reset(){
     revision++;el('mailActions').hidden=true;el('mailActionLink').hidden=true;
     el('mailActionLink').removeAttribute('href');el('mailActionNext').hidden=true;
-    el('mailActionStatus').textContent='';el('saveMailDraft').hidden=false;el('sendMailDirect').hidden=false;
+    el('mailActionStatus').textContent='';el('mailKeepAccess').hidden=true;el('mailKeepGmail').checked=true;el('saveMailDraft').hidden=false;el('sendMailDirect').hidden=false;
   }
   function show(google,details){
     reset();
@@ -79,7 +91,7 @@ const mailActions=(()=>{
     el('mailActions').hidden=false;
     function choose(mode){
       const rev=++revision,requestId=crypto.randomUUID(),alive=()=>rev===revision&&owner===activeId&&view.open;
-      const ui={status:el('mailActionStatus'),link:el('mailActionLink'),next:el('mailActionNext'),alive};
+      const ui={status:el('mailActionStatus'),link:el('mailActionLink'),next:el('mailActionNext'),keep:el('mailKeepAccess'),alive};
       el('saveMailDraft').hidden=true;el('sendMailDirect').hidden=true;
       const options={...details,mode,requestId};
       actionLinks.ensure(service,ui,async pass=>{
@@ -231,3 +243,13 @@ const discardDraft=(()=>{
   };
   return {route};
 })();
+
+// Remove only the saved Gmail sending permission, leaving inbox access unchanged.
+document.getElementById('forgetGmailSending').onclick=async()=>{
+  if(!window.confirm('Remove saved Gmail sending access from EazN? Inbox access stays unchanged.'))return;
+  const status=document.getElementById('gmailSendingStatus');
+  try{
+    await actionLinks.request('google-mail','forget');actionLinks.clear();
+    status.textContent='Saved Gmail sending access removed.';
+  }catch{status.textContent='Could not remove saved sending access. Try again.';}
+};

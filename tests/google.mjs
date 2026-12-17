@@ -276,3 +276,47 @@ console.log('Tab-only Gmail reuse, session mismatch, tampering and expiry passed
  globalThis.fetch=prev;
  console.log('Provider identity, review binding, confirmation and repeat submission checks passed');
 }
+
+{
+ // Exercise the authenticated preview handler with synthetic provider and database responses.
+ const previousFetch=globalThis.fetch;
+ rows.length=0;links.length=0;offline=true;expired=false;verified=true;subject='google-user';
+ links.push({user_id:'one',subject:'google-user',email:'test@example.org',linked_at:'2026-12-15T12:00:00+00:00'});
+ const clock=Date.now(), dueAt=new Date(clock-1000).toISOString();
+ const sent={id:'sent-fixture',labelIds:['SENT'],internalDate:String(clock-3*86400000),
+  payload:{headers:[{name:'To',value:'recipient@example.org'},{name:'Subject',value:'Re: Proposal'},{name:'Message-ID',value:'<sent@example.org>'}]}};
+ let thread=[sent], patches=0;
+ const receipts=[{request_id:'fixture-request',follow_up_thread:'fixture-thread',follow_up_message:'sent-fixture',follow_up_due:dueAt}];
+ globalThis.fetch=async(url,opts={})=>{
+  const u=new URL(url);
+  if(u.pathname==='/rest/v1/eazn_action_receipts'){
+   assert.equal(u.searchParams.get('user_id'),'eq.one');
+   if(opts.method==='PATCH'){
+    patches++;assert.equal(JSON.parse(opts.body).follow_up_due,null);return Response.json([]);
+   }
+   assert.equal(u.searchParams.get('follow_up_subject'),'eq.google-user');
+   return Response.json(receipts);
+  }
+  if(u.hostname==='gmail.googleapis.com'&&u.pathname.endsWith('/threads/fixture-thread')){
+   assert.equal(opts.headers.Authorization,'Bearer fake');
+   return Response.json({messages:thread});
+  }
+  return previousFetch(url,opts);
+ };
+ const act=async(action,extra={})=>(await connection(new Request(base,{method:'POST',headers:{origin,authorization:'Bearer one'},body:JSON.stringify({service:'gmail',action,...extra})}))).json();
+ const {url,ticket}=await act('start',{keep:true});
+ const args=new URL(url).searchParams;granted=args.get('scope');
+ assert.equal((await callback(new Request(base+'?code=test&state='+args.get('state')))).status,200);
+ const initial=await act('read',{ticket,keep:true,reuse:true});
+ assert.equal(initial.followUps.length,1);
+ assert.ok(initial.followUps[0].replyProof);
+ assert.equal(initial.followUps[0].messageId,'sent-fixture');
+ thread=[sent,{id:'reply-fixture',labelIds:['INBOX'],internalDate:String(clock-1000)}];
+ const replied=await act('saved');
+ assert.deepEqual(replied.followUps,[]);assert.equal(patches,1);
+ thread=[{...sent,internalDate:'invalid'}];
+ const incomplete=await act('saved');
+ assert.deepEqual(incomplete.followUps,[]);assert.equal(patches,1);
+ globalThis.fetch=previousFetch;
+ console.log('Authenticated synthetic follow-up preview, reply closure and incomplete thread passed');
+}

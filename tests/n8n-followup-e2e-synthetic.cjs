@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict'),vm=require('node:vm');
+const flow=require('../workflows/eazn-followup-e2e-synthetic.json');
+const node=name=>flow.nodes.find(n=>n.name===name);
+const run=(name,input)=>vm.runInNewContext('(function(){'+node(name).parameters.jsCode+'})()',{$input:{first:()=>({json:input})}});
+assert.equal(flow.active,false);
+assert.ok(flow.nodes.every(n=>['n8n-nodes-base.manualTrigger','n8n-nodes-base.code'].includes(n.type)));
+const batch=run('Build synthetic correspondence',{})[0].json;
+const classified=run('Validate simulated intent',batch)[0].json;
+const results=run('Evaluate timing and reminder state',classified).map(r=>r.json);
+assert.equal(results.length,14);
+assert.ok(results.every(r=>r.passed));
+const bad={...batch,modelResults:batch.modelResults.map((r,i)=>i===0?{...r,intent:'send'}:r)};
+const badClass=run('Validate simulated intent',bad)[0].json;
+assert.equal(run('Evaluate timing and reminder state',badClass)[0].json.actual,'needs_review');
+const unknown={...batch,modelResults:[...batch.modelResults,{id:'unknown',intent:'followup'}]};
+assert.ok(run('Validate simulated intent',unknown)[0].json.cases.every(c=>c.message.followUpSuggested===null));
+console.log('14 end-to-end synthetic scenarios and invalid-intent checks passed.');

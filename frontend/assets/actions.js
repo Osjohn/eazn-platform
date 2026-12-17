@@ -85,7 +85,7 @@ const mailActions=(()=>{
     el('mailActionLink').removeAttribute('href');el('mailActionNext').hidden=true;
     el('mailActionStatus').textContent='';el('mailKeepAccess').hidden=true;el('mailKeepGmail').checked=true;el('saveMailDraft').hidden=false;el('sendMailDirect').hidden=false;
   }
-  function show(google,details){
+  function show(google,details,onReplySent){
     reset();
     const service=google?'google-mail':'outlook-mail',owner=activeId,view=el('draftReview');
     el('mailActions').hidden=false;
@@ -110,6 +110,7 @@ const mailActions=(()=>{
             if(!alive())return;
             ui.next.hidden=true;
             if(result.completed){
+              if(result.completed==='sent')onReplySent?.(result);
               ui.status.textContent=result.completed==='sent'?(result.followUpScheduled?'Email sent. EazN will check for a reply in two days.':'Email sent.'):'Draft saved to your mailbox.';
               ui.next.hidden=false;ui.next.textContent='Done';ui.next.onclick=()=>view.close();
               el('editDraft').hidden=true;

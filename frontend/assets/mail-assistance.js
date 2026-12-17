@@ -176,9 +176,25 @@ const mailAssistance = (() => {
           const plan=entry.category==="reply"&&entry.draft&&replyPlan(item,address(item.from));
           if(plan){
             const review=document.createElement("button");
-            review.type="button";review.textContent="Review Gemini draft";
-            review.onclick=()=>openDraft("email",entry.draft,plan);
-            row.append(review);
+            review.type="button";
+            const state=document.createElement("p");
+            const showState=()=>{
+              review.textContent="Reply reviewed and sent";review.disabled=true;
+              state.textContent=item.replyState==="awaiting"?"Awaiting reply from "+recipientLabel(item.replyRecipient||item.from):"Reply sent";
+            };
+            if(item.replyState)showState();
+            else{
+              review.textContent="Review Gemini draft";
+              review.onclick=()=>{
+                review.textContent="Continue reviewing reply";
+                plan.onSent=result=>{
+                  item.replyState=result.followUpScheduled?"awaiting":"sent";
+                  item.replyRecipient=item.from;showState();
+                };
+                openDraft("email",entry.draft,plan);
+              };
+            }
+            row.append(state,review);
           }
           panel.append(row);
         }

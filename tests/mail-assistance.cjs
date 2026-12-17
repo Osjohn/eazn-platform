@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const context=vm.createContext({});
+const context=vm.createContext({TextDecoder,atob});
 vm.runInContext(fs.readFileSync(path.join(__dirname,'../frontend/assets/mail-assistance.js'),'utf8'),context);
 const api=vm.runInContext('mailAssistance',context);
 assert.equal(api.classify({from:'Ada <ada@example.org>',title:'Pricing question',text:'Could you share your pricing?'})?.reason,'Pricing inquiry');
@@ -8,3 +8,13 @@ assert.equal(api.classify({from:'Ada <ada@example.org>',title:'FYI',text:'The fi
 assert.equal(api.requestsAction('Thanks. Could you complete the form?'),true);
 assert.equal(api.requestsAction('Thanks for sending the details.'),false);
 console.log('Gmail inquiry suggestions and follow-up detection passed');
+
+const review=api.classify({from:'Olusegun <olusegun@example.org>',title:'Review procurement orders',text:'Please review the procurement orders.'});
+assert.match(review.body,/^Hi Olusegun,/);
+assert.match(review.body,/procurement orders/);
+assert.match(review.body,/review/i);
+assert.match(api.classify({from:'"Ade, Amina" <amina@example.org>',title:'Inquiry',text:'Could you review the budget?'}).body,/^Hi Amina,[\s\S]*budget/);
+assert.match(api.classify({from:'plain@example.org',title:'Review procurement orders',text:'Please review the orders.'}).body,/^Hi,/);
+assert.match(api.classify({from:'=?UTF-8?B?T2x1c2VndW4=?= <o@example.org>',title:'Procurement orders',text:'Kindly review the orders.'}).body,/^Hi Olusegun,/);
+assert.equal(api.classify({from:'evil@example.org',title:'Newsletter',text:'Please review this.'}),null);
+console.log('Personalized names, topics, encoded headers and safe fallbacks passed');

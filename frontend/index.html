@@ -126,6 +126,8 @@
       <p id="mailAccess" role="status"></p>
       <button type="button" id="keepMail">Keep Gmail connected</button>
       <button type="button" id="forgetMail" hidden>End Gmail session</button>
+      <button type="button" id="forgetGmailSending">Remove saved Gmail sending access</button>
+      <p id="gmailSendingStatus" role="status"></p>
       <button type="button" data-preview="gmail">View Gmail</button>
 
       <h3 style="margin-top:22px">Google Calendar</h3>
@@ -203,6 +205,7 @@
         <p>Save a draft or send this email after reviewing the connected account.</p>
         <button id="saveMailDraft" type="button">Save draft</button>
         <button id="sendMailDirect" type="button">Send email</button>
+        <label id="mailKeepAccess" hidden><input id="mailKeepGmail" type="checkbox" checked> Keep Gmail sending access across sign-ins. EazN will still ask before each send.</label>
         <p id="mailActionStatus" role="status"></p>
         <p><a id="mailActionLink" hidden target="_blank" rel="noopener noreferrer"></a></p>
         <button id="mailActionNext" class="primary" type="button" hidden></button>
@@ -279,9 +282,9 @@
   <script src="./assets/calendar-results.js?v=35"></script>
   <script src="./assets/outlook.js?v=35"></script>
   <script src="./assets/senders.js?v=33"></script>
-  <script src="./assets/actions.js?v=36"></script>
+  <script src="./assets/actions.js?v=42"></script>
   <script src="./assets/zoom.js?v=35"></script>
-  <script src="./assets/mail-assistance.js?v=37"></script>
+  <script src="./assets/mail-assistance.js?v=42"></script>
   <script src="./assets/drafts.js?v=36"></script>
   <div id="status" role="status"></div>
   <script src="./assets/ui.min.js"></script>

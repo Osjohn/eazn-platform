@@ -16,6 +16,6 @@ Run the offline regression checks with `node tests/n8n-gmail-triage.cjs`.
 
 ## Gemini live synthetic check
 
-One manual request to Gemini 3.5 Flash-Lite returned five classifications. Four matched the fixture labels. The ambiguous acknowledgement in synthetic-004 was classified as informational instead of review. The prompt now explicitly directs unclear acknowledgements and references to unavailable prior discussions to review. This revised prompt has not yet been tested against Gemini.
+One manual request to Gemini 3.5 Flash-Lite returned five classifications. Four matched the fixture labels. The ambiguous acknowledgement in synthetic-004 was classified as informational instead of review. The prompt now explicitly directs unclear acknowledgements and references to unavailable prior discussions to review. A subsequent single-request retest returned five of five matching labels. The ambiguous case moved to review with needs_review. This small synthetic sample does not establish production accuracy.
 
 The temporary Supabase schema and dedicated login used for the earlier database check were removed after five successful writes. Both external nodes remain disabled in the saved n8n workflow. The live editor uses a saved Google Gemini credential through predefined authentication. The export retains the optional Header Auth setup described above and contains no credentials. Real inbox access and sending remain outside this pilot.

@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="./assets/schedule.css?v=27">
   <link rel="stylesheet" href="./assets/profile-workspace.css?v=34">
   <link rel="stylesheet" href="./assets/results-workspace.css?v=36">
+  <link rel="stylesheet" href="./assets/notifications.css?v=43">
   <link rel="icon" href="./assets/mark.svg">
   <body>
   <section id="login">
@@ -77,7 +78,7 @@
    </aside>
    <section id="space">
     <header class="row"><div class="row"><button id="expand" class="icon" aria-label="Show sidebar"><i data-lucide="panel-left"></i></button><b id="caption">New chat</b></div>
-    <div class="row"><button class="icon" id="mobileFresh" aria-label="New chat"><i data-lucide="square-pen"></i></button><button class="theme icon" aria-label="Switch theme"></button><button class="prefs avatar" aria-label="Profile and memory"></button></div></header>
+    <div class="row"><button class="icon noticeBell" id="noticeBell" type="button" aria-label="Message notifications"><i data-lucide="bell"></i><span id="noticeBadge" hidden></span></button><button class="icon" id="mobileFresh" aria-label="New chat"><i data-lucide="square-pen"></i></button><button class="theme icon" aria-label="Switch theme"></button><button class="prefs avatar" aria-label="Profile and memory"></button></div></header>
     <div id="feed" aria-live="polite"></div>
     <div id="start"><img class="crest" src="assets/mark.svg" alt=""><h1 id="hello">Hello</h1><p>What can I make easier today?</p></div>
     <div class="compose">
@@ -95,6 +96,13 @@
     <footer>EazN can make mistakes. Check important details. <button id="privacy">How your data is used</button> · <a href="./privacy.html">Privacy policy</a></footer>
    </section>
   </main>
+  <dialog id="noticeDialog" aria-labelledby="noticeHeading">
+   <div class="noticeHead"><h2 id="noticeHeading">Message notifications</h2><button id="noticeClose" type="button" aria-label="Close notifications">×</button></div>
+   <p id="noticeInfo">EazN checks connected inboxes while this tab is open.</p>
+   <div id="noticeRows"></div>
+   <div class="noticeActions"><button id="noticeRefresh" type="button">Check now</button><button id="noticeSeen" type="button">Mark notifications seen</button></div>
+   <p id="noticeStatus" role="status"></p>
+  </dialog>
   <dialog id="settings" aria-labelledby="settingsHeading">
    <div class="row"><h2 id="settingsHeading">Profile &amp; memory</h2><button class="close settingsBack" aria-label="Close settings, back to chat"><i data-lucide="arrow-left"></i><span>Back to chat</span></button></div>
    <section class="settingsOverview" aria-labelledby="settingsProvidersHeading">
@@ -282,10 +290,11 @@
   <script src="./assets/calendar-results.js?v=35"></script>
   <script src="./assets/outlook.js?v=35"></script>
   <script src="./assets/senders.js?v=33"></script>
-  <script src="./assets/actions.js?v=42"></script>
+  <script src="./assets/actions.js?v=43"></script>
   <script src="./assets/zoom.js?v=35"></script>
-  <script src="./assets/mail-assistance.js?v=42"></script>
-  <script src="./assets/drafts.js?v=36"></script>
+  <script src="./assets/mail-assistance.js?v=43"></script>
+  <script src="./assets/notifications.js?v=43"></script>
+  <script src="./assets/drafts.js?v=43"></script>
   <div id="status" role="status"></div>
   <script src="./assets/ui.min.js"></script>
   <script src="./assets/auth.js"></script>
@@ -343,7 +352,7 @@
     }
     function clearSession() {
       for (const provider of ["google","gmail","outlook"]) resultsWorkspace.status(provider,"unknown");
-      calendarSave.clear();actionLinks.clear();zoomMeetings.clear();outlookView.clear();calendarResults.close();endGmail();resetConnections();
+      messageNotifications.stop();calendarSave.clear();actionLinks.clear();zoomMeetings.clear();outlookView.clear();calendarResults.close();endGmail();resetConnections();
       seq++;
       active=null;
       activeId="";
@@ -504,7 +513,7 @@
       results.replaceChildren();previewNotice.textContent="";
       readPanel.hidden=true;$("endPreview").hidden=true;
     }
-    function showResults(items,more,followUps=[]){
+    function showResults(items,more,followUps=[],awaitingReplies=[]){
       const mail=readService==="gmail";
       const time=d=>new Date(d).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
       results.replaceChildren();
@@ -566,6 +575,8 @@
         results.prepend(answer);
         const due=mailAssistance.duePanel(followUps);
         if(due)results.prepend(due);
+        const awaiting=mailAssistance.awaitingPanel(awaitingReplies);
+        if(awaiting)results.prepend(awaiting);
         mailAssistance.geminiReview(items,results);
       }
       if(mail && more)previewNotice.textContent+=" · More matches available";
@@ -771,7 +782,7 @@
           $("googleState").textContent="Connected";
           $("googleInfo").textContent="Read-only preview · Close to clear";
           googleAction.hidden=true;
-          showResults(result.items,result.more,result.followUps);
+          showResults(result.items,result.more,result.followUps,result.awaitingReplies);
           connections.scrollTop=0;
           return;
         }
@@ -869,7 +880,7 @@
       version++;active=client;activeId=session.user.id;token=session.access_token;
       $("who").textContent=session.user.email||"";
       $("login").hidden=true;$("desk").hidden=$("logout").hidden=false;
-      personalize("");watchReplies(activeId);
+      personalize("");watchReplies(activeId);messageNotifications.start();
       try{await Promise.all([refresh(),loadMemory()])}catch(e){tell(e.message)}
     }
     async function endSession(client){
@@ -1215,6 +1226,20 @@
       const query=calendarQuery.parse("Show my Google Calendar meetings");
       calendarResults.open(query);
     };
+    function openNotificationGmail(ready){
+      const profile=document.querySelector(".prefs.avatar");
+      if(!profile||!activeId)return;
+      profile.click();connections.open=true;
+      if(ready){
+        mailCommand=inbox.parse("Show my latest emails");
+        readPanel.hidden=false;
+        if(!tabMail)savedMail=true;
+        readPanel.querySelector('[data-preview="gmail"]').click();
+      }else{
+        readService="identity";googleAccount("status");
+        $("keepMail").scrollIntoView({block:"center"});
+      }
+    }
     $("gmailOverview").onclick=()=>{
       mailCommand=inbox.parse("Show my latest emails");
       if(connections.open)googleAccount("status");

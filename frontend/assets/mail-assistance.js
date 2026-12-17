@@ -85,7 +85,7 @@ const mailAssistance = (() => {
       return {recipient,reason:"Scheduling inquiry",body:draft("Thanks for reaching out"+(topic?" about "+topic:" about scheduling")+". Could you share a couple of times that suit you and your time zone?")};
     const review=/\b(?:review|check|approve|assess|look (?:at|over))\b/i.test(current);
     return {recipient,reason:review?"Review requested":"Question or request detected",body:draft(
-      (topic?"Thanks for your message about "+topic+".":"Thanks for explaining the situation.")+
+      (topic?"Thanks for your message about the "+topic+".":"Thanks for explaining the situation.")+
       (review?" I’ll review the details and get back to you with an update.":" I’ll look into this and get back to you.")
     )};
   }

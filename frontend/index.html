@@ -14,7 +14,7 @@
     try {document.documentElement.classList.toggle("dark",localStorage.getItem("eazn-theme")==="dark")} catch {}
   </script>
   <link rel="stylesheet" href="./assets/schedule.css?v=27">
-  <link rel="stylesheet" href="./assets/profile-workspace.css?v=34">
+  <link rel="stylesheet" href="./assets/profile-workspace.css?v=35">
   <link rel="stylesheet" href="./assets/results-workspace.css?v=36">
   <link rel="stylesheet" href="./assets/notifications.css?v=50">
   <link rel="stylesheet" href="./assets/interface.css?v=3">
@@ -161,11 +161,12 @@
     <h3 id="settingsProvidersHeading">Calendars and inbox</h3>
     <div class="settingsProviders">
      <button type="button" id="googleCalendarOverview"><i data-lucide="calendar-days"></i><strong>Google Calendar</strong><span>View schedule</span><small data-provider-status="google" data-state="unknown">Check connection</small></button>
-     <button type="button" id="outlookBrowse"><i data-lucide="calendar"></i><strong>Outlook Calendar</strong><span>View schedule</span><small data-provider-status="outlook" data-state="unknown">Check connection</small></button>
+     <button type="button" id="outlookBrowse"><i data-lucide="calendar"></i><strong>Microsoft 365 · Outlook</strong><span>View calendar</span><small data-provider-status="outlook" data-state="unknown">Check connection</small></button>
      <button type="button" id="zoomOpen"><i data-lucide="video"></i><strong>Zoom</strong><span>View meetings</span><small data-provider-status="zoom" data-state="available">Available to connect</small></button>
      <button type="button" id="slackDmsOpen" data-slack-pilot hidden><i data-lucide="message-square"></i><strong>Slack</strong><span>Direct messages</span><small>Private pilot</small></button>
      <button type="button" id="gmailOverview"><i data-lucide="mail"></i><strong>Gmail</strong><span>View inbox</span><small data-provider-status="gmail" data-state="unknown">Check connection</small></button>
     </div>
+    <p class="providerScrollHint">Scroll sideways to see more connections.</p>
    </section>
    <details id="connections">
     <summary>Manage Google connection and preview filters</summary>

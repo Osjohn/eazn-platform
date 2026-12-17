@@ -13,3 +13,9 @@ Apply `database/pilots/n8n_gmail_triage_sandbox.sql` in a disposable Supabase pr
 The default workflow saves no n8n execution data. Inspect the results in the open editor. Neither enabling the Gemini test nor enabling the database node authorizes connecting a real inbox. Production intake, a real user approval screen, and sending are outside this synthetic workflow.
 
 Run the offline regression checks with `node tests/n8n-gmail-triage.cjs`.
+
+## Gemini live synthetic check
+
+One manual request to Gemini 3.5 Flash-Lite returned five classifications. Four matched the fixture labels. The ambiguous acknowledgement in synthetic-004 was classified as informational instead of review. The prompt now explicitly directs unclear acknowledgements and references to unavailable prior discussions to review. This revised prompt has not yet been tested against Gemini.
+
+The temporary Supabase schema and dedicated login used for the earlier database check were removed after five successful writes. Both external nodes remain disabled in the saved n8n workflow. The live editor uses a saved Google Gemini credential through predefined authentication. The export retains the optional Header Auth setup described above and contains no credentials. Real inbox access and sending remain outside this pilot.

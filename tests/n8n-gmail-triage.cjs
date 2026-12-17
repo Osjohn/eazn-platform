@@ -20,3 +20,5 @@ const good=validate({candidates:[{finishReason:'STOP',content:{parts:[{text:'[{"
 assert.equal(good[0].json.review_state,'awaiting_approval');
 assert.equal(good[1].json.category,'review');
 console.log('Five synthetic cases, Gemini response validation, and approval-only outputs passed.');
+
+assert.ok(find('Build synthetic batch').parameters.jsCode.includes('including vague acknowledgements or references to prior discussions'));

@@ -1,3 +1,26 @@
+// Decide whether a tracked, confirmed Gmail send is still eligible for a reminder.
+// Unknown thread state is withheld for review.
+export function followUpThreadState(messages,sentId,dueAt,now){
+ const time=value=>typeof value==='string'&&/^\d+$/.test(value)&&Number.isSafeInteger(Number(value))?Number(value):null;
+ const due=typeof dueAt==='string'?Date.parse(dueAt):NaN;
+ if(!Array.isArray(messages)||typeof sentId!=='string'||!sentId||
+    !Number.isFinite(due)||!Number.isFinite(now))return 'review';
+ const matches=messages.filter(m=>m?.id===sentId);
+ if(matches.length!==1)return 'review';
+ const sent=matches[0], sentTime=time(sent.internalDate);
+ if(sentTime===null||sentTime>now||!Array.isArray(sent.labelIds)||!sent.labelIds.includes('SENT'))return 'review';
+ for(const m of messages){
+  if(!m||typeof m.id!=='string'||!m.id)return 'review';
+  if(m.id===sentId)continue;
+  if(!Array.isArray(m.labelIds))return 'review';
+  if(m.labelIds.some(label=>['DRAFT','TRASH','SPAM'].includes(label)))continue;
+  const messageTime=time(m.internalDate);
+  if(messageTime===null||messageTime>now)return 'review';
+  if(messageTime>=sentTime)return 'closed';
+ }
+ return now>=due?'due':'waiting';
+}
+
 const origin='https://eazn.com.ng';
 const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization,apikey,content-type','Access-Control-Allow-Methods':'POST,OPTIONS','Cache-Control':'no-store','Referrer-Policy':'no-referrer'};
 const json=(data,status=200)=>Response.json(data,{status,headers});
@@ -594,14 +617,13 @@ export function createGoogle(env){
           '?format=metadata&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Message-ID&metadataHeaders=References&fields=messages(id,labelIds,internalDate,payload(headers))',{headers});
          if(!response.ok)return null;
          const {messages}=await response.json();
-         const sent=messages?.find(m=>m.id===row.follow_up_message);
-         if(!sent)return null;
-         const later=messages.some(m=>m.id!==sent.id&&Number(m.internalDate)>=Number(sent.internalDate)&&
-          !m.labelIds?.some(label=>label==='DRAFT'||label==='TRASH'||label==='SPAM'));
-         if(later){
+         const state=followUpThreadState(messages,row.follow_up_message,row.follow_up_due,Date.now());
+         if(state==='closed'){
           await db('eazn_action_receipts',{...mine,request_id:'eq.'+row.request_id},'PATCH',{follow_up_due:null});
           return null;
          }
+         if(state!=='due')return null;
+         const sent=messages.find(m=>m.id===row.follow_up_message);
          const h=name=>sent.payload?.headers?.find(x=>x.name.toLowerCase()===name)?.value||'';
          const item={messageId:sent.id,id:row.follow_up_thread,title:h('subject'),to:h('to'),due:row.follow_up_due};
          await proofFor(item,{threadId:row.follow_up_thread,messageId:h('message-id'),references:h('references')},item.to);

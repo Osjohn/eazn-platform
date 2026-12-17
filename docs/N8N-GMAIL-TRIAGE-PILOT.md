@@ -19,3 +19,9 @@ Run the offline regression checks with `node tests/n8n-gmail-triage.cjs`.
 One manual request to Gemini 3.5 Flash-Lite returned five classifications. Four matched the fixture labels. The ambiguous acknowledgement in synthetic-004 was classified as informational instead of review. The prompt now explicitly directs unclear acknowledgements and references to unavailable prior discussions to review. A subsequent single-request retest returned five of five matching labels. The ambiguous case moved to review with needs_review. This small synthetic sample does not establish production accuracy.
 
 The temporary Supabase schema and dedicated login used for the earlier database check were removed after five successful writes. Both external nodes remain disabled in the saved n8n workflow. The live editor uses a saved Google Gemini credential through predefined authentication. The export retains the optional Header Auth setup described above and contains no credentials. Real inbox access and sending remain outside this pilot.
+
+## Offline safety regression
+
+Run `node tests/n8n-gmail-safety.cjs` alongside the existing test. It exercises malformed JSON, truncated responses, unknown and duplicate IDs, invalid categories, empty drafts, oversized responses and non-text parts using invented data. Invalid results go to manual review and cannot enter the approval queue. Non-reply categories discard drafts. These tests make no network calls and do not measure model accuracy.
+
+The exported workflow remains inactive with both external nodes disabled. Import the updated export into a private test workflow when ready. Existing n8n editor copies do not update automatically. No real mailbox, paid API request or database write is needed for these offline checks.

@@ -1,0 +1,18 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm'),path=require('node:path');
+const root=path.join(__dirname,'../frontend'),ctx=vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(root,'assets/public-records.js'),'utf8'),ctx);
+const api=vm.runInContext('publicRecords',ctx), time=Date.parse('2026-12-17T06:30:00+01:00'), earlier='Who is the current governor of Osun State?';
+const direct=api.resolve('Is the Osun State governor in his second term?', '',time);
+const follow=api.resolve('is he in his second term of office',earlier,time);
+assert.match(direct.text,/^Yes\. As of December 17, 2026, Ademola Adeleke/);
+assert.match(follow.text,/November 27, 2026/);
+assert.equal(follow.sources[0].url.startsWith('https://www.osunstate.gov.ng/'),true);
+assert.match(api.resolve('Is Adeleke still in his first term?',earlier,time).text,/^No\./);
+assert.match(api.resolve('Did Adeleke win re-election?',earlier,time).text,/August 15, 2026/);
+assert.match(api.resolve('When was he sworn in?',earlier,time).text,/November 27, 2026/);
+for(const q of ['Is the Oyo governor in his second term?','Is my brother in his second term?','Was Adeleke in his first term in 2025?','Did President Tinubu start a second term?','Write a speech for Adeleke’s second term.','Will Adeleke win his second term?'])assert.equal(api.resolve(q,earlier,time),null,q);
+assert.equal(api.resolve('is he in his second term of office','Who is the governor of Oyo State?',time),null);
+assert.equal(api.resolve('is he in his second term of office','',time),null);
+assert.match(api.resolve('is he in his second term of office',earlier,Date.parse('2027-02-01')).text,/not his current status/);
+assert.match(fs.readFileSync(path.join(root,'index.html'),'utf8'),/const fact=publicRecords.resolve\(question,previousQuestion\)/);
+console.log('Verified Osun records, same-thread follow-ups, sources and expiry passed');

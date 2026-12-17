@@ -16,7 +16,7 @@ sensitive = re.compile(
 for path in files:
     file = root / path
     assert not file.name.startswith(".env") or file.name == ".env.example", path
-    if file.suffix in (".png", ".woff2"):
+    if file.suffix in (".png", ".woff2", ".webp"):
         continue
     data = file.read_text()
     assert not sensitive.search(data), path

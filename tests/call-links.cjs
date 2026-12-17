@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const context=vm.createContext({Date,Intl,URL});
 for(const file of ['schedule.js','drafts.js']){
  const source=fs.readFileSync(path.join(__dirname,'../frontend/assets',file),'utf8');
- if(file==='drafts.js')vm.runInContext(source.slice(0,source.indexOf('// The tab holds')),context);
+ if(file==='drafts.js')vm.runInContext(source.slice(0,source.indexOf('// Booking grants')),context);
  else vm.runInContext(source,context);
 }
 const draft=vm.runInContext('scheduleView.eventDraft',context),safe=vm.runInContext('safeCallLink',context);

@@ -1,13 +1,16 @@
-#noticeBell{position:relative;color:var(--ink,#142e30);background:var(--surface,#fff);border:1px solid var(--line,#dce4e0)}
-#noticeBell .bellGlyph{display:block;width:21px;height:21px;stroke:currentColor;fill:none;opacity:1}
-.dark #noticeBell{color:#ecf5f1;background:#19292c;border-color:#40565a}
-#noticeBell:hover{background:var(--tint,#e0f1eb)}
-
-#noticeBadge{position:absolute;top:-4px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:12px;background:#b84236;color:#fff;font:700 10px/17px system-ui;text-align:center}
-#noticeDialog{width:min(440px,calc(100vw - 28px));max-height:85vh;overflow:auto}
+.noticeProviders{display:flex;align-items:center;gap:5px;margin-right:4px}
+.providerNotice{position:relative;color:var(--ink,#142e30);background:var(--surface,#fff);border:1px solid var(--line,#dce4e0);flex:none}
+.providerNotice svg{display:block;width:21px;height:21px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none;opacity:1}
+.dark .providerNotice{color:#ecf5f1;background:#19292c;border-color:#40565a}
+.providerNotice:hover{background:var(--tint,#e0f1eb)}
+.providerNotice:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.providerBadge{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;padding:0 3px;border-radius:12px;background:#b84236;color:#fff;font:700 10px/17px system-ui;text-align:center}
+#noticeDialog{width:min(460px,calc(100vw - 28px));max-height:85vh;overflow:auto}
 .noticeHead,.noticeActions{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .noticeHead h2{margin:0}
-.noticeRow{padding:14px 0;border-top:1px solid var(--border,#87929955)}
+.noticeRow,.noticeEntry{padding:12px 0;border-top:1px solid var(--border,#87929955)}
+.noticeEntry strong,.noticeEntry p{overflow-wrap:anywhere}
 .noticeRow p,#noticeInfo,#noticeStatus{font-size:.88rem;line-height:1.5}
 .noticeRow button,.noticeRow a,.noticeActions button,#noticeClose{margin:4px 6px 4px 0}
 .noticeActions{justify-content:flex-start;flex-wrap:wrap}
+@media(max-width:560px){.headerTools{gap:4px!important}.noticeProviders{gap:4px;margin-right:1px}.providerNotice.icon{width:31px;height:34px;padding:4px}.providerNotice svg{width:19px;height:19px}}

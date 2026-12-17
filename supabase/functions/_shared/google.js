@@ -1,3 +1,4 @@
+import { getOffer, busyStatus } from "./booking-handoff.js";
 // Decide whether a tracked, confirmed Gmail send is still eligible for a reminder.
 // Unknown thread state is withheld for review.
 export function followUpThreadState(messages,sentId,dueAt,now){
@@ -53,16 +54,43 @@ const bytes=s=>new TextEncoder().encode(s);
 function hasMicrosoftScope(scope,name){
  return typeof scope==='string'&&scope.split(' ').some(s=>s.replace(/^https:\/\/graph\.microsoft\.com\//i,'').toLowerCase()===name.toLowerCase());
 }
-async function inboxNotice(provider,token){
- const url=provider==='gmail'?'https://gmail.googleapis.com/gmail/v1/users/me/messages?labelIds=INBOX&labelIds=UNREAD&maxResults=25&fields=messages(id),nextPageToken':
-  'https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$filter=isRead%20eq%20false&$top=25&$select=id';
- const res=await http(url,{headers:{Authorization:'Bearer '+token}});
+async function inboxNotice(provider,token,details=false){
+ const headers={Authorization:'Bearer '+token};
+ const gmail=provider==='gmail';
+ const gbase='https://gmail.googleapis.com/gmail/v1/users/me/messages';
+ const graph='https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages';
+ const url=gmail?gbase+'?'+new URLSearchParams({labelIds:'INBOX',maxResults:details?'10':'25',fields:'messages(id),nextPageToken'})+'&labelIds=UNREAD':
+  graph+'?'+new URLSearchParams({'$filter':'isRead eq false','$top':details?'10':'25','$select':details?'id,subject,from,receivedDateTime,webLink':'id'});
+ const res=await http(url,{headers});
  if(!res.ok)throw Error('Inbox unavailable');
- const data=await res.json(),list=provider==='gmail'?data.messages:data.value;
- if(list!==undefined&&!Array.isArray(list))throw Error('Invalid inbox response');
- if(!list&&provider==='outlook')throw Error('Invalid inbox response');
- const ids=(list||[]).map(x=>x.id).filter(x=>typeof x==='string'&&x.length>0&&x.length<=512).slice(0,25);
- return {ids,more:!!(data.nextPageToken||data['@odata.nextLink'])};
+ const data=await res.json(),list=gmail?data.messages:data.value;
+ if(!data||data.error||list!==undefined&&!Array.isArray(list)||!list&&!gmail)throw Error('Invalid inbox response');
+ const entries=(list||[]).filter(x=>typeof x?.id==='string'&&x.id.length>0&&x.id.length<=512).slice(0,details?10:25);
+ const ids=entries.map(x=>x.id);
+ const more=!!(data.nextPageToken||data['@odata.nextLink']);
+ if(!details)return {ids,more};
+ const clip=(x,n)=>typeof x==='string'?x.slice(0,n):'';
+ const items=[];
+ if(gmail){
+  const meta=new URLSearchParams({format:'metadata',fields:'labelIds,payload(headers),internalDate'});
+  meta.append('metadataHeaders','Subject');meta.append('metadataHeaders','From');
+  for(let i=0;i<entries.length;i+=5){
+   const group=await Promise.all(entries.slice(i,i+5).map(async ({id})=>{
+    const found=await http(gbase+'/'+encodeURIComponent(id)+'?'+meta,{headers});
+    if(found.status===404)return null;
+    if(!found.ok)throw Error('Inbox details unavailable');
+    const m=await found.json();
+    if(!m.labelIds?.includes('INBOX')||!m.labelIds?.includes('UNREAD'))return null;
+    const header=name=>m.payload?.headers?.find(h=>h.name?.toLowerCase()===name)?.value;
+    return {id,title:clip(header('subject'),180),from:clip(header('from'),120),date:Number(m.internalDate)||0};
+   }));
+   items.push(...group.filter(Boolean));
+  }
+ }else{
+  for(const m of entries)items.push({id:m.id,title:clip(m.subject,180),from:clip(m.from?.emailAddress?.name||m.from?.emailAddress?.address,120),
+    date:Date.parse(m.receivedDateTime)||0,link:clip(m.webLink,2500)});
+ }
+ return {items,more};
 }
 // Microsoft Graph returns UTC dateTime values without a trailing offset.
 async function outlookPreview(token,options={}){
@@ -244,7 +272,7 @@ export function createGoogle(env){
     await db(links,mine,'DELETE');
     return json({connected:false,ready});
    }
-   const [link]=await db(links,{...mine,select:'email,subject,linked_at,gmail_sealed,calendar_sealed,gmail_compose_sealed'});
+   const [link]=await db(links,{...mine,select:'email,subject,linked_at,gmail_sealed,calendar_sealed,gmail_compose_sealed,calendar_write_sealed'});
    if(service==='outlook-inbox'){
     if(!msReady||!key||!client_secret)return json({unavailable:true});
     const secret=client_secret+'|'+key;
@@ -302,7 +330,7 @@ export function createGoogle(env){
       const updated=await db(outlookMailLinks,match,'PATCH',{sealed_refresh:await protect(secret,savedCtx(row.subject),fresh.refresh_token)});
       if(!updated.length)return json({error:'connection_changed'},409);
      }
-     try{return json({service,...await inboxNotice('outlook',fresh.access_token)})}
+     try{return json({service,...await inboxNotice('outlook',fresh.access_token,options?.details===true)})}
      catch{return json({error:'inbox_unavailable'},502)}
     }
     return json({},400);
@@ -593,26 +621,71 @@ export function createGoogle(env){
      const state=random(),verifier=random(),proof=random();
      await db(requests,{expires_at:'lte.'+new Date().toISOString()},'DELETE');
      await db(requests,{},'POST',{user_id:id,state:await digest(state),verifier,ticket:await digest(proof),
-       expires_at:new Date(Date.now()+600000).toISOString(),subject:null,email:null,purpose:service,sealed:null,keep_mail:false,keep_calendar:false});
+       expires_at:new Date(Date.now()+600000).toISOString(),subject:null,email:null,purpose:service,sealed:null,keep_mail:false,keep_calendar:!ms&&keep===true});
      const args=new URLSearchParams({client_id:ms?msId:client_id,redirect_uri,response_type:'code',
        scope:scopes[service],prompt:'select_account',state,code_challenge:await digest(verifier),code_challenge_method:'S256'});
-     if(!ms){args.set('access_type','online');args.set('login_hint',link.email)}
+     if(!ms){
+      args.set('access_type',keep===true?'offline':'online');args.set('login_hint',link.email);
+      if(keep===true)args.set('prompt','consent');
+     }
      return json({url:(ms?msBase+'authorize':'https://accounts.google.com/o/oauth2/v2/auth')+'?'+args,ticket:proof});
     }
     const secret=client_secret+'|'+key;
     const ctx={user_id:id,subject:ms?'outlook':link.subject,ticket:await session(),purpose:service+(ms?'':':'+link.linked_at)};
+    const bound=()=>({...mine,subject:'eq.'+link.subject,linked_at:'eq.'+link.linked_at,select:'user_id'});
+    const savedContext=()=>({user_id:id,subject:link.subject,ticket:link.linked_at,purpose:'saved-google-calendar-write-v1'});
+    if(!ms&&action==='status')return json({saved:!!link.calendar_write_sealed});
+    if(!ms&&action==='forget'){
+     await db(requests,{...mine,purpose:'eq.google-create'},'DELETE');
+     await db(links,bound(),'PATCH',{calendar_write_sealed:null});
+     return json({saved:false});
+    }
+    if(!ms&&action==='saved'){
+     let sealed=link.calendar_write_sealed, refresh;
+     if(!sealed)return json({connectRequired:true});
+     const match={...bound(),calendar_write_sealed:'eq.'+sealed};
+     try{refresh=await protect(secret,savedContext(),sealed,true)}catch{return json({connectRequired:true})}
+     const response=await http('https://oauth2.googleapis.com/token',{method:'POST',
+      body:new URLSearchParams({client_id,client_secret,grant_type:'refresh_token',refresh_token:refresh})});
+     const fresh=await response.json();
+     if(!response.ok){
+      if(fresh.error!=='invalid_grant')return json({error:'temporary_failure'},503);
+      await db(links,match,'PATCH',{calendar_write_sealed:null});
+      return json({connectRequired:true});
+     }
+     if(!fresh.access_token||!(fresh.expires_in>60)||!fresh.scope?.split(' ').includes('https://www.googleapis.com/auth/calendar.events.owned'))
+      return json({connectRequired:true});
+     const identity=await http('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+fresh.access_token}});
+     if(!identity.ok)return json({error:'identity_check_failed'},503);
+     const info=await identity.json();
+     if(!info.email_verified||info.sub!==link.subject)return json({connectRequired:true});
+     if(fresh.refresh_token&&fresh.refresh_token!==refresh){
+      sealed=await protect(secret,savedContext(),fresh.refresh_token);
+      if(!(await db(links,match,'PATCH',{calendar_write_sealed:sealed})).length)return json({connectRequired:true});
+     }
+     const until=Date.now()+(Math.min(3600,fresh.expires_in)-30)*1000;
+     const grant={subject:link.subject,email:link.email,token:fresh.access_token,until,savedBinding:await digest(sealed)};
+     return json({email:grant.email,until,saved:true,pass:await protect(secret,ctx,JSON.stringify(grant))});
+    }
     if(action==='authorize'&&valid(ticket)){
      const [row]=await db(requests,{...mine,purpose:'eq.'+service,ticket:'eq.'+await digest(ticket),subject:ms?'not.is.null':'eq.'+link.subject,
        expires_at:'gt.'+new Date().toISOString()},'DELETE');
      if(!row)return json({pending:true});
-     const grant=await protect(client_secret,row,row.sealed,true);
-     const {email,until}=JSON.parse(grant);
-     return json({email,until,pass:await protect(secret,ctx,grant)});
+     const {refresh,...grant}=JSON.parse(await protect(client_secret,row,row.sealed,true));
+     if(!ms&&row.keep_calendar){
+      if(!refresh)return json({reconnect:true});
+      const sealed=await protect(secret,savedContext(),refresh);
+      if(!(await db(links,bound(),'PATCH',{calendar_write_sealed:sealed})).length)return json({reconnect:true});
+      grant.savedBinding=await digest(sealed);
+     }
+     return json({email:grant.email,until:grant.until,saved:!!grant.savedBinding,pass:await protect(secret,ctx,JSON.stringify(grant))});
     }
     if(!['prepare','create','find-cancel','cancel'].includes(action)||typeof pass!=='string'||pass.length>32000)return json({},400);
     let grant;
     try{grant=JSON.parse(await protect(secret,ctx,pass,true))}catch{return json({reconnect:true})}
     if(!(grant.until>Date.now())||!grant.token||(!ms&&grant.subject!==link.subject))return json({reconnect:true});
+    if(!ms&&grant.savedBinding&&(!link.calendar_write_sealed||grant.savedBinding!==await digest(link.calendar_write_sealed)))
+     return json({reconnect:true});
     if(action==='find-cancel'||action==='cancel'){
      const binding={...ctx,purpose:ctx.purpose+':cancel:'+await digest(pass)};
      const endpoint=ms?'https://graph.microsoft.com/v1.0/me/events':
@@ -665,15 +738,75 @@ export function createGoogle(env){
       return json({cancelled:true,email:grant.email});
      }catch{return json({uncertain:true})}
     }
-    const {title,description,start,end,requestId,conference='none',joinUrl=''}=options||{};
+    const {title,description,start,end,requestId,conference='none',joinUrl='',bookingProof=''}=options||{};
     if(typeof title!=='string'||!title.trim()||title.length>160||typeof description!=='string'||description.length>4000||
       !Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||end<=start||end>8640000000000000||
       typeof requestId!=='string'||!(/^[a-f0-9-]{36}$/i.test(requestId))||
       !['none','meet','teams','external'].includes(conference)||conference==='meet'&&ms||conference==='teams'&&!ms||
       (conference==='external'?!safeCallUrl(joinUrl):!!joinUrl))return json({invalid:true},400);
-    const details={title,description,start,end,requestId,conference,joinUrl};
+    let booking=null;
+    if(bookingProof){
+     if(ms||typeof bookingProof!=='string'||bookingProof.length>4000||!['none','meet'].includes(conference))return json({invalid:true},400);
+     try {
+      const bookingContext={user_id:id,subject:link.subject,ticket:link.linked_at,purpose:'gmail-booking-v1'};
+      booking=JSON.parse(await protect(secret,bookingContext,bookingProof,true));
+      if(booking.until<=Date.now()||!Array.isArray(booking.slots)||!booking.slots.some(x=>x.start===start&&x.end===end)||
+       !/^[A-Za-z0-9_-]{1,128}$/.test(booking.threadId||'')||start<=Date.now()||end-start!==1800000)return json({bookingUnavailable:true});
+     }catch{return json({bookingUnavailable:true})}
+    }
+    const details={title,description,start,end,requestId,conference,joinUrl,...(booking?{bookingProof}:{})};
     const binding={...ctx,purpose:ctx.purpose+':review:'+await digest(pass)};
+    const time=t=>new Date(t).toISOString();
+    const endpoint=ms?'https://graph.microsoft.com/v1.0/me/events':'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+    const authHeaders={Authorization:'Bearer '+grant.token,'Content-Type':'application/json'};
+    const hash=await crypto.subtle.digest('SHA-256',bytes(JSON.stringify([id,grant.subject,booking?'gmail-booking:'+booking.threadId:requestId])));
+    const eid=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+    const verifiedEvent=event=>event?.id===eid&&event.status!=='cancelled'&&Date.parse(event.start?.dateTime)===start&&Date.parse(event.end?.dateTime)===end;
+    const meetData=requestId=>({conferenceData:{createRequest:{requestId,conferenceSolutionKey:{type:'hangoutsMeet'}}}});
+    function bookedResult(event,alreadyBooked){
+     const joinUrl=conference==='meet'?safeCallUrl(event.conferenceData?.entryPoints?.find(p=>p.entryPointType==='video')?.uri||event.hangoutLink):'';
+     const code=event.conferenceData?.createRequest?.status?.statusCode;
+     let eventUrl;
+     try{
+      const u=new URL(event.htmlLink);
+      if(u.protocol==='https:'&&u.hostname==='calendar.google.com'&&!u.username&&!u.password&&!u.port)eventUrl=u.href;
+     }catch{}
+     return {created:true,alreadyBooked,email:grant.email,joinUrl:joinUrl||undefined,eventUrl,
+      linkFailed:conference==='meet'&&code==='failure',linkPending:conference==='meet'&&code!=='failure'&&!joinUrl};
+    }
+    const alreadyHeld=async()=>{
+     try{
+      const response=await http(endpoint+'/'+eid,{headers:authHeaders});
+      if(response.status===404)return null;
+      if(response.status===401||response.status===403)return {reconnect:true};
+      if(!response.ok)return {bookingUnavailable:true};
+      const event=await response.json();
+      if(!verifiedEvent(event))return {bookingAlreadyUsed:true};
+      if(conference==='meet'&&!event.conferenceData&&!event.hangoutLink){
+       if(typeof event.etag!=='string'||!event.etag||event.attendees?.length||event.attendeesOmitted||event.organizer?.self!==true)
+        return {bookingUnavailable:true};
+       return {addMeet:true,etag:event.etag};
+      }
+      return bookedResult(event,true);
+     }catch{return {bookingUnavailable:true}}
+    };
+    const checkBooking=async()=>{
+     const params=new URLSearchParams({timeMin:time(start),timeMax:time(end),singleEvents:'true',
+       showDeleted:'false',maxResults:'50',fields:'nextPageToken,items(status,transparency)'});
+     try {
+      const result=await http(endpoint+'?'+params,{headers:authHeaders});
+      if(result.status===401||result.status===403)return {reconnect:true};
+      if(!result.ok)return {bookingUnavailable:true};
+      const state=busyStatus(await result.json());
+      return state==='free'?null:state==='busy'?{bookingConflict:true}:{bookingUnavailable:true};
+     }catch{return {bookingUnavailable:true}}
+    };
     if(action==='prepare'){
+     if(booking){
+      const prior=await alreadyHeld();
+      if(prior&&!prior.addMeet)return json(prior);
+      if(!prior?.addMeet){const gate=await checkBooking();if(gate)return json(gate);}
+     }
      const proof=await protect(secret,binding,JSON.stringify({hash:await digest(JSON.stringify(details)),expires:Date.now()+600000}));
      return json({proof,email:grant.email});
     }
@@ -682,19 +815,30 @@ export function createGoogle(env){
      const review=JSON.parse(await protect(secret,binding,ticket,true));
      if(review.expires<=Date.now()||review.hash!==await digest(JSON.stringify(details)))return json({review:true});
     }catch{return json({review:true})}
-    const hash=await crypto.subtle.digest('SHA-256',bytes(JSON.stringify([id,grant.subject,requestId])));
-    const eid=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
-    const time=t=>new Date(t).toISOString();
     const utc=t=>({dateTime:time(t).slice(0,-1),timeZone:'UTC'});
     const content=description+(conference==='external'?'\n\nJoin call: '+safeCallUrl(joinUrl):'');
     const data=ms?{subject:title,body:{contentType:'text',content},start:utc(start),end:utc(end),transactionId:eid,
        ...(conference==='teams'?{isOnlineMeeting:true,onlineMeetingProvider:'teamsForBusiness'}:{})}:
       {id:eid,summary:title,description:content,start:{dateTime:time(start)},end:{dateTime:time(end)},
-       ...(conference==='meet'?{conferenceData:{createRequest:{requestId:eid,conferenceSolutionKey:{type:'hangoutsMeet'}}}}:{})};
-    const endpoint=ms?'https://graph.microsoft.com/v1.0/me/events':'https://www.googleapis.com/calendar/v3/calendars/primary/events';
-    const insertUrl=endpoint+(!ms&&conference==='meet'?'?conferenceDataVersion=1':'');
-    const authHeaders={Authorization:'Bearer '+grant.token,'Content-Type':'application/json'};
+       ...(conference==='meet'?meetData(eid):{})};
+    const insertUrl=endpoint+(booking?(conference==='meet'?'?conferenceDataVersion=1&sendUpdates=none':'?sendUpdates=none'):!ms&&conference==='meet'?'?conferenceDataVersion=1':'');
     try{
+     if(booking){
+      // A retry cannot create a second event for the same Gmail thread.
+      const prior=await alreadyHeld();
+      if(prior?.addMeet){
+       const updated=await http(endpoint+'/'+eid+'?conferenceDataVersion=1&sendUpdates=none',
+        {method:'PATCH',headers:{...authHeaders,'If-Match':prior.etag},body:JSON.stringify(meetData('meet-'+eid))});
+       if(updated.status===412)return json({review:true});
+       if(!updated.ok)return json({uncertain:true});
+       const event=await updated.json();
+       if(!verifiedEvent(event))return json({uncertain:true});
+       return json(bookedResult(event,true));
+      }
+      if(prior)return json(prior);
+      const gate=await checkBooking();
+      if(gate)return json(gate);
+     }
      if(conference==='teams'){
       const calendar=await http('https://graph.microsoft.com/v1.0/me/calendar?$select=allowedOnlineMeetingProviders',{headers:authHeaders});
       if(!calendar.ok)return json({onlineUnavailable:true});
@@ -703,10 +847,14 @@ export function createGoogle(env){
      }
      let res=await http(insertUrl,{method:'POST',headers:authHeaders,body:JSON.stringify(data)});
      if(res.status===401||res.status===403)return json({reconnect:true});
-     if(!ms&&res.status===409)res=await http(endpoint+'/'+eid,{headers:authHeaders});
+     if(!ms&&res.status===409){
+      if(booking){const prior=await alreadyHeld();return json(prior&&!prior.addMeet?prior:{uncertain:true});}
+      res=await http(endpoint+'/'+eid,{headers:authHeaders});
+     }
      if(!res.ok)return json({uncertain:true});
      const saved=await res.json();
      if(!saved.id||!ms&&(saved.id!==eid||saved.status==='cancelled'||saved.summary!==title||Date.parse(saved.start?.dateTime)!==start||Date.parse(saved.end?.dateTime)!==end))return json({uncertain:true});
+     if(booking)return json(bookedResult(saved,false));
      const link=conference==='external'?safeCallUrl(joinUrl):conference==='teams'?safeCallUrl(saved.onlineMeeting?.joinUrl):
        conference==='meet'?safeCallUrl(saved.conferenceData?.entryPoints?.find(p=>p.entryPointType==='video')?.uri||saved.hangoutLink):'';
      const failed=conference==='meet'&&saved.conferenceData?.createRequest?.status?.statusCode==='failure';
@@ -717,6 +865,30 @@ export function createGoogle(env){
    if(service!=='identity'){
     if(!link||!ready)return action==='notify'?json({connectRequired:true}):json({},403);
     const context=async()=>({user_id:id,subject:link.subject,ticket:await session(),purpose:'gmail-tab:'+link.linked_at});
+    async function inspectBooking(grant){
+     if(service!=='gmail'||!grant.token||!(grant.until>Date.now()))return json({reconnect:true});
+     const opaque=options?.replyProof;
+     if(typeof opaque!=='string'||opaque.length>16000)return json({noBooking:true});
+     try{
+      const proofContext={user_id:id,subject:link.subject,ticket:link.linked_at,purpose:'reply-source'};
+      const proof=JSON.parse(await protect(client_secret+'|'+key,proofContext,opaque,true));
+      if(proof.until<=Date.now())return json({noBooking:true});
+      const get=async url=>{
+       const response=await http(url,{headers:{Authorization:'Bearer '+grant.token}});
+       if(!response.ok)throw Object.assign(Error('Gmail thread read failed'),{status:response.status});
+       return response.json();
+      };
+      const result=await getOffer({get,proof,readBody:mailBody,account:link.email});
+      if(!result)return json({noBooking:true});
+      const {threadId,slots,choice,answer}=result;
+      const bookingContext={...proofContext,purpose:'gmail-booking-v1'};
+      const bookingProof=await protect(client_secret+'|'+key,bookingContext,JSON.stringify({threadId,slots,until:Date.now()+600000}));
+      return json({slots,choice,answer,bookingProof});
+     }catch(err){
+      if(err.status===401||err.status===403)return json({reconnect:true});
+      return json({bookingUnavailable:true});
+     }
+    }
     async function readMail(grant,issue,saved=false){
      if(!grant.token || !Number.isFinite(grant.until)||grant.until<=Date.now())return json({reconnect:true});
      try{
@@ -844,7 +1016,7 @@ export function createGoogle(env){
      await setSaved(null);
      return json({connected:true,email:link.email,saved:service!=='gmail'&&!!link.gmail_sealed,calendarSaved:service!=='calendar'&&!!link.calendar_sealed});
     }
-    if(action==='saved'||action==='notify'&&service==='gmail'){
+    if(action==='saved'||service==='gmail'&&['notify','booking-offer'].includes(action)){
      if(!link[column])return action==='notify'?json({connectRequired:true}):json({reconnect:true});
      let refresh;
      try{refresh=await protect(sealKey,savedContext,link[column],true)}
@@ -869,20 +1041,22 @@ export function createGoogle(env){
       const data=await preview(service,grant.access_token,options);
       return json({service,...data,calendarSaved:true});
      }
+     if(action==='booking-offer')return await inspectBooking({token:grant.access_token,until:Date.now()+Number(grant.expires_in)*1000});
      if(action==='notify'){
-      try{return json({service,...await inboxNotice('gmail',grant.access_token)})}
+      try{return json({service,...await inboxNotice('gmail',grant.access_token,options?.details===true)})}
       catch{return json({error:'inbox_unavailable'},502)}
      }
      return await readMail({token:grant.access_token,until:Date.now()+Number(grant.expires_in)*1000},false);
     }
-    if((action==='reuse'||action==='notify-reuse') && service==='gmail'){
+    if(['reuse','notify-reuse','booking-offer-reuse'].includes(action) && service==='gmail'){
      if(typeof pass!=='string'||pass.length>16384)return json({},400);
      let grant;
      try{grant=JSON.parse(await protect(client_secret,await context(),pass,true))}
      catch{return json({reconnect:true})}
+     if(action==='booking-offer-reuse')return await inspectBooking(grant);
      if(action==='notify-reuse'){
       if(!grant.token||!(grant.until>Date.now()))return json({reconnect:true});
-      try{return json({service,...await inboxNotice('gmail',grant.token)})}
+      try{return json({service,...await inboxNotice('gmail',grant.token,options?.details===true)})}
       catch{return json({error:'inbox_unavailable'},502)}
      }
      return await readMail(grant,false);
@@ -958,7 +1132,7 @@ export function createGoogle(env){
       row.purpose==='google-mail'?['https://www.googleapis.com/auth/gmail.compose']:
       [ms?'Calendars.ReadWrite':'https://www.googleapis.com/auth/calendar.events.owned'];
     if(!access_token||!(expires_in>60)||!required.every(s=>ms?hasMicrosoftScope(scope,s):scope?.split(' ').includes(s)))return finish(false);
-    if((row.purpose==='outlook-calendar'&&row.keep_calendar||['google-mail','outlook-inbox'].includes(row.purpose)&&row.keep_mail)&&!refresh_token)return finish(false);
+    if((['google-create','outlook-calendar'].includes(row.purpose)&&row.keep_calendar||['google-mail','outlook-inbox'].includes(row.purpose)&&row.keep_mail)&&!refresh_token)return finish(false);
     const profile=await http(ms?'https://graph.microsoft.com/v1.0/me?$select=id,mail,userPrincipalName':'https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+access_token}});
     if(!profile.ok)return finish(false);
     const info=await profile.json();
@@ -970,7 +1144,7 @@ export function createGoogle(env){
     }
     const until=Date.now()+(Math.min(3600,expires_in)-30)*1000;
     const sealed=await protect(client_secret,{...row,subject},JSON.stringify({subject,email,token:access_token,until,
-      refresh:row.purpose==='outlook-calendar'&&row.keep_calendar||['google-mail','outlook-inbox'].includes(row.purpose)&&row.keep_mail?refresh_token:undefined}));
+      refresh:['google-create','outlook-calendar'].includes(row.purpose)&&row.keep_calendar||['google-mail','outlook-inbox'].includes(row.purpose)&&row.keep_mail?refresh_token:undefined}));
     filter.expires_at='gt.'+new Date().toISOString();
     const patch={subject,email,verifier:'',sealed,expires_at:new Date(Math.min(until,Date.now()+600000)).toISOString()};
     if(row.purpose==='outlook-calendar'){

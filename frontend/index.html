@@ -8,7 +8,7 @@
     http-equiv="Content-Security-Policy"
     content="default-src 'none'; font-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src https://project.example.invalid wss://project.example.invalid; base-uri 'none'; form-action 'none'"
   />
-  <title>EazN · Personal workspace</title>
+  <title>EazN · Email, calendar & daily work</title>
   <meta name="theme-color" content="#f7f9f8">
   <script>
     try {document.documentElement.classList.toggle("dark",localStorage.getItem("eazn-theme")==="dark")} catch {}
@@ -16,39 +16,45 @@
   <link rel="stylesheet" href="./assets/schedule.css?v=27">
   <link rel="stylesheet" href="./assets/profile-workspace.css?v=34">
   <link rel="stylesheet" href="./assets/results-workspace.css?v=36">
-  <link rel="stylesheet" href="./assets/notifications.css?v=45">
+  <link rel="stylesheet" href="./assets/notifications.css?v=50">
+  <link rel="stylesheet" href="./assets/interface.css?v=3">
+  <link rel="stylesheet" href="./assets/productivity.css?v=1">
   <link rel="icon" href="./assets/mark.svg">
   <body>
   <section id="login">
    <div class="scene">
     <div class="brand"><img src="assets/mark.svg" alt="">EazN</div>
-    <h1>Everyday work,<br><em>made easier.</em></h1>
-    <p>Plan your day, draft replies and turn team discussions into clear next steps.</p>
-    <div class="demo" aria-label="Example of EazN organizing team tasks">
-      <div class="question"><i data-lucide="notebook-text"></i>Turn our meeting notes into a plan.</div>
-      <div class="path"></div>
-      <div class="plan">
-        <div class="planTitle"><img src="assets/mark.svg" alt="">Launch plan <small>3 tasks</small></div>
-        <div><span class="tile"><i data-lucide="pen-line"></i></span>Finalize the brief<b>Today</b><span class="initial">JD</span></div>
-        <div><span class="tile"><i data-lucide="mail"></i></span>Draft client update<b>Tue</b><span class="initial">AM</span></div>
-        <div><span class="tile"><i data-lucide="calendar-days"></i></span>Plan team review<b>Wed</b><span class="initial">TO</span></div>
+    <div class="sceneCopy">
+      <span class="sceneLabel">THE EVERYDAY WORKSPACE</span>
+      <h1>Less inbox.<br><em>More done.</em></h1>
+      <p>Catch up on email, draft the reply, and find a time to meet. EazN gets the details ready. You decide what gets sent or saved.</p>
+    </div>
+    <div class="welcomeVisual">
+     <img class="welcomePhoto" src="./assets/eazn-welcome-desk.webp" width="1120" height="747" alt="An open notebook and pen on a sunlit green desk">
+     <figure class="productExample flowExample">
+      <figcaption><span>From inbox to calendar</span><small>Example workflow</small></figcaption>
+      <div class="flowSteps">
+       <div class="sampleRow"><span class="sampleGlyph"><i data-lucide="mail"></i></span><span><strong>Client asks to meet</strong><small>Read the request in Gmail</small></span><b>Inbox</b></div>
+       <div class="sampleRow"><span class="sampleGlyph warm"><i data-lucide="calendar-days"></i></span><span><strong>Offer two open times</strong><small>Check availability and review the reply</small></span><b>Draft</b></div>
+       <div class="sampleRow"><span class="sampleGlyph violet"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="m15 10 6-3v10l-6-3"/></svg></span><span><strong>Save the chosen time</strong><small>Confirm the hold and add Google Meet</small></span><b>Calendar</b></div>
       </div>
+     </figure>
     </div>
    </div>
    <div class="access">
     <button class="icon theme" aria-label="Switch theme"></button>
     <div class="gate">
-     <h2 id="authTitle">Welcome back</h2>
-     <p id="authHint">Sign in to your EazN workspace.</p>
-     <form id="auth">
-      <label>Email address<div class="field"><i data-lucide="mail"></i><input type="email" id="email" required autocomplete="username" placeholder="you@example.com"></div></label>
-      <label>Password<div class="field"><i data-lucide="lock-keyhole"></i><input id="pass" type="password" required autocomplete="current-password" minlength="8" placeholder="Enter your password"><button type="button" class="icon" aria-label="Show password" id="reveal"><i data-lucide="eye"></i></button></div></label>
+     <div class="authEyebrow">YOUR EAZN ACCOUNT</div><h2 id="authTitle">Welcome back</h2>
+     <p id="authHint">Sign in to review email, check your calendar, and plan what’s next.</p>
+     <form id="auth" autocomplete="off">
+      <label>Email address<div class="field"><i data-lucide="mail"></i><input type="email" id="email" required autocomplete="off" placeholder="you@example.com"></div></label>
+      <label>Password<div class="field"><i data-lucide="lock-keyhole"></i><input id="pass" type="password" required autocomplete="off" minlength="8" placeholder="Enter your password"><button type="button" class="icon" aria-label="Show password" id="reveal"><i data-lucide="eye"></i></button></div></label>
       <div id="accessOptions">
        <label><input type="checkbox" id="rememberDevice">Stay signed in</label>
        <button id="forgot" type="button">Forgot password?</button>
       </div>
-      <button class="primary" id="enter">Sign in <i data-lucide="arrow-right"></i></button>
-      <button class="primary" id="signup" hidden>Create account <i data-lucide="arrow-right"></i></button>
+      <button class="primary" id="enter">Sign in</button>
+      <button class="primary" id="signup" hidden>Create account</button>
      </form>
      <form id="recover" hidden>
       <label>Email address<div class="field"><i data-lucide="mail"></i><input id="recoveryEmail" type="email" autocomplete="username" placeholder="you@example.com" required></div></label>
@@ -62,8 +68,8 @@
      <button id="backLogin" type="button" hidden>Back to sign in</button>
      <div class="switch" id="switchRow"><span id="switchHint">New to EazN?</span> <button id="mode">Create an account</button></div>
     </div>
-    <div class="security"><i data-lucide="shield-check"></i> <span id="deviceHint">Your session stays in this tab</span></div>
-    <p class="privacyLink"><a href="./privacy.html">Privacy policy</a></p>
+    <div class="accessFooter"><div class="security"><i data-lucide="shield-check"></i><span id="deviceHint">You’ll need to sign in again after refreshing</span></div>
+    <a href="./privacy.html">Privacy policy</a></div>
    </div>
   </section>
   <main id="desk" hidden>
@@ -78,24 +84,70 @@
    </aside>
    <section id="space">
     <header class="row"><div class="row"><button id="expand" class="icon" aria-label="Show sidebar"><i data-lucide="panel-left"></i></button><b id="caption">New chat</b></div>
-    <div class="row"><button class="icon noticeBell" id="noticeBell" type="button" aria-label="Message notifications"><svg class="bellGlyph" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21a2 2 0 0 0 4 0"/></svg><span id="noticeBadge" hidden></span></button><button class="icon" id="mobileFresh" aria-label="New chat"><i data-lucide="square-pen"></i></button><button class="theme icon" aria-label="Switch theme"></button><button class="prefs avatar" aria-label="Profile and memory"></button></div></header>
+    <div class="row headerTools"><div class="noticeProviders" aria-label="Provider notifications" role="group">
+    <button class="icon providerNotice" data-notice="gmail" type="button" title="Gmail notifications" aria-label="Gmail notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg><span class="providerBadge" hidden></span></button>
+    <button class="icon providerNotice" data-notice="zoom" type="button" title="Zoom notifications" aria-label="Zoom notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="m15 10 6-3v10l-6-3"/></svg><span class="providerBadge" hidden></span></button>
+    <button class="icon providerNotice" data-notice="outlook-inbox" type="button" title="Outlook notifications" aria-label="Outlook notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8"/><path d="m14 9 6 4-5 3"/><rect x="2.5" y="7" width="10" height="11" rx="2"/><ellipse cx="7.5" cy="12.5" rx="2" ry="2.5"/></svg><span class="providerBadge" hidden></span></button>
+    </div><button class="icon" id="mobileFresh" aria-label="New chat"><i data-lucide="square-pen"></i></button><button class="theme icon" aria-label="Switch theme"></button><button class="prefs avatar" aria-label="Profile and memory"></button></div></header>
     <div id="feed" aria-live="polite"></div>
-    <div id="start"><img class="crest" src="assets/mark.svg" alt=""><h1 id="hello">Hello</h1><p>What can I make easier today?</p></div>
+    <div id="start" class="welcomePanel">
+     <div class="welcomeCopy">
+      <span class="welcomeLabel"><img src="assets/mark.svg" alt=""> YOUR DAILY WORKSPACE</span>
+      <h1 id="hello">Hello</h1>
+      <p>See what needs a reply, make room on your calendar, or turn your notes into a plan.</p>
+      <div class="workTags" aria-hidden="true"><span><i data-lucide="mail"></i> Inbox</span><span><i data-lucide="calendar-days"></i> Calendar</span><span><i data-lucide="list-checks"></i> Next steps</span></div>
+     </div>
+     <div class="deskArtwork" aria-hidden="true">
+      <div class="artBoard">
+       <div class="artTop"><span>DAY PLAN</span><i data-lucide="calendar-days"></i></div>
+       <div class="artSchedule"><span>9 AM</span><div><i></i></div><span>10 AM</span><div><i></i><b></b></div><span>11 AM</span><div><i></i></div></div>
+      </div>
+      <div class="artNote"><i data-lucide="mail"></i><span><strong>Client follow-up</strong><small>Ready to review</small></span><i data-lucide="check"></i></div>
+     </div>
+    </div>
     <div class="compose">
-     <form id="send"><textarea maxlength="4000" id="message" aria-label="Message EazN" rows="1" placeholder="Ask EazN, or paste notes to get started…" required></textarea>
-      <div class="row"><button type="button" class="prefs memory"><i data-lucide="brain"></i>Memory</button>
+     <form id="send"><textarea maxlength="4000" id="message" aria-label="Message EazN" rows="1" placeholder="Try “Show my latest 5 emails” or paste meeting notes…" required></textarea>
+      <div class="row"><div class="composeTools"><button type="button" class="prefs memory"><i data-lucide="brain"></i>Memory</button>
+       <button type="button" id="openWebLookup" class="memory" aria-label="Check the web"><i data-lucide="search"></i>Check web</button></div>
       <button id="queue" aria-label="Send message"><i data-lucide="arrow-up"></i></button></div></form>
      <section class="shortcuts" aria-label="Suggested tasks">
-       <div class="modes" role="group" aria-label="Prompt categories">
-         <button id="personal" aria-pressed="true">My day</button>
-         <button id="team" aria-pressed="false">Team tasks</button>
-       </div>
+       <div class="shortcutHeading"><h2>Get started</h2><div class="modes" role="group" aria-label="Prompt categories">
+         <button id="personal" aria-pressed="true">Inbox &amp; calendar</button>
+         <button id="team" aria-pressed="false">Writing &amp; planning</button>
+       </div></div>
        <div class="ideas"></div>
      </section>
     </div>
     <footer>EazN can make mistakes. Check important details. <button id="privacy">How your data is used</button> · <a href="./privacy.html">Privacy policy</a></footer>
    </section>
   </main>
+  <dialog id="webLookupDialog" aria-labelledby="webLookupTitle">
+    <div class="row"><h2 id="webLookupTitle">Check the web</h2><button type="button" id="closeWebLookup" aria-label="Close web lookup">×</button></div>
+    <p id="webLookupReason">EazN does not have live web results in chat yet. Check recent public sources in a separate tab.</p>
+    <label for="publicWebQuery">Public search query</label>
+    <input id="publicWebQuery" maxlength="240" aria-describedby="publicWebHelp" autocomplete="off" spellcheck="false">
+    <p id="publicWebHelp">Review the query first. Only the text in this field goes to Google if you open it. Do not include personal or confidential details.</p>
+    <a id="publicWebLink" class="primary" target="_blank" rel="noopener noreferrer" hidden>See Google results</a>
+    <p id="publicWebStatus" role="status"></p>
+  </dialog>
+  <dialog id="slackDmsDialog" aria-labelledby="slackDmTitle">
+  <div class="noticeHead"><h2 id="slackDmTitle">Slack direct messages</h2><button id="slackDmClose" type="button" aria-label="Close Slack direct messages">×</button></div>
+  <p id="slackDmStatus" role="status"></p>
+  <div class="noticeActions" id="slackDmConnection"></div>
+  <a id="slackDmAuthorize" target="_blank" rel="noopener noreferrer" hidden>Continue to Slack</a>
+  <div class="noticeActions" id="slackDmList"></div>
+  <div id="slackDmMessages"></div>
+  <form id="slackDmEdit" hidden><label>Slack reply<textarea id="slackDmBody" maxlength="4000" rows="5" required></textarea></label><button class="primary">Review reply</button></form>
+  <section id="slackDmReview" hidden><pre id="slackDmPreview" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+  <button id="slackDmBack" type="button">Edit reply</button><button class="primary" id="slackDmSend" type="button">Confirm &amp; send Slack reply</button></section>
+</dialog>
+
+  <dialog id="bookingHandoffDialog" aria-labelledby="bookingTitle">
+    <div class="noticeHead"><h2 id="bookingTitle">Review booking reply</h2><button type="button" id="bookingClose" aria-label="Close booking review">×</button></div>
+    <p id="bookingStatus" role="status"></p>
+    <p id="bookingReply" class="mailReportBody" hidden></p>
+    <div id="bookingChoices" class="noticeActions"></div>
+  </dialog>
   <dialog id="noticeDialog" aria-labelledby="noticeHeading">
    <div class="noticeHead"><h2 id="noticeHeading">Message notifications</h2><button id="noticeClose" type="button" aria-label="Close notifications">×</button></div>
    <p id="noticeInfo">EazN checks connected inboxes while this tab is open.</p>
@@ -111,6 +163,7 @@
      <button type="button" id="googleCalendarOverview"><i data-lucide="calendar-days"></i><strong>Google Calendar</strong><span>View schedule</span><small data-provider-status="google" data-state="unknown">Check connection</small></button>
      <button type="button" id="outlookBrowse"><i data-lucide="calendar"></i><strong>Outlook Calendar</strong><span>View schedule</span><small data-provider-status="outlook" data-state="unknown">Check connection</small></button>
      <button type="button" id="zoomOpen"><i data-lucide="video"></i><strong>Zoom</strong><span>View meetings</span><small data-provider-status="zoom" data-state="available">Available to connect</small></button>
+     <button type="button" id="slackDmsOpen" data-slack-pilot hidden><i data-lucide="message-square"></i><strong>Slack</strong><span>Direct messages</span><small>Private pilot</small></button>
      <button type="button" id="gmailOverview"><i data-lucide="mail"></i><strong>Gmail</strong><span>View inbox</span><small data-provider-status="gmail" data-state="unknown">Check connection</small></button>
     </div>
    </section>
@@ -119,6 +172,8 @@
     <section class="providerCard">
      <div class="row"><strong>Google</strong><span id="googleState" role="status">Not checked</span></div>
      <p id="googleInfo">Check your account link before continuing.</p>
+     <button id="forgetBookingAccess" type="button" hidden>Remove saved Google Calendar booking access</button>
+     <p id="bookingAccessNotice" role="status"></p>
      <div id="googleReads" hidden>
       <h3>Read-only previews</h3>
       <p>Try “Show my latest 10 emails” in chat or choose a filter below. Previews stay out of chat history and Gemini.</p>
@@ -158,6 +213,12 @@
    <section class="settingsCard" aria-labelledby="profileHeading">
    <h3 id="profileHeading">Your profile</h3>
    <div id="who"></div>
+   <section aria-labelledby="profileGeminiDraftTitle">
+     <h3 id="profileGeminiDraftTitle">Gmail drafting</h3>
+     <p>When enabled, opening a suggested reply shares a short email excerpt and working draft with Google Gemini. This never sends an email. This setting applies to your account in this browser.</p>
+     <button id="profileAutoGeminiDraft" type="button" aria-pressed="false">Draft Gmail replies with Gemini</button>
+     <p id="profileAutoGeminiStatus" role="status"></p>
+   </section>
    <form id="profile"><label>Display name<input id="alias" maxlength="80" required></label><button class="primary">Save name</button></form>
    <details id="passwordSettings">
     <summary>Change password</summary>
@@ -195,6 +256,15 @@
         <p id="zoomHelp" hidden>Need a Zoom link? <a href="https://zoom.us/meeting/schedule" target="_blank" rel="noopener noreferrer">Schedule in Zoom</a>, then paste the join link here.</p>
       </fieldset>
       <label><span id="bodyLabel"></span><textarea id="draftBody" rows="5" maxlength="20000"></textarea></label>
+      <div id="replyTimeControls" hidden>
+        <button id="suggestReplyTimes" type="button">Add two available times next week</button>
+        <p id="replyTimeStatus" role="status">Checks your primary Google Calendar, weekdays 9:00–17:00 in your device time zone. Nothing is booked.</p>
+      </div>
+      <div id="draftGeminiControls" hidden>
+        <button id="draftAutoGemini" type="button" aria-pressed="false">Draft Gmail replies with Gemini</button>
+        <button id="restoreDraftBeforeGemini" type="button" hidden>Restore previous draft</button>
+        <p id="draftGeminiStatus" role="status"></p>
+      </div>
       <label id="draftFollowUpOption" hidden><input id="draftFollowUp" type="checkbox"> Remind me after two days if there’s no reply</label>
       <button class="primary">Review details</button>
     </form>
@@ -203,6 +273,8 @@
       <div id="previewBody"></div>
       <div id="calendarSave" hidden>
         <p id="saveNotice" role="status" style="overflow-wrap:anywhere"></p>
+        <label id="keepBookingRow" hidden><input id="keepBookingAccess" type="checkbox" autocomplete="off"> Keep Google Calendar booking access connected</label>
+        <p id="savedEvent" hidden><a id="savedEventLink" target="_blank" rel="noopener noreferrer">Open event in Google Calendar</a></p>
         <p id="savedCall" hidden><a id="savedCallLink" target="_blank" rel="noopener noreferrer">Join call</a></p>
         <p><a id="authorizeMeeting" hidden target="_blank" rel="noopener noreferrer"></a></p>
         <button class="primary" id="saveMeeting" type="button">Connect calendar</button>
@@ -290,11 +362,16 @@
   <script src="./assets/calendar-results.js?v=35"></script>
   <script src="./assets/outlook.js?v=35"></script>
   <script src="./assets/senders.js?v=33"></script>
-  <script src="./assets/actions.js?v=43"></script>
-  <script src="./assets/zoom.js?v=35"></script>
-  <script src="./assets/mail-assistance.js?v=46"></script>
-  <script src="./assets/notifications.js?v=43"></script>
-  <script src="./assets/drafts.js?v=43"></script>
+  <script src="./assets/actions.js?v=49"></script>
+  <script src="./assets/zoom.js?v=50"></script>
+  <script src="./assets/public-records.js?v=1"></script>
+  <script src="./assets/web-lookup.js?v=2"></script>
+  <script src="./assets/mail-assistance.js?v=54"></script>
+  <script src="./assets/slack-dms.js?v=1"></script>
+  <script src="./assets/notifications.js?v=50"></script>
+  <script src="./assets/reply-times.js?v=1"></script>
+  <script src="./assets/booking-handoff.js?v=3"></script>
+  <script src="./assets/drafts.js?v=56"></script>
   <div id="status" role="status"></div>
   <script src="./assets/ui.min.js"></script>
   <script src="./assets/auth.js"></script>
@@ -352,12 +429,12 @@
     }
     function clearSession() {
       for (const provider of ["google","gmail","outlook"]) resultsWorkspace.status(provider,"unknown");
-      messageNotifications.stop();calendarSave.clear();actionLinks.clear();zoomMeetings.clear();outlookView.clear();calendarResults.close();endGmail();resetConnections();
+      messageNotifications.stop();slackDms.clear();bookingHandoff.clear();calendarSave.clear();actionLinks.clear();zoomMeetings.clear();outlookView.clear();calendarResults.close();endGmail();resetConnections();
       seq++;
       active=null;
       activeId="";
       $("passwordSettings").open=false;
-      $("deviceHint").textContent="Your session stays in this tab";
+      $("deviceHint").textContent="You’ll need to sign in again after refreshing";
       searchText.clear();showPrompts("personal");
       $("feed").removeAttribute("data-id");
       document.querySelectorAll('dialog[open]').forEach(d=>d.close());
@@ -691,6 +768,7 @@
       googleTicket=null;
       googleLink.hidden=true;googleLink.removeAttribute("href");
       connections.open=false;
+      $("forgetBookingAccess").hidden=true;$("bookingAccessNotice").textContent="";
       $("googleInfo").textContent="Check your account link before continuing.";
       $("googleState").textContent="Not checked";
       googleAction.textContent="Check status";
@@ -842,12 +920,28 @@
         }
       }
     }
-    connections.ontoggle=()=>connections.open?googleAccount("status"):resetConnections();
+    connections.ontoggle=()=>{
+      if(connections.open){googleAccount("status");calendarSave.refreshBookingAccess();}
+      else resetConnections();
+    };
     $("settings").addEventListener("close",resetConnections);
     googleAction.onclick=()=>{
       const action=googleAction.dataset.action;
       if(action!=="disconnect"||confirm("Remove this Google identity from EazN? This won’t change your Google account."))googleAccount(action);
     };
+    function clearGateCredentials(){
+      $("email").value="";$("pass").value="";$("rememberDevice").checked=false;
+    }
+    function clearRememberedSession(){try{localStorage.removeItem(deviceKey)}catch{}}
+    addEventListener("pagehide",clearGateCredentials);
+    addEventListener("pageshow",event=>{
+      if(!event.persisted)return;
+      clearGateCredentials();
+      if(active&&active!==device){
+        const prior=active;clearSession();showGate("auth");
+        endSession(prior);
+      }
+    });
     function authClient(keep=false,refresh=true){
       return new EazNAuth({
         url:base+"/auth/v1",headers:{apikey:key},
@@ -859,7 +953,7 @@
     function showGate(id,title,hint){
       for(const form of ["auth","recover","reset"])$(form).hidden=form!==id;
       $("switchRow").hidden=id!=="auth";$("backLogin").hidden=id==="auth";
-      $("deviceHint").textContent=id==="auth"?"Your session stays in this tab":"Use a password unique to EazN";
+      $("deviceHint").textContent=id==="auth"?"You’ll need to sign in again after refreshing":"Use a password unique to EazN";
       if(id==="auth")switchMode(false);
       else {$("authTitle").textContent=title;$("authHint").textContent=hint}
     }
@@ -880,14 +974,14 @@
       version++;active=client;activeId=session.user.id;token=session.access_token;
       $("who").textContent=session.user.email||"";
       $("login").hidden=true;$("desk").hidden=$("logout").hidden=false;
-      personalize("");watchReplies(activeId);messageNotifications.start();
+      personalize("");watchReplies(activeId);messageNotifications.start();slackDms.checkAvailability();
       try{await Promise.all([refresh(),loadMemory()])}catch(e){tell(e.message)}
     }
     async function endSession(client){
       if(!client)return;
       try{const {error}=await client.signOut({scope:"local"});if(error)throw error}
       catch{
-        if(client===device)try{localStorage.removeItem(deviceKey)}catch{}
+        if(client===device)clearRememberedSession();
         tell("Signed out here. Server sign-out could not be verified.");
       }finally{await client.stopAutoRefresh()}
     }
@@ -905,7 +999,7 @@
         }
       })
     }
-    $("rememberDevice").onchange=()=>$("deviceHint").textContent=$("rememberDevice").checked?"Use this only on a trusted personal device":"Your session stays in this tab";
+    $("rememberDevice").onchange=()=>$("deviceHint").textContent=$("rememberDevice").checked?"Use this only on a trusted personal device":"You’ll need to sign in again after refreshing";
     $("forgot").onclick=()=>{
       tell("");$("pass").value="";$("recoveryEmail").value=$("email").value;
       showGate("recover","Reset your password","Enter your account email and we’ll send you a reset link.");
@@ -928,12 +1022,14 @@
       const result=create?await client.signUp({email,password}):await client.signInWithPassword({email,password});
       const data=ok(result);
       if(!data.session){switchMode(false);return tell("Check your email for confirmation, then sign in here.")}
+      if(!keep)clearRememberedSession();
+      clearGateCredentials();
       await client.startAutoRefresh();
       await enterDesk(client,data.session);
     });
     $("logout").onclick=async()=>{
-      const prior=active; clearSession();showGate("auth");
-      await endSession(prior);
+      const prior=active; clearSession();clearGateCredentials();showGate("auth");
+      try{await endSession(prior)}finally{clearRememberedSession()}
     };
     formHandler("recover",async()=>{
       const email=$("recoveryEmail").value.trim();
@@ -1005,7 +1101,7 @@
       }
       if(access_token||queryArgs.has("code"))return tell("Sign in below to continue.");
       let saved=false;try{saved=!!localStorage.getItem(deviceKey)}catch{}
-      if(!saved)return;
+      if(!saved){clearGateCredentials();return;}
       $("auth").hidden=$("switchRow").hidden=true;
       $("authHint").textContent="Opening your workspace…";
       const {session}=ok(await device.getSession());
@@ -1044,9 +1140,13 @@
       feed.replaceChildren();
       const turns=rows.reverse().filter(r=>r.thread_id===thread);
       $("space").classList.toggle("empty",!turns.length);
+      let previousQuestion="";
       for(const r of turns){
-        bubble(feed,originalPrompt(r.prompt),"mine");
-        if(r.reply) answer(r);
+        const question=originalPrompt(r.prompt);
+        bubble(feed,question,"mine");
+        const fact=publicRecords.resolve(question,previousQuestion);
+        previousQuestion=question;
+        if(fact||r.reply) answer(r,fact);
         else if(r.attempts>=3 && Date.now()-Date.parse(r.claimed_at)>300000) bubble(feed,"Processing failed. Send again.");
         else {
           const el=bubble(feed,Date.now()-Date.parse(r.created_at)>30000?"Still waiting for a reply":"EazN is thinking","thinking");
@@ -1070,6 +1170,22 @@
       resetMessage();
       return refresh();
     });
+    const lookupDialog=$("webLookupDialog"),lookupInput=$("publicWebQuery"),lookupLink=$("publicWebLink");
+    function updateLookupLink(){
+      const url=webLookup.searchURL(lookupInput.value);
+      lookupLink.hidden=!url;
+      if(url)lookupLink.href=url;else lookupLink.removeAttribute("href");
+      $("publicWebStatus").textContent=(!url&&lookupInput.value.trim())?"Enter a public search phrase without personal or confidential details.":"";
+    }
+    function openWebLookup(typed=""){
+      const q=typed.length<=240&&webLookup.searchURL(typed)?webLookup.query(typed):"";
+      lookupInput.value=q;
+      updateLookupLink();lookupDialog.showModal();lookupInput.focus();
+    }
+    lookupInput.addEventListener("input",updateLookupLink);
+    $("openWebLookup").onclick=()=>openWebLookup($("message").value.trim());
+    $("closeWebLookup").onclick=()=>lookupDialog.close();
+    lookupDialog.addEventListener("close",()=>{lookupInput.value="";updateLookupLink()});
     $("send").onsubmit = act(async () => {
       const prompt = $("message").value.trim();
       if (!prompt || !thread || $("queue").disabled) return;
@@ -1105,6 +1221,7 @@
         connections.scrollIntoView({block:"start"});
         return;
       }
+      if(webLookup.explicitlyRequested(prompt)){closeMobile();openWebLookup(prompt);return;}
       forceEnd=true;
       $("queue").disabled = true;
       try {
@@ -1174,13 +1291,13 @@
     function switchMode(create){
       $("accessOptions").hidden=create;
       $("rememberDevice").checked=false;
-      $("deviceHint").textContent="Your session stays in this tab";
+      $("deviceHint").textContent="You’ll need to sign in again after refreshing";
       $("signup").hidden=!create;$("enter").hidden=create;
       $("authTitle").textContent=create?"Create your account":"Welcome back";
-      $("authHint").textContent=create?"Start your personal EazN workspace.":"Sign in to your EazN workspace.";
+      $("authHint").textContent=create?"Set up your workspace for email, meetings, and daily work.":"Sign in to review email, check your calendar, and plan what’s next.";
       $("switchHint").textContent=create?"Already have an account?":"New to EazN?";
       $("mode").textContent=create?"Sign in":"Create an account";
-      $("pass").autocomplete=create?"new-password":"current-password";
+      $("pass").autocomplete=create?"new-password":"off";
       $("pass").placeholder=create?"At least 8 characters":"Enter your password";
       $("pass").value="";$("pass").type="password";revealIcon();tell("");
     }
@@ -1231,7 +1348,8 @@
       if(!profile||!activeId)return;
       profile.click();connections.open=true;
       if(ready){
-        mailCommand=inbox.parse("Show my latest emails");
+        mailCommand=inbox.parse("Show my latest 10 unread emails");
+        if(!mailCommand||mailCommand.error)mailCommand={filter:"unread",sender:"",count:10,summary:false,...inbox.range("unread")};
         readPanel.hidden=false;
         if(!tabMail)savedMail=true;
         readPanel.querySelector('[data-preview="gmail"]').click();
@@ -1303,16 +1421,16 @@
     $("message").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&!narrow.matches){e.preventDefault();if(!$("queue").disabled)$("send").requestSubmit()}};
     const prompts={
       personal:[
-        ["calendar-days","Plan my day","Prioritize my tasks","Plan my day around these tasks, deadlines and available hours. Suggest what to do first and what can wait.\n\n"],
-        ["mail","Draft a reply","Find the right words","Draft a clear, friendly reply to this message. Ask me about missing details before making commitments.\n\n"],
-        ["list-checks","Sort my notes","Pull out next steps","Organize these notes into a short summary and a checklist of next steps.\n\n"],
-        ["lightbulb","Explore an idea","Compare my options","Help me explore this idea. Give me three approaches with trade-offs and a practical first step.\n\n"]
+        ["mail","Catch up on email","See your latest five messages","Show my latest 5 emails"],
+        ["calendar-days","See today’s meetings","Review the day’s schedule","Show my meetings today"],
+        ["calendar-days","Find free time","See open slots tomorrow","When am I free tomorrow?"],
+        ["calendar-days","Check for clashes","Find overlapping meetings","Show my meeting conflicts this week"]
       ],
       team:[
-        ["notebook-text","Meeting recap","Actions and owners","Turn these meeting notes into a brief recap and a table of tasks, owners and due dates. Mark missing details as unassigned.\n\n"],
-        ["list-checks","Project plan","Outline milestones","Build a project plan from this brief. Include milestones, dependencies, risks and open questions.\n\n"],
-        ["pen-line","Team update","Progress and blockers","Write a team update covering progress, blockers and next steps from these notes.\n\n"],
-        ["mail","Client follow-up","Draft a clear email","Draft a client follow-up that confirms decisions and next steps. Use only the commitments in these notes.\n\n"]
+        ["mail","Write a client follow-up","Draft a reply for review","Write a short client follow-up using the context below. List anything I need to confirm before sending.\n\n"],
+        ["notebook-text","Summarize a meeting","Pull out decisions and owners","Turn these meeting notes into decisions, action items, owners, and due dates. Mark missing information instead of guessing.\n\n"],
+        ["list-checks","Plan the workday","Prioritize tasks and deadlines","Help me plan my day around the tasks and deadlines below. Suggest what to do first and what can wait.\n\n"],
+        ["pen-line","Draft a team update","Share progress and blockers","Write a short team update covering progress, blockers, and next steps based on these notes.\n\n"]
       ]
     };
     function showPrompts(group){
@@ -1326,8 +1444,9 @@
           const m=$("message");
           let draft=m.value;
           for(const [, , , old] of Object.values(prompts).flat())if(draft.startsWith(old)){draft=draft.slice(old.length);break}
+          if(group==="personal"&&draft.trim())return tell("Clear or send your current draft before using this shortcut.");
           if(template.length+draft.length>m.maxLength)return tell("Shorten your notes to fit this prompt.");
-          m.value=template+draft;resize();m.focus();m.setSelectionRange(m.value.length,m.value.length);
+          m.value=template+(group==="personal"?"":draft);resize();m.focus();m.setSelectionRange(m.value.length,m.value.length);
         };
         grid.append(button)
       }
@@ -1336,23 +1455,45 @@
     $("personal").onclick=()=>showPrompts("personal");
     $("team").onclick=()=>showPrompts("team");
     showPrompts("personal");
-    function answer(r){
+    function answer(r,fact){
       const a=bubble($("feed"),"","reply"),content=document.createElement("div");
       const by=document.createElement("strong");by.className="by";by.textContent="EazN";
-      a.append(by,content);content.className="markdown";
-      try{formatReply(content,r.reply)}catch{content.textContent=r.reply}
+      a.append(by);
+      const publicQuestion=originalPrompt(r.prompt);
+      if(!fact&&webLookup.mayNeedCurrentSource(publicQuestion)){
+        const notice=document.createElement("div"), label=document.createElement("span"), link=document.createElement("button");
+        notice.className="freshnessNote";
+        label.textContent="This answer wasn’t checked against live sources.";
+        link.type="button";link.textContent="Check web";link.onclick=()=>openWebLookup(publicQuestion);
+        notice.append(label,link);a.append(notice);
+      }
+      a.append(content);content.className="markdown";
+      const reply=fact?.text||r.reply;
+      if(fact){
+        content.textContent=reply;
+        const evidence=document.createElement("p");
+        evidence.append("Sources: ");
+        fact.sources.forEach((source,index)=>{
+          if(index)evidence.append(" · ");
+          const link=document.createElement("a");link.href=source.url;link.textContent=source.label;
+          link.target="_blank";link.rel="noopener noreferrer";evidence.append(link);
+        });
+        content.append(evidence);
+      }else{
+        try{formatReply(content,reply)}catch{content.textContent=reply}
+      }
       const tools=document.createElement("div");tools.className="tools";a.append(tools);
       function tool(label,name,fn){
         const b=document.createElement("button");b.className="icon";b.title=label;b.setAttribute("aria-label",label);
         b.append(ico(name));b.onclick=fn;tools.append(b);return b
       }
       const copy=tool("Copy response","copy",async()=>{
-        try{await navigator.clipboard.writeText(r.reply);copy.replaceChildren(ico("check"));icons();setTimeout(()=>{copy.replaceChildren(ico("copy"));icons()},1600)}
+        try{await navigator.clipboard.writeText(fact?[reply,...fact.sources.map(s=>s.url)].join("\n"):reply);copy.replaceChildren(ico("check"));icons();setTimeout(()=>{copy.replaceChildren(ico("copy"));icons()},1600)}
         catch{tell("Select the text to copy it manually.")}
       });
       tool("Draft email","mail",()=>openDraft("email",content.innerText));
       tool("Plan event","calendar-days",()=>openDraft("event",content.innerText));
-      if(r.attempts>0&&!/Apply these changes to your profile/i.test(r.reply)){
+      if(!fact&&r.attempts>0&&!/Apply these changes to your profile/i.test(r.reply)){
         tool("Regenerate response","rotate-ccw",()=>{
           if($("queue").disabled)return tell("Wait for the current reply first.");
           if($("message").value.trim())return tell("Finish your draft before regenerating.");

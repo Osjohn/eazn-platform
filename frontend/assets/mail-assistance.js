@@ -4,7 +4,7 @@ const mailAssistance = (() => {
     const email = (value?.match(/<([^<>]+)>\s*$/)?.[1] || value || "").trim();
     return /^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(email) ? email : "";
   };
-  function senderName(value) {
+  function headerName(value) {
     if(typeof value!=="string")return "";
     let name=value.match(/^\s*(.*?)\s*<[^<>]+>\s*$/)?.[1]||"";
     name=name.replace(/=\?([^?]+)\?([bq])\?([^?]*)\?=/gi,(_,charset,encoding,data)=>{
@@ -56,38 +56,106 @@ const mailAssistance = (() => {
     }
     return "";
   }
-  function classify(message) {
-    const recipient=address(message.from);
-    if(!recipient||/(?:^|[._-])(?:no[._-]?reply|do[._-]?not[._-]?reply|mailer[._-]?daemon)(?:[._-]|@)/i.test(recipient))return null;
-    const text=message.bodyContext||message.text||message.summary||"";
-    const current=text.split(/(?:\bOn .{1,100} wrote:|\bOriginal Message\b|^>)/im)[0];
-    const subject=message.title||"";
-    if(/\b(?:verification code|password reset|newsletter|automatic reply|out of office|unsubscribe)\b/i.test(subject))return null;
-    const name=senderName(message.from),greeting="Hi"+(name?" "+name:"")+",";
-    const draft=paragraph=>greeting+"\n\n"+paragraph+"\n\nBest,";
+  function currentMessage(message) {
+    const latest=String(message.bodyContext||message.text||message.summary||"")
+      .replace(/\r\n?/g,"\n").replace(/[\u00a0\u202f]/g," ")
+      .split(/(?:^\s*On [^\n]{1,300} wrote:\s*$|^\s*-{2,}\s*(?:Original Message|Forwarded message)\b|^\s*>)/im)[0].trim();
+    // A recognized closing at the end of the current message is stronger than
+    // the account's display name (including when someone emails themselves to test).
+    const closing=latest.match(/(?:^|\n|[.!?…\p{Extended_Pictographic}]\s+)\s*(?:best(?: regards| wishes)?|kind regards|warm regards|regards|cheers|yours(?: sincerely| faithfully)?|sincerely|many thanks|thanks|take care)(?:[ \t]*[,!]\s*|\s+)([\p{L}\p{M}][\p{L}\p{M}.'’ -]{0,68})\s*$/iu);
+    let signature="";
+    if(closing){
+      const parts=closing[1].trim().split(/\s+/);
+      if(parts.length<=4&&parts.every(part=>/^[\p{Lu}\p{Lt}][\p{L}\p{M}.'’-]*$/u.test(part))&&
+        !/^(?:Team|Support|Customer|Sales|Accounts|Finance|Human|Operations|The)\b/i.test(parts[0]))signature=parts[0].replace(/\.$/,"");
+    }
+    const body=signature?latest.slice(0,closing.index+(/^[.!?…\p{Extended_Pictographic}]/u.exec(closing[0])?.[0].length||0)).trim():latest;
+    return {body,signature};
+  }
+
+  function questionsAndRequests(text) {
+    // Capture both question-mark sentences and common requests without a '?'.
+    // Keep the sender's wording as an editing prompt rather than inventing an answer.
+    const clauses=text.replace(/\b(?:Mr|Mrs|Ms|Dr|Prof)\./gi,m=>m.slice(0,-1))
+      .split(/(?<=[!?…]|\.(?!\.))\s+|\n+|;\s*|,\s*(?=(?:and )?(?:please|can you|could you|would you|let me know)\b)|\s+(?=and\s+(?:when|where|what|how|why|which|who|can you|could you|would you|please)\b)/i);
+    const pending=[];
+    for(const raw of clauses){
+      const line=raw.trim().replace(/^\s*[-•]\s*/,"");
+      const found=/(?:^|\b)(?:(?:please|kindly)\s+(?:let|send|share|confirm|check|review|approve|provide|submit|advise|tell|book|attach|include|explain)|(?:can|could|would|will) (?:you|we|i)\b|(?:let (?:me|us) know|tell me|i(?:'d|’d| would) like to know)\b|(?:when|where|what|how|why|which|who)\s+(?:can|could|will|would|should|is|are|do|does|did|have|has|time|much|many)\b)/i.exec(line);
+      if(!found&&!line.includes("?"))continue;
+      const ask=line.slice(found?.index??0).trim().replace(/\s+/g," ");
+      if(!ask||/^let (?:me|us) know[.?!… ]*$/i.test(ask)&&pending.length)continue;
+      if(!pending.includes(ask))pending.push(ask);
+    }
+    return pending;
+  }
+
+  const answerMarker = value => "⟦Add your answer: "+value.replace(/[⟦⟧]/g,"").slice(0,200)+"⟧";
+  const hasUnanswered = value => String(value).includes("⟦Add your answer:");
+
+  function makeDraft(message,{optional=false}={}) {
+    const recipient=replyRecipient(message);
+    if(!recipient)return null;
+    const {body:current,signature}=currentMessage(message);
+    if(!current)return null;
+    const name=signature||headerName(message.from);
+    const asks=questionsAndRequests(current);
+    const casual=/^\s*(?:yo|hey|hiya|what['’]s up)\b/i.test(current);
+    const socialEvent=/\b(hangout|get-together|catch-up|game night|dinner|lunch|party|coffee|brunch)\b/i.exec(current)?.[0].toLowerCase();
+    const socialClue=/\b(?:great|fun|lit|awesome|lovely|again|thanks for|had a blast)\b/i.test(current);
+    const topic=topicOf(current);
+    const greeting=(casual?"Hey":"Hi")+(name?" "+name:"")+",";
+    const build=(reason, paragraphs, covers=()=>false)=>{
+      const unanswered=asks.filter(ask=>!covers(ask));
+      return {recipient,name,reason,body:[greeting,...paragraphs,...unanswered.map(answerMarker),"Best,"].filter(Boolean).join("\n\n")};
+    };
     const complaint=/\b(?:complain(?:ing)?|complaint (?:about|with)|(?:have|file|raise|make) (?:a |my |an )?complaint|disappointed|unhappy|dissatisfied|defective|faulty|broken|damaged|wrong (?:item|product|order)|not working|stopped working|does(?:n['’]t| not) work|poor quality|missing (?:item|product|parts?))\b/i.test(current);
     if(complaint){
       const product=productOf(current);
-      const apology=product?"I’m sorry to hear about the issue with your "+product+".":"I’m sorry about the experience you’ve described.";
-      const hasOrder=/\b(?:order|receipt|reference)\s*(?:number|no\.?|#|:)\s*[:#]?\s*[a-z0-9-]+/i.test(current);
+      const apology=product?"I’m sorry about the issue with your "+product+".":"I’m sorry about the experience you’ve described.";
+      const hasOrder=/\b(?:order|receipt|reference)\s*(?:number|no\.?|#|:)\s*(?:is\s+)?[:#]?\s*[a-z0-9-]*\d[a-z0-9-]*\b/i.test(current);
       const damaged=/\b(?:defective|faulty|broken|damaged|wrong (?:item|product|order)|not working|stopped working)\b/i.test(current);
-      const next=hasOrder?(damaged?"I’ll check the available replacement or refund options and get back to you.":
-        "I’ll review the details and check the available options for resolving this."):
-        "Could you share your order number so I can "+(damaged?"check the available replacement or refund options?":"review the details and find the best way to resolve this?");
-      return {recipient,reason:"Customer complaint",body:draft(apology+" I understand how frustrating that can be. "+next)};
+      const remedy=damaged||/\b(?:refund|replace(?:ment)?)\b/i.test(current);
+      const next=hasOrder?(remedy?"I’ll check the available replacement or refund options and get back to you.":"I’ll review the details and check what we can do to resolve this."):
+        "Could you share your order number so I can "+(remedy?"check the available replacement or refund options?":"review the details and see what we can do to resolve this?");
+      return build("Customer complaint",[apology+" "+next],ask=>/^(?:can|could|would) you (?:issue|offer|arrange|send|give|provide|process) (?:me )?(?:a |my |the )?(?:refund|replacement)[?.! ]*$/i.test(ask)&&remedy);
     }
-    if(!(/\b(?:(?:please|kindly) (?:let me know|confirm|respond|reply|send|share|provide|advise|review|check|approve|assess)|(?:can|could|would) you\b|i(?:'d| would) like to know|let me know if|waiting for your (?:response|reply))\b/i.test(current)||
-      /\b(?:what|where|when|how|why|is there|do you|are you|have you)\b[^?]{0,160}\?/i.test(current)))return null;
-    const topic=topicOf(current);
+    if(socialEvent&&socialClue){
+      const meetAgain=ask=>/^(?:when|what (?:time|day))\s+(?:can|could|should|will) we (?:do (?:this|it) again|(?:meet|hang out|get together|catch up)(?: again)?)[?.!… ]*(?:(?:let me know)[?.!… ]*)?$/i.test(ask);
+      const paragraphs=["The "+socialEvent+" was fun!"];
+      if(/\b(?:out of|from) (?:their|his|her) shells?\b/i.test(current))paragraphs[0]+=" Glad everyone got to open up a bit.";
+      else if(/\bthanks for (?:coming|joining|hosting|inviting|organizing|organising)\b/i.test(current))paragraphs[0]+=" Thanks for making it such a good time.";
+      if(asks.some(meetAgain)){
+        paragraphs.push("Let’s do it again. What days work for you?"+(/\b(?:i promise|i(?:'ll|’ll| will) be)\b[^\n]{0,90}\b(?:gentle|behave|behaving|good this time)\b/i.test(current)?" And I’ll hold you to that promise 😄":""));
+      }
+      return build(asks.length?"Question or request detected":null,paragraphs,meetAgain);
+    }
+    if(!asks.length&&!optional)return null;
     if(/\b(?:price|pricing|quotation|quote|cost)\b/i.test(current))
-      return {recipient,reason:"Pricing inquiry",body:draft("Thanks for asking about "+(topic||"pricing")+". I’ll review the details and get back to you with an accurate answer.")};
+      return build(asks.length?"Pricing inquiry":null,[topic?"Thanks for asking about "+topic+".":"Thanks for asking about pricing."]);
     if(/\b(?:availability|time slot|schedule (?:a|the|our)|arrange (?:a|the) meeting)\b/i.test(current))
-      return {recipient,reason:"Scheduling inquiry",body:draft("Thanks for reaching out"+(topic?" about "+topic:" about scheduling")+". Could you share a couple of times that suit you and your time zone?")};
+      return build(asks.length?"Scheduling inquiry":null,["Thanks for reaching out"+(topic?" about "+topic:" about scheduling")+"."]);
     const review=/\b(?:review|check|approve|assess|look (?:at|over))\b/i.test(current);
-    return {recipient,reason:review?"Review requested":"Question or request detected",body:draft(
-      (topic?"Thanks for your message about the "+topic+".":"Thanks for explaining the situation.")+
-      (review?" I’ll review the details and get back to you with an update.":" I’ll look into this and get back to you.")
-    )};
+    const procurement=review&&current.match(/\b(?:purchase|procurement) orders?\b/i)?.[0].toLowerCase();
+    if(procurement){
+      const subject=" the "+procurement+(/\boffice laptops?\b/i.test(current)?" for the office laptops":"");
+      return build(asks.length?"Review requested":null,["Thanks for reaching out about"+subject+". I’ll review it and get back to you with an update."],
+        ask=>/^(?:please\s+|(?:can|could|would) you\s+)review (?:it|(?:the |this )?(?:purchase|procurement) order(?: for (?:the )?office laptops?)?)[?.! ]*$/i.test(ask));
+    }
+    if(asks.length)return build(review?"Review requested":"Question or request detected",topic?["Thanks for reaching out about the "+topic+"."]:[]);
+    const shared=cleanPhrase(current.match(/\b(?:sharing|sending|forwarding|i(?:’m|'m| am) (?:sending|sharing)|here(?:’s|'s| is)) (?:you )?([^.!?,;\n]{2,70})/iu)?.[1]);
+    return build(null,shared?["Thanks for sharing the "+shared+"."]:[answerMarker("The sender’s main point needs a reply.")]);
+  }
+
+  function classify(message) {
+    const draft=makeDraft(message);
+    return draft?.reason?draft:null;
+  }
+  function replyRecipient(message) {
+    const recipient=address(message.from);
+    if(!recipient||/(?:^|[._-])(?:no[._-]?reply|do[._-]?not[._-]?reply|mailer[._-]?daemon)(?:[._-]|@)/i.test(recipient))return "";
+    if(/\b(?:verification code|password reset|newsletter|automatic reply|out of office|unsubscribe)\b/i.test(message.title||""))return "";
+    return recipient;
   }
   function requestsAction(body) {
     return /(?:^|[.!?\n]\s*|[,;]\s*)\s*(?:please\s+(?:confirm|send|submit|complete|review|share|upload|return|provide|check|let (?:me|us) know)|(?:can|could|would) you\s+(?:confirm|send|submit|complete|review|share|upload|return|provide|check|let (?:me|us) know)|let (?:me|us) know (?:once|when|if))/i.test(body);
@@ -99,19 +167,41 @@ const mailAssistance = (() => {
     return {provider:"google",to:recipient,subject,replyTo:message.messageId,replyProof:message.replyProof};
   }
   function recipientLabel(value) {
-    return senderName(value)||address(value)||"the sender";
+    return headerName(value)||address(value)||"the sender";
   }
   function decorate(item, message) {
-    const suggested=classify(message);
-    const plan=suggested&&replyPlan(message,suggested.recipient);
+    if(typeof bookingHandoff==="undefined")return replyActions(item,message);
+    const actions=document.createElement("div");
+    const redraw=()=>{
+      actions.replaceChildren();
+      if(bookingHandoff.handled(message)){
+        const state=document.createElement("p");
+        state.className="replySuggestion";state.setAttribute("role","status");
+        state.textContent="Booking handled · Saved to Google Calendar";
+        actions.append(state);
+        if(message.replyState)replyActions(actions,message);
+        return;
+      }
+      bookingHandoff.decorate(actions,message);
+      replyActions(actions,message);
+    };
+    item.append(actions);
+    if(!bookingHandoff.handled(message))bookingHandoff.onHandled(message,redraw);
+    redraw();
+  }
+  function replyActions(item, message) {
+    const draft=makeDraft(message,{optional:true});
+    const suggested=draft?.reason;
+    const excerpt=currentMessage(message).body.slice(0,1200);
+    const plan=replyPlan(message,draft?.recipient);
     if(!plan&&!message.replyState)return;
     const label=document.createElement("p");
     label.className="replySuggestion";
     label.textContent=message.replyState==="awaiting"?"Awaiting reply from "+recipientLabel(message.replyRecipient||message.from):
-      message.replyState==="sent"?"Reply sent": "May need a reply · "+suggested.reason;
+      message.replyState==="sent"?"Reply sent":suggested?"May need a reply · "+suggested:"Optional reply";
     const button=document.createElement("button");
     button.type="button";
-    button.textContent=message.replyState?"Reply reviewed and sent":"Review suggested reply";
+    button.textContent=message.replyState?"Reply reviewed and sent":suggested?"Review suggested reply":"Draft a reply";
     button.disabled=!!message.replyState;
     if(!message.replyState)button.onclick=()=>{
       button.textContent="Continue reviewing reply";
@@ -121,7 +211,7 @@ const mailAssistance = (() => {
         button.textContent="Reply reviewed and sent";button.disabled=true;
         label.textContent=result.followUpScheduled?"Awaiting reply from "+recipientLabel(message.from):"Reply sent";
       };
-      openDraft("email",suggested.body,plan);
+      openDraft("email",draft.body,{...plan,geminiExcerpt:excerpt,geminiGreeting:draft.name});
     };
     item.append(label,button);
   }
@@ -154,7 +244,7 @@ const mailAssistance = (() => {
         button.textContent="Reply reviewed and sent";button.disabled=true;
         state.textContent=result.followUpScheduled?"Awaiting reply from "+recipientLabel(message.to):"Follow-up sent";
       };
-      button.onclick=()=>openDraft("email","Hi"+(senderName(message.to)?" "+senderName(message.to):"")+",\n\nI’m following up on my previous email. Were you able to complete the steps we discussed? Please let me know if you have any questions or need more time.\n\nBest,",plan);
+      button.onclick=()=>openDraft("email","Hi"+(headerName(message.to)?" "+headerName(message.to):"")+",\n\nI’m following up on my previous email. Were you able to complete the steps we discussed? Please let me know if you have any questions or need more time.\n\nBest,",plan);
       row.append(state);
       row.append(button);section.append(row);
     }
@@ -207,6 +297,7 @@ const mailAssistance = (() => {
           const item=batch[entry.index];
           if(!item||!labels[entry.category])continue;
           const row=resultsWorkspace.row(item.title||"(No subject)",entry.reason,labels[entry.category]);
+          const bookings=typeof bookingHandoff!=="undefined"?bookingHandoff:null;
           const plan=entry.category==="reply"&&entry.draft&&replyPlan(item,address(item.from));
           if(plan){
             const review=document.createElement("button");
@@ -216,8 +307,14 @@ const mailAssistance = (() => {
               review.textContent="Reply reviewed and sent";review.disabled=true;
               state.textContent=item.replyState==="awaiting"?"Awaiting reply from "+recipientLabel(item.replyRecipient||item.from):"Reply sent";
             };
-            if(item.replyState)showState();
+            const showBooked=()=>{
+              state.textContent="Booking handled · Saved to Google Calendar";
+              review.hidden=true;review.disabled=true;review.onclick=null;
+            };
+            if(bookings?.handled(item)&&!item.replyState)showBooked();
+            else if(item.replyState)showState();
             else{
+              bookings?.onHandled(item,()=>{if(!item.replyState)showBooked()});
               review.textContent="Review Gemini draft";
               review.onclick=()=>{
                 review.textContent="Continue reviewing reply";
@@ -240,6 +337,6 @@ const mailAssistance = (() => {
       finally{if(current())button.disabled=false;}
     };
   }
-  return {classify,requestsAction,decorate,duePanel,awaitingPanel,geminiReview};
+  return {classify,hasUnanswered,requestsAction,decorate,duePanel,awaitingPanel,geminiReview};
 
 })();

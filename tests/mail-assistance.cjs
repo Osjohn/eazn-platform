@@ -18,3 +18,17 @@ assert.match(api.classify({from:'plain@example.org',title:'Review procurement or
 assert.match(api.classify({from:'=?UTF-8?B?T2x1c2VndW4=?= <o@example.org>',title:'Procurement orders',text:'Kindly review the orders.'}).body,/^Hi Olusegun,/);
 assert.equal(api.classify({from:'evil@example.org',title:'Newsletter',text:'Please review this.'}),null);
 console.log('Personalized names, topics, encoded headers and safe fallbacks passed');
+const contextual=api.classify({from:'Olusegun <olu@example.org>',title:'eazn Follow Up Test 2',
+ bodyContext:'Hi John,\nPlease review the procurement order for the office laptops.\nBest, Olusegun'});
+assert.match(contextual.body,/procurement order for the office laptops/i);
+assert.doesNotMatch(contextual.body,/eazn Follow Up Test 2/i);
+const complaint=api.classify({from:'Ada <ada@example.org>',title:'Test 9',
+ bodyContext:'My blender arrived damaged. My order number is 12345.'});
+assert.equal(complaint.reason,'Customer complaint');
+assert.match(complaint.body,/^Hi Ada,[\s\S]*sorry[\s\S]*blender/i);
+assert.match(complaint.body,/replacement or refund options/i);
+assert.doesNotMatch(complaint.body,/share your order number/i);
+const noTopic=api.classify({from:'Ada <ada@example.org>',title:'eazn Follow Up Test 2',bodyContext:'Please confirm.'});
+assert.doesNotMatch(noTopic.body,/Follow Up Test/);
+assert.equal(api.classify({from:'Ada <ada@example.org>',title:'Policy',bodyContext:'Please review the complaint policy.'}).reason,'Review requested');
+console.log('Body-based topics and empathetic complaint drafts passed');

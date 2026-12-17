@@ -1,0 +1,50 @@
+{
+  "name": "EazN | Follow-up timing synthetic QA",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "d362a5b4-9836-4789-81b9-6b4c2844db41",
+      "name": "Manual test"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Synthetic only. This node has no credentials or external calls.\nconst now = \"2026-12-17T12:00:00.000Z\";\nconst base = {\n  userId:\"test-user-a\", threadId:\"thread-a\", messageId:\"message-a\",\n  state:\"sent\", sentAt:\"2026-12-15T12:00:00.000Z\", replyAt:null,\n  followUpSuggested:true, actionComplete:false, consent:true, dismissed:false\n};\nconst cases = [\n  {name:\"due at 48 hours\",messages:[{}],expected:[\"due\"]},\n  {name:\"not yet due\",messages:[{sentAt:\"2026-12-15T12:01:00.000Z\"}],expected:[\"waiting\"]},\n  {name:\"draft never triggers\",messages:[{state:\"draft\"}],expected:[\"unsent\"]},\n  {name:\"informational message\",messages:[{followUpSuggested:false}],expected:[\"no_action\"]},\n  {name:\"ambiguous inquiry\",messages:[{followUpSuggested:null}],expected:[\"needs_review\"]},\n  {name:\"recipient replied\",messages:[{replyAt:\"2026-12-16T12:00:00.000Z\"}],expected:[\"replied\"]},\n  {name:\"user dismissed\",messages:[{dismissed:true}],expected:[\"dismissed\"]},\n  {name:\"consent withdrawn\",messages:[{consent:false}],expected:[\"no_consent\"]},\n  {name:\"invalid timestamp\",messages:[{sentAt:\"invalid\"}],expected:[\"needs_review\"]},\n  {name:\"future send\",messages:[{sentAt:\"2026-12-18T12:00:00.000Z\"}],expected:[\"needs_review\"]},\n  {name:\"newer sent message supersedes older\",messages:[{}, {messageId:\"message-b\",sentAt:\"2026-12-16T12:00:00.000Z\"}],expected:[\"superseded\",\"waiting\"]},\n  {name:\"separate users remain isolated\",messages:[{}, {userId:\"test-user-b\"}],expected:[\"due\",\"due\"]},\n  {name:\"duplicate message\",messages:[{},{}],expected:[\"due\",\"duplicate\"]},\n  {name:\"requested document already received\",example:\"Please send the signed proposal.\",messages:[{actionComplete:true}],expected:[\"completed\"]},\n  {name:\"uncertain completion\",messages:[{actionComplete:null}],expected:[\"needs_review\"]},\n  {name:\"invalid reply timestamp\",messages:[{replyAt:\"unknown\"}],expected:[\"needs_review\"]},\n  {name:\"reply before outgoing message\",messages:[{replyAt:\"2026-12-14T12:00:00.000Z\"}],expected:[\"due\"]},\n  {name:\"just before 48 hours\",messages:[{sentAt:\"2026-12-15T12:00:00.001Z\"}],expected:[\"waiting\"]},\n  {name:\"exactly simultaneous outgoing messages\",messages:[{}, {messageId:\"message-b\"}],expected:[\"due\",\"superseded\"]}\n];\nfunction timestamp(value) {\n  if (typeof value !== \"string\" || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(value)) return null;\n  const t = Date.parse(value);\n  return Number.isFinite(t) && new Date(t).toISOString() === value ? t : null;\n}\nfunction evaluateBatch(messages, clock) {\n  const current = timestamp(clock);\n  const seen = new Set();\n  return messages.map((m, index) => {\n    const result = status => ({messageId:m.messageId,status});\n    if (current === null || !m.userId || !m.threadId || !m.messageId) return result(\"needs_review\");\n    const key = JSON.stringify([m.userId,m.messageId]);\n    if (seen.has(key)) return result(\"duplicate\");\n    seen.add(key);\n    if (m.consent !== true) return result(\"no_consent\");\n    if (m.state !== \"sent\") return result(\"unsent\");\n    const sent = timestamp(m.sentAt);\n    if (sent === null || sent > current) return result(\"needs_review\");\n    const newer = messages.some((other,j) => j !== index && other.userId === m.userId &&\n      other.threadId === m.threadId && other.state === \"sent\" &&\n      timestamp(other.sentAt) !== null && timestamp(other.sentAt) <= current &&\n      (timestamp(other.sentAt) > sent || (timestamp(other.sentAt) === sent && other.messageId < m.messageId)));\n    if (newer) return result(\"superseded\");\n    if (m.dismissed === true) return result(\"dismissed\");\n    if (m.replyAt !== null) {\n      const reply = timestamp(m.replyAt);\n      if (reply === null || reply > current) return result(\"needs_review\");\n      if (reply >= sent) return result(\"replied\");\n    }\n    if (m.actionComplete === true) return result(\"completed\");\n    if (m.actionComplete !== false) return result(\"needs_review\");\n    if (m.followUpSuggested === false) return result(\"no_action\");\n    if (m.followUpSuggested !== true) return result(\"needs_review\");\n    return result(current - sent >= 48*60*60*1000 ? \"due\" : \"waiting\");\n  });\n}\nconst examples = {\n  \"due at 48 hours\":\"Please send the signed proposal when ready.\",\n  \"not yet due\":\"Please share the revised document.\",\n  \"draft never triggers\":\"Draft: Please send the signed proposal.\",\n  \"informational message\":\"The maintenance is complete. No response needed.\",\n  \"ambiguous inquiry\":\"As discussed, please take care of it.\",\n  \"recipient replied\":\"The recipient replied with the requested document.\",\n  \"requested document already received\":\"Please send the signed proposal. The action is now complete.\"\n};\nreturn cases.map(test => {\n  const actual = evaluateBatch(test.messages.map(m => ({...base,...m})),now).map(r => r.status);\n  return {json:{scenario:test.name,example:examples[test.name]||\"\",expected:test.expected,actual,\n    passed:JSON.stringify(actual)===JSON.stringify(test.expected),mode:\"synthetic\"}};\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "id": "7a8a7ad2-df8f-4e91-a1b7-76c2b84a75fe",
+      "name": "Evaluate synthetic follow-ups"
+    }
+  ],
+  "connections": {
+    "Manual test": {
+      "main": [
+        [
+          {
+            "node": "Evaluate synthetic follow-ups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

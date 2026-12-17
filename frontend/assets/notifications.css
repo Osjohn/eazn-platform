@@ -1,0 +1,9 @@
+.noticeBell{position:relative}
+#noticeBadge{position:absolute;top:-4px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:12px;background:#b84236;color:#fff;font:700 10px/17px system-ui;text-align:center}
+#noticeDialog{width:min(440px,calc(100vw - 28px));max-height:85vh;overflow:auto}
+.noticeHead,.noticeActions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.noticeHead h2{margin:0}
+.noticeRow{padding:14px 0;border-top:1px solid var(--border,#87929955)}
+.noticeRow p,#noticeInfo,#noticeStatus{font-size:.88rem;line-height:1.5}
+.noticeRow button,.noticeRow a,.noticeActions button,#noticeClose{margin:4px 6px 4px 0}
+.noticeActions{justify-content:flex-start;flex-wrap:wrap}

@@ -4,6 +4,32 @@ const mailAssistance = (() => {
     const email = (value?.match(/<([^<>]+)>\s*$/)?.[1] || value || "").trim();
     return /^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(email) ? email : "";
   };
+  function senderName(value) {
+    if(typeof value!=="string")return "";
+    let name=value.match(/^\s*(.*?)\s*<[^<>]+>\s*$/)?.[1]||"";
+    name=name.replace(/=\?([^?]+)\?([bq])\?([^?]*)\?=/gi,(_,charset,encoding,data)=>{
+      try {
+        const raw=encoding.toLowerCase()==="b"?atob(data):data.replace(/_/g," ").replace(/=([a-f\d]{2})/gi,(_,hex)=>String.fromCharCode(parseInt(hex,16)));
+        return new TextDecoder(charset).decode(Uint8Array.from(raw,c=>c.charCodeAt(0)));
+      }catch{return "";}
+    }).replace(/^["']|["']$/g,"").trim();
+    if(name.includes(",")){
+      const parts=name.split(",").map(v=>v.trim());
+      if(parts.length===2&&parts.every(v=>v&&v.length<40))name=parts[1]+" "+parts[0];
+    }
+    if(!/^[\p{L}\p{M} .’'-]{1,70}$/u.test(name)||name.split(/\s+/).length>5)return "";
+    return name.split(/\s+/)[0].replace(/\.$/,"");
+  }
+  function topicOf(subject,text) {
+    let topic=String(subject).replace(/^(?:(?:re|fw|fwd):\s*)+/i,"")
+      .replace(/^(?:(?:please\s+)?(?:review(?: of)?|request for|question about|inquiry about|update on|follow[- ]up on)\s+)+/i,"")
+      .replace(/^(?:the|a|an)\s+/i,"").replace(/[.!?:]+$/,"").trim();
+    if(!topic||/^(?:no subject|hello|hi|question|inquiry|request|update|test|fyi|re)$/i.test(topic)){
+      topic=String(text).match(/\b(?:please|could you|can you|would you)\s+(?:review|check|approve|confirm|provide|send|share)\s+(?:the\s+|our\s+|my\s+)?([\p{L}\p{M}0-9][\p{L}\p{M}0-9 -]{2,65}?)(?=[.!?,\n]|$)/iu)?.[1]||"";
+    }
+    if(!topic||topic.length>75||!/^[\p{L}\p{M}0-9 &'’()/.-]+$/u.test(topic)||/https?:|@/i.test(topic))return "";
+    return topic[0].toLocaleLowerCase()+topic.slice(1);
+  }
   function classify(message) {
     const recipient = address(message.from);
     if (!recipient || /(?:^|[._-])(?:no[._-]?reply|do[._-]?not[._-]?reply|mailer[._-]?daemon)(?:[._-]|@)/i.test(recipient)) return null;
@@ -11,14 +37,21 @@ const mailAssistance = (() => {
     const current = text.split(/(?:\bOn .{1,100} wrote:|\bOriginal Message\b|^>)/im)[0];
     const subject = message.title || "";
     if (/\b(?:verification code|password reset|order shipped|out of office|newsletter|automatic reply|unsubscribe)\b/i.test(subject)) return null;
-    if (/\b(?:please (?:let me know|confirm|respond|reply|send|share|provide|advise)|(?:can|could|would) you\b|i(?:'d| would) like to know|let me know if|waiting for your (?:response|reply))\b/i.test(current) ||
-        /\b(?:request for|question about|inquir[yi]es?)\b/i.test(subject) ||
+    if (/\b(?:(?:please|kindly) (?:let me know|confirm|respond|reply|send|share|provide|advise|review|check|approve|assess)|(?:can|could|would) you\b|i(?:'d| would) like to know|let me know if|waiting for your (?:response|reply))\b/i.test(current) ||
+        /\b(?:request for|question about|inquir[yi]es?|review of|review requested)\b/i.test(subject) ||
         /\b(?:what|where|when|how|why|is there|do you|are you|have you)\b[^?]{0,160}\?/i.test(current)) {
+      const greeting="Hi"+(senderName(message.from)?" "+senderName(message.from):"")+",";
+      const topic=topicOf(subject,current);
+      const draft=(paragraph)=>greeting+"\n\n"+paragraph+"\n\nBest,";
       if (/\b(?:price|pricing|quotation|quote|cost)\b/i.test(subject+" "+current))
-        return {recipient,reason:"Pricing inquiry",body:"Hi,\n\nThanks for asking about pricing. Could you share the scope and your target timeline so I can give you an accurate answer?\n\nBest,"};
+        return {recipient,reason:"Pricing inquiry",body:draft("Thanks for asking about "+(topic||"pricing")+". Could you share the scope and your target timeline so I can give you an accurate answer?")};
       if (/\b(?:meeting|appointment|availability|schedule|time slot)\b/i.test(subject+" "+current))
-        return {recipient,reason:"Scheduling inquiry",body:"Hi,\n\nThanks for reaching out about scheduling. Could you confirm your time zone and share a couple of times that suit you?\n\nBest,"};
-      return {recipient,reason:"Question or request detected",body:"Hi,\n\nThanks for your message. I’ve received your question and will get back to you with an update.\n\nBest,"};
+        return {recipient,reason:"Scheduling inquiry",body:draft("Thanks for reaching out"+(topic?" about "+topic:" about scheduling")+". Could you confirm your time zone and share a couple of times that suit you?")};
+      const review=/\b(?:review|check|approve|look (?:at|over))\b/i.test(subject+" "+current);
+      return {recipient,reason:"Question or request detected",body:draft(
+        (topic?"Thanks for your email about "+topic+".":"Thanks for your message.")+
+        (review?" I’ll review the details and get back to you with an update.":" I’ll look into this and get back to you.")
+      )};
     }
     return null;
   }
@@ -57,7 +90,7 @@ const mailAssistance = (() => {
       const button=document.createElement("button");
       button.type="button";
       button.textContent="Review follow-up";
-      button.onclick=()=>openDraft("email","Hi,\n\nI’m following up on my previous email. Were you able to complete the steps we discussed? Please let me know if you have any questions or need more time.\n\nBest,",plan);
+      button.onclick=()=>openDraft("email","Hi"+(senderName(message.to)?" "+senderName(message.to):"")+",\n\nI’m following up on my previous email. Were you able to complete the steps we discussed? Please let me know if you have any questions or need more time.\n\nBest,",plan);
       row.append(button);section.append(row);
     }
     return section.childElementCount>1?section:null;

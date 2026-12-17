@@ -85,7 +85,7 @@ const mailActions=(()=>{
     el('mailActionLink').removeAttribute('href');el('mailActionNext').hidden=true;
     el('mailActionStatus').textContent='';el('mailKeepAccess').hidden=true;el('mailKeepGmail').checked=true;el('saveMailDraft').hidden=false;el('sendMailDirect').hidden=false;
   }
-  function show(google,details,onReplySent){
+  function show(google,details,onReplySent,beforeSend){
     reset();
     const service=google?'google-mail':'outlook-mail',owner=activeId,view=el('draftReview');
     el('mailActions').hidden=false;
@@ -106,6 +106,15 @@ const mailActions=(()=>{
           if(!alive())return;
           ui.next.disabled=true;
           try{
+            if(mode==='send'&&beforeSend){
+              ui.status.textContent='Rechecking the two proposed times…';
+              try{if(!await beforeSend(r.email,alive)||!alive())return}
+              catch(error){
+                if(alive()){ui.next.hidden=true;ui.status.textContent=(error.message||'Availability could not be verified.')+' Nothing was sent.'}
+                return;
+              }
+              ui.status.textContent='Sending the approved reply…';
+            }
             const result=await actionLinks.request(service,'execute',{pass,options,ticket:r.proof,confirmed:true});
             if(!alive())return;
             ui.next.hidden=true;

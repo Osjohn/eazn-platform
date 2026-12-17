@@ -1,11 +1,13 @@
 "use strict";
-// Inbox IDs stay in this tab. Acknowledging an alert never marks email as read.
+// Unseen IDs stay in this tab. Clearing a badge never marks a provider's mail as read.
 const messageNotifications=(()=>{
   const el=id=>document.getElementById(id);
-  const providers=[["gmail","Gmail"],["outlook-inbox","Outlook"]];
-  let owner="",generation=0,timer=null,busy=false,ticket=null,oauthUrl="",oauthPending=false;
-  let states=new Map(),seen=new Map();
-  const current=(id,g)=>owner===id&&activeId===id&&generation===g;
+  const providers=new Map([["gmail","Gmail"],["zoom","Zoom"],["outlook-inbox","Outlook"]]);
+  const controls=Array.from(document.querySelectorAll("[data-notice]"));
+  const dialog=el("noticeDialog");
+  const states=new Map(), seen=new Map(), active=new Map(), details=new Map();
+  let owner="",generation=0,timer=null,selected="",ticket=null,oauthUrl="";
+  const current=(id,g)=>owner===id&&activeId===id&&generation===g&&!!token;
   async function request(service,action,extra={}){
     const response=await fetch(base+"/functions/v1/google-connection",{
       method:"POST",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(30000),
@@ -15,70 +17,116 @@ const messageNotifications=(()=>{
     if(!response.ok)throw Error("Inbox check unavailable.");
     return response.json();
   }
-  function stop(){
-    generation++;owner="";busy=false;clearInterval(timer);timer=null;
-    states.clear();seen.clear();ticket=null;oauthUrl="";oauthPending=false;
-    if(el("noticeDialog").open)el("noticeDialog").close();
-    el("noticeBadge").hidden=true;el("noticeBell").setAttribute("aria-label","Message notifications");
-    el("noticeRows").replaceChildren();el("noticeStatus").textContent="";
-  }
-  function unseen(service){
-    const state=states.get(service),known=seen.get(service)||new Set();
-    return (state?.ids||[]).filter(id=>!known.has(id));
+  function fresh(service){
+    const known=seen.get(service)||new Set();
+    return (states.get(service)?.ids||[]).filter(id=>!known.has(id));
   }
   function button(label,fn){
     const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;return b;
   }
-  function render(){
-    const rows=el("noticeRows");rows.replaceChildren();
-    let count=0;
-    for(const [service,name] of providers){
-      const state=states.get(service)||{},fresh=unseen(service);count+=fresh.length;
-      const row=document.createElement("section"),heading=document.createElement("strong"),detail=document.createElement("p");
-      row.className="noticeRow";heading.textContent=name;row.append(heading,detail);
-      if(state.kind==="ready"){
-        detail.textContent=(state.ids.length+(state.more?"+":""))+" unread · "+fresh.length+" unseen in EazN";
-        if(service==="gmail")row.append(button("Check Gmail",()=>{el("noticeDialog").close();openNotificationGmail(true)}));
-        else {
-          const a=document.createElement("a");a.href="https://outlook.live.com/mail/0/inbox/";
-          a.target="_blank";a.rel="noopener noreferrer";a.textContent="Open Outlook inbox";row.append(a);
-          row.append(button("Remove Outlook alerts",()=>removeOutlook()));
-        }
-      }else if(state.kind==="connect"){
-        detail.textContent="Connect inbox access to receive alerts.";
-        if(service==="gmail")row.append(button("Set up Gmail alerts",()=>{el("noticeDialog").close();openNotificationGmail(false)}));
-        else row.append(button("Connect Outlook alerts",startOutlook));
-      }else detail.textContent=state.kind==="unavailable"?"Inbox integration is unavailable.":state.kind==="error"?"Couldn’t check this inbox. Try again.":"Checking connection…";
-      if(service==="outlook-inbox"&&oauthPending){
-        if(oauthUrl){
-          const a=document.createElement("a");a.href=oauthUrl;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Continue to Microsoft ↗";row.append(a);
-        }
-        row.append(button("Check connection",finishOutlook));
-        row.append(button("Cancel connection",()=>{ticket=null;oauthUrl="";oauthPending=false;render()}));
-      }
-      rows.append(row);
-    }
-    const badge=el("noticeBadge");badge.hidden=!count;badge.textContent=count>99?"99+":String(count);
-    el("noticeBell").setAttribute("aria-label","Message notifications"+(count?", "+count+" unseen":""));
-    el("noticeSeen").disabled=!count;
+  function link(label,url){
+    const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=label;return a;
   }
-  async function check(){
+  function outlookLink(value){
+    try{
+      const u=new URL(value);
+      if(u.protocol==="https:"&&!u.username&&!u.password&&["outlook.office.com","outlook.office365.com","outlook.live.com","outlook.cloud.microsoft"].includes(u.hostname))return u.href;
+    }catch{}
+    return "";
+  }
+  function render(){
+    for(const control of controls){
+      const service=control.dataset.notice,name=providers.get(service);
+      const count=fresh(service).length,badge=control.querySelector(".providerBadge");
+      badge.hidden=!count;badge.textContent=count>99?"99+":String(count);
+      control.setAttribute("aria-label",name+" notifications"+(count?", "+count+" unseen":""));
+    }
+    if(!selected)return;
+    const service=selected,name=providers.get(service),state=states.get(service)||{};
+    const zoom=service==="zoom",gmail=service==="gmail",outlook=service==="outlook-inbox";
+    el("noticeHeading").textContent=name+" notifications";
+    el("noticeInfo").textContent=zoom?"Upcoming meetings you host in the next 24 hours, while Zoom is connected in this tab.":
+      "Unread inbox alerts. EazN checks for them while this tab is open.";
+    const rows=el("noticeRows");rows.replaceChildren();
+    const row=document.createElement("section"),summary=document.createElement("p");
+    row.className="noticeRow";row.append(summary);
+    if(state.kind==="ready"){
+      summary.textContent=fresh(service).length+" unseen in EazN"+(state.more?" · More may be available":"")+".";
+      const listing=details.get(service);
+      if(listing?.loading){
+        const p=document.createElement("p");p.textContent="Loading "+name+" alerts…";row.append(p);
+      }else if(listing?.error){
+        const p=document.createElement("p");p.textContent="Couldn’t load alert details. Try Check now, or open "+name+".";row.append(p);
+      }else if(listing?.items?.length){
+        for(const item of listing.items){
+          const entry=document.createElement("article"), title=document.createElement("strong"), meta=document.createElement("p");
+          entry.className="noticeEntry";title.textContent=item.title||(zoom?"Zoom meeting":"(No subject)");
+          const stamp=Number(item.date)>0?new Date(Number(item.date)).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}):"";
+          meta.textContent=[item.from,stamp].filter(Boolean).join(" · ");
+          entry.append(title,meta);
+          if(outlook){const url=outlookLink(item.link);if(url)entry.append(link("Open email in Outlook",url));}
+          row.append(entry);
+        }
+        if(listing.more){const p=document.createElement("p");p.textContent="Showing the first page of alerts.";row.append(p);}
+      }else if(listing?.items){const p=document.createElement("p");p.textContent=zoom?"No upcoming meetings in the next 24 hours.":"No unread email alerts.";row.append(p);}
+      if(gmail)row.append(button("Open unread Gmail",()=>{dialog.close();openNotificationGmail(true)}));
+      if(zoom)row.append(button("View Zoom meetings",()=>{dialog.close();zoomMeetings.openAlerts()}));
+      if(outlook)row.append(link("Open Outlook inbox","https://outlook.live.com/mail/0/inbox/"),button("Remove Outlook alerts",removeOutlook));
+    }else if(state.kind==="connect"){
+      summary.textContent=zoom?"Connect Zoom in this tab to see upcoming meeting alerts.":"Connect this inbox to receive alerts.";
+      if(gmail)row.append(button("Set up Gmail alerts",()=>{dialog.close();openNotificationGmail(false)}));
+      if(zoom)row.append(button("Open Zoom connection",()=>{dialog.close();zoomMeetings.openAlerts()}));
+      if(outlook&&!ticket)row.append(button("Connect Outlook alerts",startOutlook));
+    }else summary.textContent=state.kind==="unavailable"?name+" integration is unavailable.":state.kind==="error"?"Couldn’t check "+name+". Try again.":"Checking "+name+"…";
+    if(outlook&&ticket){
+      if(oauthUrl)row.append(link("Continue to Microsoft",oauthUrl));
+      row.append(button("Check connection",finishOutlook),button("Cancel connection",()=>{
+        ticket=null;oauthUrl="";el("noticeStatus").textContent="";render();
+      }));
+    }
+    rows.append(row);
+    el("noticeRefresh").disabled=!!active.get(service);
+    el("noticeSeen").disabled=!fresh(service).length;
+  }
+  async function read(service,wantDetails){
+    if(service==="zoom")return zoomMeetings.notificationSnapshot(wantDetails);
+    const tab=service==="gmail"&&tabMail?.owner===owner&&tabMail.until>Date.now()?tabMail:null;
+    const options=wantDetails?{details:true}:undefined;
+    return request(service,tab?"notify-reuse":"notify",{...(tab?{pass:tab.pass}:{}),options});
+  }
+  function check(service,wantDetails=false){
     const id=owner,g=generation;
-    if(!id||!current(id,g)||busy)return;
-    busy=true;el("noticeRefresh").disabled=true;
-    const tab=tabMail&&tabMail.owner===id&&tabMail.until>Date.now()?tabMail:null;
-    await Promise.all(providers.map(async([service])=>{
+    if(!id||!providers.has(service)||!current(id,g))return Promise.resolve();
+    const existing=active.get(service);
+    if(existing)return wantDetails?existing.then(()=>{if(current(id,g)&&dialog.open&&selected===service)return check(service,true)}):existing;
+    if(wantDetails)details.set(service,{loading:true});
+    let task;
+    task=(async()=>{
       try{
-        const action=service==="gmail"&&tab?"notify-reuse":"notify";
-        const data=await request(service,action,action==="notify-reuse"?{pass:tab.pass}:{});
-        if(!current(id,g))return;
-        if(Array.isArray(data.ids)){
-          states.set(service,{kind:"ready",ids:[...new Set(data.ids.filter(v=>typeof v==="string"))],more:!!data.more});
-        }else states.set(service,{kind:data.unavailable?"unavailable":data.connectRequired||data.reconnect?"connect":"error"});
-      }catch{if(current(id,g))states.set(service,{kind:"error"});}
-    }));
-    if(!current(id,g))return;
-    busy=false;el("noticeRefresh").disabled=false;render();
+        const data=await read(service,wantDetails);
+        if(!current(id,g)||active.get(service)!==task)return;
+        if(Array.isArray(data.ids))states.set(service,{kind:"ready",ids:[...new Set(data.ids.filter(x=>typeof x==="string"))],more:!!data.more});
+        else if(Array.isArray(data.items)&&wantDetails&&states.get(service)?.kind!=="ready")
+          states.set(service,{kind:"ready",ids:data.items.map(x=>x?.id).filter(x=>typeof x==="string"),more:!!data.more});
+        if(wantDetails&&dialog.open&&selected===service){
+          if(Array.isArray(data.items))details.set(service,{items:data.items.slice(0,25),more:!!data.more});
+          else{details.delete(service);if(Array.isArray(data.ids))details.set(service,{error:true});}
+        }
+        if(!Array.isArray(data.ids)&&!Array.isArray(data.items)){
+          states.set(service,{kind:data.unavailable?"unavailable":data.connectRequired||data.reconnect?"connect":"error"});
+          details.delete(service);if(data.connectRequired||data.reconnect)seen.delete(service);
+        }
+      }catch{
+        if(current(id,g)&&active.get(service)===task){
+          if(wantDetails&&states.get(service)?.kind==="ready"){if(dialog.open&&selected===service)details.set(service,{error:true});}
+          else states.set(service,{kind:"error"});
+        }
+      }finally{
+        if(current(id,g)&&active.get(service)===task){active.delete(service);render();}
+      }
+    })();
+    active.set(service,task);render();
+    return task;
   }
   async function startOutlook(){
     const id=owner,g=generation;if(!current(id,g))return;
@@ -88,47 +136,59 @@ const messageNotifications=(()=>{
       if(!current(id,g))return;
       const url=new URL(data.url);
       if(url.origin!=="https://login.microsoftonline.com"||!data.ticket)throw Error();
-      ticket=data.ticket;oauthUrl=url.href;oauthPending=true;
-      el("noticeStatus").textContent="Continue to Microsoft, approve read-only mail access, then check the connection.";
+      ticket=data.ticket;oauthUrl=url.href;
+      if(selected==="outlook-inbox")el("noticeStatus").textContent="Continue to Microsoft, approve read-only inbox access, then check the connection.";
       render();
-    }catch{if(current(id,g))el("noticeStatus").textContent="Couldn’t start Outlook connection.";}
+    }catch{if(current(id,g)&&selected==="outlook-inbox")el("noticeStatus").textContent="Couldn’t start Outlook connection.";}
   }
   async function finishOutlook(){
     const id=owner,g=generation;if(!ticket||!current(id,g))return;
     try{
       const data=await request("outlook-inbox","authorize",{ticket});
       if(!current(id,g))return;
-      if(data.pending){el("noticeStatus").textContent="Finish Microsoft approval first.";return;}
+      if(data.pending){if(selected==="outlook-inbox")el("noticeStatus").textContent="Finish Microsoft approval first.";return;}
       if(!data.saved)throw Error();
-      ticket=null;oauthUrl="";oauthPending=false;
-      el("noticeStatus").textContent="Outlook alerts connected.";await check();
-    }catch{if(current(id,g))el("noticeStatus").textContent="Connection incomplete. Try connecting again.";}
+      ticket=null;oauthUrl="";
+      if(selected==="outlook-inbox")el("noticeStatus").textContent="Outlook alerts connected.";
+      await check("outlook-inbox",selected==="outlook-inbox"&&dialog.open);
+    }catch{if(current(id,g)&&selected==="outlook-inbox")el("noticeStatus").textContent="Connection incomplete. Try connecting again.";}
   }
   async function removeOutlook(){
     const id=owner,g=generation;
     if(!window.confirm("Remove saved Outlook inbox access from EazN? Calendar access stays unchanged."))return;
     try{
       await request("outlook-inbox","forget");if(!current(id,g))return;
-      seen.delete("outlook-inbox");states.set("outlook-inbox",{kind:"connect"});
-      el("noticeStatus").textContent="Outlook alerts removed.";render();
-    }catch{if(current(id,g))el("noticeStatus").textContent="Couldn’t remove Outlook access.";}
+      active.delete("outlook-inbox");seen.delete("outlook-inbox");details.delete("outlook-inbox");states.set("outlook-inbox",{kind:"connect"});
+      if(selected==="outlook-inbox")el("noticeStatus").textContent="Outlook alerts removed.";render();
+    }catch{if(current(id,g)&&selected==="outlook-inbox")el("noticeStatus").textContent="Couldn’t remove Outlook access.";}
   }
+  function stop(){
+    generation++;owner="";selected="";clearInterval(timer);timer=null;
+    states.clear();seen.clear();active.clear();details.clear();ticket=null;oauthUrl="";
+    if(dialog.open)dialog.close();
+    el("noticeRows").replaceChildren();el("noticeStatus").textContent="";render();
+  }
+  function checkAll(){for(const service of providers.keys())check(service);}
   function start(){
     stop();owner=activeId;if(!owner)return;
-    el("noticeBell").onclick=()=>{render();el("noticeDialog").showModal();check()};
-    el("noticeClose").onclick=()=>el("noticeDialog").close();
-    el("noticeRefresh").onclick=check;
-    el("noticeSeen").onclick=()=>{
-      for(const [service,state] of states){
-        const known=seen.get(service)||new Set();
-        for(const id of state.ids||[])known.add(id);
-        seen.set(service,known);
-      }
-      el("noticeStatus").textContent="Notifications marked seen in EazN. Mailbox read status is unchanged.";render();
+    for(const control of controls)control.onclick=()=>{
+      selected=control.dataset.notice;
+      el("noticeStatus").textContent="";
+      render();if(!dialog.open)dialog.showModal();check(selected,true);
     };
-    render();check();
-    timer=setInterval(()=>{if(!document.hidden)check()},120000);
+    el("noticeClose").onclick=()=>dialog.close();
+    el("noticeRefresh").onclick=()=>check(selected,true);
+    el("noticeSeen").onclick=()=>{
+      const known=seen.get(selected)||new Set();
+      for(const id of states.get(selected)?.ids||[])known.add(id);
+      seen.set(selected,known);
+      el("noticeStatus").textContent=providers.get(selected)+" alerts marked seen in EazN. Your inbox is unchanged.";
+      render();
+    };
+    render();checkAll();
+    timer=setInterval(()=>{if(!document.hidden)checkAll()},120000);
   }
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&owner)check()});
-  return {start,stop};
+  dialog.addEventListener("close",()=>{if(!dialog.open){details.clear();selected="";el("noticeRows").replaceChildren();el("noticeStatus").textContent="";}});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&owner)checkAll()});
+  return {start,stop,refreshZoom:()=>{active.delete("zoom");details.delete("zoom");check("zoom",dialog.open&&selected==="zoom");}};
 })();

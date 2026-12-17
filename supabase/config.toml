@@ -11,3 +11,7 @@ verify_jwt = false
 [functions.gmail-gemini-review]
 # The handler validates the bearer token with Supabase Auth.
 verify_jwt = false
+
+[functions.slack-connection]
+# OAuth callback is public; all POST actions verify the signed-in identity and allowlist.
+verify_jwt = false

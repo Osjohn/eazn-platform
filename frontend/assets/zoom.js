@@ -63,6 +63,7 @@ const zoomMeetings = (() => {
         if (!connection.pass || !(connection.until > Date.now())) throw Error('Zoom access expired. Start again.');
         grant = {...connection,owner};
         resultsWorkspace.status("zoom","connected");
+        messageNotifications.refreshZoom();
         authorize.hidden = next.hidden = true;
         authorize.removeAttribute('href');
         await run();
@@ -117,6 +118,7 @@ const zoomMeetings = (() => {
           if (saved.created) {
             status.textContent = 'Zoom meeting created.';
             append(details.title,saved.joinUrl);
+            messageNotifications.refreshZoom();
           } else {
             status.textContent = saved.review ? 'Review expired. Review the meeting again.' :
               'Creation could not be confirmed. Check Upcoming meetings before creating another.';
@@ -143,9 +145,25 @@ const zoomMeetings = (() => {
   get('zoomOpen').onclick=()=>open();
   get('zoomList').onclick=()=>list();
   get('zoomNew').onclick=()=>{reset();form.reset();form.hidden=false;get('zoomTitle').focus();};
-  get('zoomDisconnect').onclick=()=>{grant=undefined;resultsWorkspace.status("zoom","available");reset();status.textContent='Zoom access cleared from this tab.';};
+  get('zoomDisconnect').onclick=()=>{grant=undefined;resultsWorkspace.status("zoom","available");reset();messageNotifications.refreshZoom();status.textContent='Zoom access cleared from this tab.';};
   dialog.addEventListener('close',reset);
   return {
+    openAlerts(){open();list();},
+    async notificationSnapshot(details=false){
+      const current=grant,owner=activeId;
+      if(!current||current.owner!==owner||current.until<=Date.now())return {connectRequired:true};
+      const data=await call('list',{pass:current.pass});
+      if(owner!==activeId||grant!==current)return {connectRequired:true};
+      if(data.reconnect){grant=undefined;resultsWorkspace.status("zoom","attention");return {connectRequired:true};}
+      if(!Array.isArray(data.items))throw Error('Zoom meetings unavailable.');
+      const now=Date.now();
+      const items=data.items.flatMap(item=>{
+        const date=Date.parse(item.start),title=typeof item.title==='string'?item.title.slice(0,180):'';
+        if(!(date>=now&&date<=now+86400000))return [];
+        return [{id:String(item.id||title)+':'+date,title,date}];
+      }).sort((a,b)=>a.date-b.date);
+      return {ids:items.map(x=>x.id),items:details?items:undefined,more:!!data.more};
+    },
     clear(){grant=undefined;resultsWorkspace.status("zoom","available");reset();},
     route(prompt){
       if (!/\bzoom\b/i.test(prompt)) return false;

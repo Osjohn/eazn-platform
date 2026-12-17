@@ -15,7 +15,7 @@ try {
     $$;
     grant usage on schema auth to authenticated;
   `);
-  for (const path of ['database/001_private_prototype.sql', 'database/002_memory_commands.sql', 'database/003_contextual_memory.sql', 'database/004_profile_responses.sql', 'database/005_reply_signals.sql', 'tests/isolation.sql', 'tests/memory.sql', 'tests/context.sql']) {
+  for (const path of ['database/001_private_prototype.sql', 'database/002_memory_commands.sql', 'database/003_contextual_memory.sql', 'database/004_profile_responses.sql', 'database/005_reply_signals.sql', 'tests/isolation.sql', 'tests/memory.sql', 'tests/context.sql', 'database/013_conversational_memory_followups.sql', 'tests/isolation.sql', 'tests/memory.sql', 'tests/context.sql', 'tests/context-followups.sql']) {
     await db.exec(readFileSync(path, 'utf8'));
     console.log(path, 'passed');
   }

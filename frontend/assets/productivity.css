@@ -1,0 +1,74 @@
+/* Work examples, not account data. Keep all use cases tied to actual workflows. */
+#login .scene {gap:clamp(18px,3.7vh,40px)}
+#login .sceneCopy h1 {font-size:clamp(44px,min(6vw,9.6vh),90px)}
+.welcomeVisual {max-width:690px}
+.welcomePhoto {aspect-ratio:1.88;object-position:center 57%}
+.welcomeVisual .flowExample {display:block;inset:auto 13px 13px auto;width:min(84%,379px);padding:13px 14px 7px;background:#f7fbf8;box-shadow:0 12px 35px #03211c80}
+.flowExample figcaption {font-size:1rem;line-height:1.2}
+.flowExample figcaption small {font-size:.61rem;text-align:right}
+.flowExample .sampleRow {grid-template-columns:28px minmax(0,1fr) auto;line-height:1.25}
+.flowExample .sampleRow strong {font-size:.84rem}
+.flowExample .sampleRow small {font-size:.7rem}
+.flowExample .sampleRow b {font-size:.65rem}
+.sampleGlyph.violet {background:#eee9f8;color:#5a4491}
+.empty #start.welcomePanel {gap:20px;padding:clamp(20px,3vw,36px);min-height:202px;background:radial-gradient(ellipse at 94% 9%,color-mix(in srgb,var(--ui-accent) 13%,transparent),transparent 61%),linear-gradient(120deg,var(--ui-panel),var(--ui-panel-end))}
+#space .compose,.empty #start {width:min(940px,calc(100% - 48px))}
+#hello {font-size:clamp(2.55rem,5vw,4.4rem);overflow-wrap:anywhere}
+#start .welcomeCopy p {max-width:38ch}
+.workTags {display:flex;gap:7px;flex-wrap:wrap;margin-top:16px}
+.workTags span {display:inline-flex;align-items:center;gap:5px;border:1px solid var(--ui-panel-line);border-radius:99px;padding:4px 8px;color:var(--ui-accent);background:var(--surface);font-size:.73rem;font-weight:750;white-space:nowrap}
+.workTags svg {width:13px;height:13px}
+.deskArtwork {position:relative;align-self:center;flex:0 0 clamp(166px,25vw,244px);height:144px;color:var(--ink)}
+.artBoard {position:absolute;left:8px;right:12px;top:1px;min-width:0;overflow:hidden;padding:10px 12px 13px;background:var(--surface);border:1px solid var(--ui-panel-line);border-radius:14px;transform:rotate(-5deg);box-shadow:0 10px 27px #163a2d26}
+.artTop {display:flex;justify-content:space-between;align-items:center;letter-spacing:.11em;font-size:.61rem;font-weight:850;color:var(--ui-accent);border-bottom:1px solid var(--line);padding-bottom:7px}
+.artTop svg {width:16px;height:16px}
+.artSchedule {display:grid;grid-template-columns:max-content 1fr;gap:5px 7px;align-items:center;margin-top:8px;font-size:.63rem;color:var(--muted)}
+.artSchedule div {min-width:0;display:flex;gap:4px;height:11px;background:var(--ui-subtle);border-radius:4px}
+.artSchedule i,.artSchedule b {width:56%;background:#98cebb;border-radius:4px}
+.artSchedule div:nth-of-type(2) i {width:29%;background:#c8b8e6}
+.artSchedule div:nth-of-type(2) b {width:47%;background:#edc98c}
+.artSchedule div:nth-of-type(3) i {width:69%}
+.artNote {position:absolute;inset:auto 0 0 19px;display:flex;align-items:center;gap:8px;padding:8px 9px;background:var(--surface);border:1px solid var(--ui-panel-line);border-radius:12px;box-shadow:0 8px 20px #102f2b24}
+.artNote span {min-width:0;flex:1}
+.artNote strong,.artNote small {display:block;line-height:1.3}
+.artNote strong {font-size:.74rem}
+.artNote small {color:var(--muted);font-size:.64rem}
+.artNote svg {width:16px;height:16px;flex:none;color:var(--ui-accent)}
+#space.empty .ideas {gap:10px}
+.ideas button {border:1px solid var(--line);background:var(--surface);box-shadow:0 4px 13px #15382e0d;border-radius:14px}
+.ideas button:hover {border-color:var(--ui-ring)}
+.shortcutHeading .modes button {white-space:normal}
+@media (max-width:760px) {
+ #login .sceneCopy h1 {font-size:clamp(2.32rem,9.5vw,3.7rem)}
+ #login .scene {gap:11px}
+ .welcomePhoto {height:148px}
+ .welcomeVisual .flowExample {width:min(92%,350px);inset:auto 6px 6px auto;padding:8px 8px 3px}
+ .flowExample figcaption {font-size:.81rem}
+ .flowExample .sampleRow {gap:6px;padding:4px 0;grid-template-columns:22px minmax(0,1fr) auto}
+ .flowExample .sampleGlyph {width:22px;height:22px}
+ .flowExample .sampleGlyph svg {width:14px;height:14px}
+ .flowExample .sampleRow strong {font-size:.74rem}
+ .flowExample .sampleRow small {font-size:.61rem}
+ .flowExample .sampleRow b {font-size:.57rem;padding-inline:5px}
+ #space .compose,.empty #start {width:calc(100% - 24px)}
+ .empty #start.welcomePanel {padding:16px;min-height:145px;gap:12px}
+ .deskArtwork {flex-basis:118px;height:100px}
+ .artBoard {padding:6px 7px;inset:0 3px auto 6px}
+ .artTop {padding-bottom:4px}
+ .artSchedule {margin-top:4px;gap:3px;font-size:.57rem}
+ .artSchedule div {height:7px}
+ .artNote {inset:auto 0 0 4px;padding:5px;gap:4px}
+ .artNote strong {font-size:.59rem}
+ .artNote small {font-size:.56rem}
+ .artNote svg {width:12px;height:12px}
+ .workTags {margin-top:10px;gap:4px}
+ .workTags span {font-size:.64rem;padding:3px 5px}
+ #hello {font-size:clamp(1.8rem,7vw,3.1rem)}
+ .shortcutHeading {align-items:flex-start;gap:6px}
+ .shortcutHeading .modes button {font-size:.75rem;padding:4px 6px}
+}
+@media (max-width:390px) {
+ .deskArtwork {display:none}
+ .flowExample .sampleRow b {display:none}
+ .flowExample .sampleRow {grid-template-columns:22px minmax(0,1fr)}
+}

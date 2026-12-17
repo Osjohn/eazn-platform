@@ -292,7 +292,7 @@
   <script src="./assets/senders.js?v=33"></script>
   <script src="./assets/actions.js?v=43"></script>
   <script src="./assets/zoom.js?v=35"></script>
-  <script src="./assets/mail-assistance.js?v=43"></script>
+  <script src="./assets/mail-assistance.js?v=44"></script>
   <script src="./assets/notifications.js?v=43"></script>
   <script src="./assets/drafts.js?v=43"></script>
   <div id="status" role="status"></div>
@@ -1236,8 +1236,10 @@
         if(!tabMail)savedMail=true;
         readPanel.querySelector('[data-preview="gmail"]').click();
       }else{
-        readService="identity";googleAccount("status");
-        $("keepMail").scrollIntoView({block:"center"});
+        readService="identity";googleAccount("status").then(()=>{
+          if($("settings").open&&connections.open)
+            (readPanel.hidden?googleAction:keepButton).scrollIntoView({block:"center"});
+        });
       }
     }
     $("gmailOverview").onclick=()=>{

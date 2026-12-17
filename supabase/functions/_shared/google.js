@@ -224,7 +224,7 @@ export function createGoogle(env){
     await db(links,mine,'DELETE');
     return json({connected:false,ready});
    }
-   const [link]=await db(links,{...mine,select:'email,subject,linked_at,gmail_sealed,calendar_sealed'});
+   const [link]=await db(links,{...mine,select:'email,subject,linked_at,gmail_sealed,calendar_sealed,gmail_compose_sealed'});
    if(service==='outlook-calendar'){
     if(!msReady||!key||!client_secret)return json({unavailable:true});
     const ctx={user_id:id,subject:'outlook',ticket:await session(),purpose:service};
@@ -310,25 +310,69 @@ export function createGoogle(env){
     const ms=service==='outlook-mail';
     if(!ready||ms&&!msReady)return json({unavailable:true});
     if(!ms&&!link)return json({linkRequired:true});
+    const secret=client_secret+'|'+key,ctx={user_id:id,subject:ms?'outlook':link.subject,ticket:await session(),
+      purpose:service+(ms?'':':'+link.linked_at)};
+    const savedCtx=()=>({user_id:id,subject:link.subject,ticket:link.linked_at,purpose:'saved-google-mail-v1'});
+    const savedMatch=()=>({...mine,subject:'eq.'+link.subject,linked_at:'eq.'+link.linked_at,
+      gmail_compose_sealed:'eq.'+link.gmail_compose_sealed,select:'user_id'});
+    if(!ms&&action==='status')return json({saved:!!link.gmail_compose_sealed});
+    if(!ms&&action==='forget'){
+     await db(links,{...mine,subject:'eq.'+link.subject,linked_at:'eq.'+link.linked_at},'PATCH',{gmail_compose_sealed:null});
+     await db(requests,{...mine,purpose:'eq.'+service},'DELETE');
+     return json({saved:false});
+    }
+    if(!ms&&action==='saved'){
+     if(!link.gmail_compose_sealed)return json({connectRequired:true});
+     let refresh;
+     try{refresh=await protect(secret,savedCtx(),link.gmail_compose_sealed,true)}
+     catch{return json({connectRequired:true})}
+     const response=await http('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({
+      client_id,client_secret,grant_type:'refresh_token',refresh_token:refresh})});
+     const fresh=await response.json();
+     if(!response.ok){
+      if(fresh.error==='invalid_grant'){
+       await db(links,savedMatch(),'PATCH',{gmail_compose_sealed:null});
+       return json({connectRequired:true});
+      }
+      return json({error:'temporary_failure'},503);
+     }
+     if(!fresh.access_token||!(fresh.expires_in>60)||!fresh.scope?.split(' ').includes('https://www.googleapis.com/auth/gmail.compose'))
+      return json({connectRequired:true});
+     const identity=await http('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+fresh.access_token}});
+     if(!identity.ok)return json({error:'identity_check_failed'},503);
+     const info=await identity.json();
+     if(!info.email_verified||info.sub!==link.subject)return json({connectRequired:true});
+     if(fresh.refresh_token&&fresh.refresh_token!==refresh){
+      const sealed=await protect(secret,savedCtx(),fresh.refresh_token);
+      const updated=await db(links,savedMatch(),'PATCH',{gmail_compose_sealed:sealed});
+      if(!updated.length)return json({error:'connection_changed'},409);
+     }
+     const until=Date.now()+(Math.min(3600,fresh.expires_in)-30)*1000;
+     const grant={subject:link.subject,email:link.email,token:fresh.access_token,until};
+     return json({email:link.email,until,pass:await protect(secret,ctx,JSON.stringify(grant))});
+    }
     if(action==='start'){
      const state=random(),verifier=random(),proof=random();
      await db(requests,{expires_at:'lte.'+new Date().toISOString()},'DELETE');
      await db(requests,{},'POST',{user_id:id,state:await digest(state),verifier,ticket:await digest(proof),
-      expires_at:new Date(Date.now()+600000).toISOString(),subject:null,email:null,purpose:service,sealed:null,keep_mail:false,keep_calendar:false});
+      expires_at:new Date(Date.now()+600000).toISOString(),subject:null,email:null,purpose:service,sealed:null,keep_mail:!ms&&keep===true,keep_calendar:false});
      const args=new URLSearchParams({client_id:ms?msId:client_id,redirect_uri,response_type:'code',scope:scopes[service],
       prompt:'select_account',state,code_challenge:await digest(verifier),code_challenge_method:'S256'});
-     if(!ms){args.set('access_type','online');args.set('login_hint',link.email)}
+     if(!ms){args.set('access_type',keep===true?'offline':'online');args.set('login_hint',link.email);if(keep===true)args.set('prompt','consent select_account')}
      return json({url:(ms?msBase+'authorize':'https://accounts.google.com/o/oauth2/v2/auth')+'?'+args,ticket:proof});
     }
-    const secret=client_secret+'|'+key,ctx={user_id:id,subject:ms?'outlook':link.subject,ticket:await session(),
-      purpose:service+(ms?'':':'+link.linked_at)};
     if(action==='authorize'&&valid(ticket)){
      const [row]=await db(requests,{...mine,purpose:'eq.'+service,ticket:'eq.'+await digest(ticket),
       subject:ms?'not.is.null':'eq.'+link.subject,expires_at:'gt.'+new Date().toISOString()},'DELETE');
      if(!row)return json({pending:true});
-     const grant=await protect(client_secret,row,row.sealed,true);
-     const {email,until}=JSON.parse(grant);
-     return json({email,until,pass:await protect(secret,ctx,grant)});
+     const {refresh,...grant}=JSON.parse(await protect(client_secret,row,row.sealed,true));
+     if(!ms&&row.keep_mail){
+      if(!refresh)return json({reconnect:true});
+      const updated=await db(links,{...mine,subject:'eq.'+link.subject,linked_at:'eq.'+link.linked_at,select:'user_id'},'PATCH',
+       {gmail_compose_sealed:await protect(secret,savedCtx(),refresh)});
+      if(!updated.length)return json({reconnect:true});
+     }
+     return json({email:grant.email,until:grant.until,pass:await protect(secret,ctx,JSON.stringify(grant))});
     }
     if(!['prepare','execute','find-draft','discard-draft'].includes(action)||typeof pass!=='string'||pass.length>32000)return json({},400);
     let grant;
@@ -759,7 +803,7 @@ export function createGoogle(env){
       row.purpose==='google-mail'?['https://www.googleapis.com/auth/gmail.compose']:
       [ms?'Calendars.ReadWrite':'https://www.googleapis.com/auth/calendar.events.owned'];
     if(!access_token||!(expires_in>60)||!required.every(s=>scope?.split(' ').includes(s)))return finish(false);
-    if(row.purpose==='outlook-calendar'&&row.keep_calendar&&!refresh_token)return finish(false);
+    if((row.purpose==='outlook-calendar'&&row.keep_calendar||row.purpose==='google-mail'&&row.keep_mail)&&!refresh_token)return finish(false);
     const profile=await http(ms?'https://graph.microsoft.com/v1.0/me?$select=id,mail,userPrincipalName':'https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+access_token}});
     if(!profile.ok)return finish(false);
     const info=await profile.json();
@@ -771,7 +815,7 @@ export function createGoogle(env){
     }
     const until=Date.now()+(Math.min(3600,expires_in)-30)*1000;
     const sealed=await protect(client_secret,{...row,subject},JSON.stringify({subject,email,token:access_token,until,
-      refresh:row.purpose==='outlook-calendar'&&row.keep_calendar?refresh_token:undefined}));
+      refresh:row.purpose==='outlook-calendar'&&row.keep_calendar||row.purpose==='google-mail'&&row.keep_mail?refresh_token:undefined}));
     filter.expires_at='gt.'+new Date().toISOString();
     const patch={subject,email,verifier:'',sealed,expires_at:new Date(Math.min(until,Date.now()+600000)).toISOString()};
     if(row.purpose==='outlook-calendar'){

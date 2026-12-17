@@ -5,5 +5,5 @@ assert.match(page,/if\(mail && mailPlan\.summary && items\.length\)/);
 assert.match(page,/body\.textContent=item\.summary\|\|/);
 assert.match(page,/when\.textContent=\(item\.date/);
 assert.match(css,/\.mailReport article/);
-assert.match(privacy,/reads message text to select key sentences/);
+assert.match(privacy,/reads sender, subject, date, labels, snippets and message text/);
 console.log('Email summary view checks passed');

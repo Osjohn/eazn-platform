@@ -1,3 +1,4 @@
+import { makeDraft } from "./built-in-draft.js";
 import { getOffer, busyStatus } from "./booking-handoff.js";
 // Decide whether a tracked, confirmed Gmail send is still eligible for a reminder.
 // Unknown thread state is withheld for review.
@@ -37,6 +38,28 @@ export function safeCallUrl(value){
 const encode=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 const random=()=>encode(crypto.getRandomValues(new Uint8Array(32)));
 const digest=async value=>encode(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))));
+const pdfLimit=2*1024*1024;
+export function pdfMeta(a){
+ return !!a&&typeof a.name==='string'&&/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,85}\.pdf$/i.test(a.name)&&
+  Number.isSafeInteger(a.size)&&a.size>=5&&a.size<=pdfLimit&&typeof a.hash==='string'&&/^[A-Za-z0-9_-]{43}$/.test(a.hash);
+}
+export async function verifyPdf(a,data){
+ if(!pdfMeta(a)||typeof data!=='string'||data.length!==Math.ceil(a.size/3)*4||!data.startsWith('JVBERi')||!(/^[A-Za-z0-9+/]+={0,2}$/.test(data)))return false;
+ try{
+  const raw=atob(data);
+  if(raw.length!==a.size||!raw.startsWith('%PDF-')||btoa(raw)!==data)return false;
+  const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+  return encode(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)))===a.hash;
+ }catch{return false}
+}
+export function mimeBody(plain,attachment,data,boundary){
+ const lines=encoded=>encoded.match(/.{1,76}/g).join('\r\n');
+ const body='Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n'+lines(plain);
+ if(!attachment)return body;
+ return 'Content-Type: multipart/mixed; boundary="'+boundary+'"\r\n\r\n--'+boundary+'\r\n'+body+
+  '\r\n--'+boundary+'\r\nContent-Type: application/pdf\r\nContent-Disposition: attachment; filename="'+attachment.name+
+  '"\r\nContent-Transfer-Encoding: base64\r\n\r\n'+lines(data)+'\r\n--'+boundary+'--\r\n';
+}
 const valid=value=>typeof value==='string' && /^[\w-]{43}$/.test(value);
 const links='eazn_google_links', requests='eazn_google_requests';
 const outlookLinks='eazn_outlook_connections',outlookMailLinks='eazn_outlook_mail_connections';
@@ -54,35 +77,50 @@ const bytes=s=>new TextEncoder().encode(s);
 function hasMicrosoftScope(scope,name){
  return typeof scope==='string'&&scope.split(' ').some(s=>s.replace(/^https:\/\/graph\.microsoft\.com\//i,'').toLowerCase()===name.toLowerCase());
 }
-async function inboxNotice(provider,token,details=false){
+function gmailNoticeDay(day,now=Date.now()){
+ if(!day||!Number.isSafeInteger(day.from)||!Number.isSafeInteger(day.to)||
+    day.from%1000!==0||day.to%1000!==0||day.to-day.from<22*3600000||
+    day.to-day.from>26*3600000||day.from>now+120000||day.to<now-120000)
+  throw Error('Invalid Gmail notification day');
+ return day;
+}
+async function inboxNotice(provider,token,details=false,requestedDay){
+ const day=provider==='gmail'&&requestedDay!==undefined?gmailNoticeDay(requestedDay):null;
  const headers={Authorization:'Bearer '+token};
  const gmail=provider==='gmail';
  const gbase='https://gmail.googleapis.com/gmail/v1/users/me/messages';
  const graph='https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages';
- const url=gmail?gbase+'?'+new URLSearchParams({labelIds:'INBOX',maxResults:details?'10':'25',fields:'messages(id),nextPageToken'})+'&labelIds=UNREAD':
+ const limit=day?100:details?10:25;
+ const gmailParams=new URLSearchParams({labelIds:'INBOX',maxResults:String(limit),fields:'messages(id),nextPageToken'});
+ gmailParams.append('labelIds','UNREAD');
+ if(day)gmailParams.set('q','after:'+day.from/1000+' before:'+day.to/1000);
+ const url=gmail?gbase+'?'+gmailParams:
   graph+'?'+new URLSearchParams({'$filter':'isRead eq false','$top':details?'10':'25','$select':details?'id,subject,from,receivedDateTime,webLink':'id'});
  const res=await http(url,{headers});
  if(!res.ok)throw Error('Inbox unavailable');
  const data=await res.json(),list=gmail?data.messages:data.value;
  if(!data||data.error||list!==undefined&&!Array.isArray(list)||!list&&!gmail)throw Error('Invalid inbox response');
- const entries=(list||[]).filter(x=>typeof x?.id==='string'&&x.id.length>0&&x.id.length<=512).slice(0,details?10:25);
+ const entries=(list||[]).filter(x=>typeof x?.id==='string'&&x.id.length>0&&x.id.length<=512).slice(0,limit);
  const ids=entries.map(x=>x.id);
  const more=!!(data.nextPageToken||data['@odata.nextLink']);
- if(!details)return {ids,more};
+ if(!details)return day?{ids,more,dayStart:day.from}:{ids,more};
  const clip=(x,n)=>typeof x==='string'?x.slice(0,n):'';
  const items=[];
  if(gmail){
   const meta=new URLSearchParams({format:'metadata',fields:'labelIds,payload(headers),internalDate'});
   meta.append('metadataHeaders','Subject');meta.append('metadataHeaders','From');
-  for(let i=0;i<entries.length;i+=5){
-   const group=await Promise.all(entries.slice(i,i+5).map(async ({id})=>{
+  const preview=entries.slice(0,10);
+  for(let i=0;i<preview.length;i+=5){
+   const group=await Promise.all(preview.slice(i,i+5).map(async ({id})=>{
     const found=await http(gbase+'/'+encodeURIComponent(id)+'?'+meta,{headers});
     if(found.status===404)return null;
     if(!found.ok)throw Error('Inbox details unavailable');
     const m=await found.json();
     if(!m.labelIds?.includes('INBOX')||!m.labelIds?.includes('UNREAD'))return null;
     const header=name=>m.payload?.headers?.find(h=>h.name?.toLowerCase()===name)?.value;
-    return {id,title:clip(header('subject'),180),from:clip(header('from'),120),date:Number(m.internalDate)||0};
+    const date=Number(m.internalDate)||0;
+    if(day&&(date<day.from||date>=day.to))return null;
+    return {id,title:clip(header('subject'),180),from:clip(header('from'),120),date};
    }));
    items.push(...group.filter(Boolean));
   }
@@ -90,7 +128,7 @@ async function inboxNotice(provider,token,details=false){
   for(const m of entries)items.push({id:m.id,title:clip(m.subject,180),from:clip(m.from?.emailAddress?.name||m.from?.emailAddress?.address,120),
     date:Date.parse(m.receivedDateTime)||0,link:clip(m.webLink,2500)});
  }
- return {items,more};
+ return day?{ids,items,more,detailsMore:more||entries.length>10,dayStart:day.from}:{items,more};
 }
 // Microsoft Graph returns UTC dateTime values without a trailing offset.
 async function outlookPreview(token,options={}){
@@ -306,7 +344,7 @@ export function createGoogle(env){
       sealed_refresh:await protect(secret,savedCtx(grant.subject),grant.refresh)});
      return json({saved:true,email:grant.email});
     }
-    if(action==='notify'){
+    if(action==='notify'||action==='queue-preview'){
      const [row]=await db(outlookMailLinks,{...mine,select:'subject,email,sealed_refresh'});
      if(!row)return json({connectRequired:true});
      let refresh;
@@ -329,6 +367,26 @@ export function createGoogle(env){
      if(fresh.refresh_token&&fresh.refresh_token!==refresh){
       const updated=await db(outlookMailLinks,match,'PATCH',{sealed_refresh:await protect(secret,savedCtx(row.subject),fresh.refresh_token)});
       if(!updated.length)return json({error:'connection_changed'},409);
+     }
+     if(action==='queue-preview'){
+      const params=new URLSearchParams({
+       $top:'20',$orderby:'receivedDateTime desc',$select:'id,conversationId,subject,from,bodyPreview,receivedDateTime,webLink,isDraft'
+      });
+      try{
+       const mail=await http('https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?'+params,
+        {headers:{Authorization:'Bearer '+fresh.access_token}});
+       if(mail.status===401||mail.status===403)return json({connectRequired:true});
+       if(!mail.ok)throw Error();
+       const data=await mail.json();
+       if(!Array.isArray(data.value))throw Error();
+       const items=data.value.slice(0,20).filter(m=>m&&!m.isDraft).map(m=>({
+         id:m.conversationId||m.id,messageId:m.id,title:typeof m.subject==='string'?m.subject.slice(0,200):'(No subject)',
+         from:typeof m.from?.emailAddress?.address==='string'?m.from.emailAddress.address.slice(0,254):'',
+         bodyContext:typeof m.bodyPreview==='string'?m.bodyPreview.slice(0,255):'',
+         date:Date.parse(m.receivedDateTime)||0,webLink:typeof m.webLink==='string'?m.webLink.slice(0,2048):''
+       }));
+       return json({service,items,more:!!data['@odata.nextLink']});
+      }catch{return json({error:'inbox_unavailable'},502)}
      }
      try{return json({service,...await inboxNotice('outlook',fresh.access_token,options?.details===true)})}
      catch{return json({error:'inbox_unavailable'},502)}
@@ -541,21 +599,26 @@ export function createGoogle(env){
       return removed.ok?json({discarded:true}):json({uncertain:true});
      }catch{return json({uncertain:true})}
     }
-    const {to,subject,body,mode,requestId,replyTo='',replyProof='',followUp=false}=options||{};
+    const {to,subject,body,mode,requestId,replyTo='',replyProof='',followUp=false,attachment=null,attachmentData}=options||{};
     if(typeof followUp!=='boolean'||typeof replyTo!=='string'||replyTo&&!/^[a-zA-Z0-9_-]{1,128}$/.test(replyTo)||
       ms&&(replyTo||followUp)||followUp&&!replyTo||replyTo&&(typeof replyProof!=='string'||replyProof.length>16000))return json({invalid:true},400);
     if(typeof to!=='string'||to.length>254||!/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(to)||
       typeof subject!=='string'||!subject.trim()||subject.length>160||/[\r\n]/.test(subject)||
       typeof body!=='string'||!body.trim()||body.length>20000||!['draft','send'].includes(mode)||
       typeof requestId!=='string'||!/^[a-f0-9-]{36}$/i.test(requestId))return json({invalid:true},400);
-    const hash=await digest(JSON.stringify([to,subject,body,mode,requestId,grant.subject,replyTo,replyProof,followUp]));
+    if((attachment!==null&&(ms||!replyTo||!pdfMeta(attachment)))||
+       (attachmentData!==undefined&&(!attachment||action!=='execute')))return json({invalid:true},400);
+    const details=[to,subject,body,mode,requestId,grant.subject,replyTo,replyProof,followUp];
+    if(attachment)details.push([attachment.name,attachment.size,attachment.hash]);
+    const hash=await digest(JSON.stringify(details));
     const binding={...ctx,purpose:service+':review:'+await digest(pass)};
-    if(action==='prepare')return json({proof:await protect(secret,binding,JSON.stringify({hash,expires:Date.now()+600000})),email:grant.email});
+    if(action==='prepare')return json({proof:await protect(secret,binding,JSON.stringify({hash,expires:Date.now()+600000})),email:grant.email,...(attachment?{attachmentBound:true}:{})});
     if(confirmed!==true||typeof ticket!=='string')return json({},400);
     try{
      const review=JSON.parse(await protect(secret,binding,ticket,true));
      if(review.expires<=Date.now()||review.hash!==hash)return json({review:true});
     }catch{return json({review:true})}
+    if(attachment&&!await verifyPdf(attachment,attachmentData))return json({invalid:true},400);
     const ledger='eazn_action_receipts',match={...mine,request_id:'eq.'+requestId};
     try{await db(ledger,{},'POST',{user_id:id,request_id:requestId,operation:'mail-'+mode,request_hash:hash,status:'pending'})}
     catch{
@@ -588,8 +651,8 @@ export function createGoogle(env){
        threading='In-Reply-To: '+messageId+'\r\nReferences: '+[...refs,messageId].join(' ')+'\r\n';
       }
       const raw=b64('To: '+to+'\r\nSubject: '+words.map(w=>'=?UTF-8?B?'+b64(w)+'?=').join('\r\n ')+
-       '\r\n'+threading+'MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n'+
-       b64(body).match(/.{1,76}/g).join('\r\n')).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+       '\r\n'+threading+'MIME-Version: 1.0\r\n'+
+       mimeBody(b64(body),attachment,attachmentData,'eazn_'+random())).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
       const res=await http('https://gmail.googleapis.com/gmail/v1/users/me/drafts',{method:'POST',headers,body:JSON.stringify({message:{raw,...(threadId?{threadId}:{})}})});
       if(!res.ok)throw Error();
       created=(await res.json()).id;
@@ -863,7 +926,7 @@ export function createGoogle(env){
     }catch{return json({uncertain:true})}
    }
    if(service!=='identity'){
-    if(!link||!ready)return action==='notify'?json({connectRequired:true}):json({},403);
+    if(!link||!ready)return ['notify','briefing','briefing-reuse'].includes(action)?json({connectRequired:true}):json({},403);
     const context=async()=>({user_id:id,subject:link.subject,ticket:await session(),purpose:'gmail-tab:'+link.linked_at});
     async function inspectBooking(grant){
      if(service!=='gmail'||!grant.token||!(grant.until>Date.now()))return json({reconnect:true});
@@ -889,6 +952,40 @@ export function createGoogle(env){
       return json({bookingUnavailable:true});
      }
     }
+    async function briefingFollowups(grant){
+     if(!grant.token||!(grant.until>Date.now()))return json({reconnect:true});
+     const receipts=await db('eazn_action_receipts',{...mine,status:'eq.sent',follow_up_subject:'eq.'+link.subject,
+      follow_up_due:'not.is.null',select:'follow_up_thread,follow_up_message,follow_up_due',order:'follow_up_due.asc,created_at.desc',limit:'13'});
+     const items=[],seen=new Set(),idPattern=/^[a-zA-Z0-9_-]{1,128}$/;
+     let more=receipts.length>12,unverified=0;
+     for(let i=0;i<Math.min(receipts.length,12);i+=6){
+      const group=receipts.slice(i,Math.min(i+6,12));
+      const results=await Promise.all(group.map(async row=>{
+       if(typeof row.follow_up_thread!=='string'||!idPattern.test(row.follow_up_thread)||
+          typeof row.follow_up_message!=='string'||!idPattern.test(row.follow_up_message))return {unverified:true};
+       try{
+        const endpoint='https://gmail.googleapis.com/gmail/v1/users/me/threads/'+encodeURIComponent(row.follow_up_thread);
+        const params=new URLSearchParams({format:'metadata',metadataHeaders:'Subject',fields:'messages(id,labelIds,internalDate,payload(headers))'});
+        const response=await http(endpoint+'?'+params,{headers:{Authorization:'Bearer '+grant.token}});
+        if(response.status===401||response.status===403)return {reconnect:true};
+        if(!response.ok)return {unverified:true};
+        const {messages}=await response.json();
+        const state=followUpThreadState(messages,row.follow_up_message,row.follow_up_due,Date.now());
+        if(state==='closed')return null;
+        if(state!=='waiting'&&state!=='due')return {unverified:true};
+        const sent=messages.find(m=>m.id===row.follow_up_message);
+        const title=(sent?.payload?.headers||[]).find(x=>x.name?.toLowerCase()==='subject')?.value;
+        return {thread:row.follow_up_thread,title:typeof title==='string'?title.slice(0,200):'(No subject)',state,due:row.follow_up_due};
+       }catch{return {unverified:true}}
+      }));
+      for(const x of results){
+       if(x?.reconnect)return json({reconnect:true});
+       if(x?.unverified)unverified++;
+       else if(x&&!seen.has(x.thread)){items.push(x);seen.add(x.thread);}
+      }
+     }
+     return json({service:'gmail',items,more,unverified});
+    }
     async function readMail(grant,issue,saved=false){
      if(!grant.token || !Number.isFinite(grant.until)||grant.until<=Date.now())return json({reconnect:true});
      try{
@@ -905,6 +1002,10 @@ export function createGoogle(env){
        const {replyMeta}=item;
        delete item.replyMeta;
        await proofFor(item,replyMeta,item.from);
+       if(item.replyProof){
+        const draft=makeDraft(item,{optional:true});
+        if(draft)item.builtInDraft={version:4,...draft};
+       }
       }
       try{
        const ids=data.items.map(x=>x.messageId).filter(x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,128}$/.test(x));
@@ -1016,7 +1117,7 @@ export function createGoogle(env){
      await setSaved(null);
      return json({connected:true,email:link.email,saved:service!=='gmail'&&!!link.gmail_sealed,calendarSaved:service!=='calendar'&&!!link.calendar_sealed});
     }
-    if(action==='saved'||service==='gmail'&&['notify','booking-offer'].includes(action)){
+    if(action==='saved'||service==='gmail'&&['notify','booking-offer','briefing'].includes(action)){
      if(!link[column])return action==='notify'?json({connectRequired:true}):json({reconnect:true});
      let refresh;
      try{refresh=await protect(sealKey,savedContext,link[column],true)}
@@ -1041,22 +1142,24 @@ export function createGoogle(env){
       const data=await preview(service,grant.access_token,options);
       return json({service,...data,calendarSaved:true});
      }
+     if(action==='briefing')return await briefingFollowups({token:grant.access_token,until:Date.now()+Number(grant.expires_in)*1000});
      if(action==='booking-offer')return await inspectBooking({token:grant.access_token,until:Date.now()+Number(grant.expires_in)*1000});
      if(action==='notify'){
-      try{return json({service,...await inboxNotice('gmail',grant.access_token,options?.details===true)})}
+      try{return json({service,...await inboxNotice('gmail',grant.access_token,options?.details===true,options?.day)})}
       catch{return json({error:'inbox_unavailable'},502)}
      }
      return await readMail({token:grant.access_token,until:Date.now()+Number(grant.expires_in)*1000},false);
     }
-    if(['reuse','notify-reuse','booking-offer-reuse'].includes(action) && service==='gmail'){
+    if(['reuse','notify-reuse','booking-offer-reuse','briefing-reuse'].includes(action) && service==='gmail'){
      if(typeof pass!=='string'||pass.length>16384)return json({},400);
      let grant;
      try{grant=JSON.parse(await protect(client_secret,await context(),pass,true))}
      catch{return json({reconnect:true})}
      if(action==='booking-offer-reuse')return await inspectBooking(grant);
+     if(action==='briefing-reuse')return await briefingFollowups(grant);
      if(action==='notify-reuse'){
       if(!grant.token||!(grant.until>Date.now()))return json({reconnect:true});
-      try{return json({service,...await inboxNotice('gmail',grant.token,options?.details===true)})}
+      try{return json({service,...await inboxNotice('gmail',grant.token,options?.details===true,options?.day)})}
       catch{return json({error:'inbox_unavailable'},502)}
      }
      return await readMail(grant,false);

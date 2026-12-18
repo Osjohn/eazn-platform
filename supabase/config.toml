@@ -15,3 +15,7 @@ verify_jwt = false
 [functions.slack-connection]
 # OAuth callback is public; all POST actions verify the signed-in identity and allowlist.
 verify_jwt = false
+
+[functions.approval-members]
+# Every operation validates the bearer token through Supabase Auth before querying the database.
+verify_jwt = false

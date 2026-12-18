@@ -1,0 +1,27 @@
+#briefingOpen,#briefingShortcut {display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);background:var(--surface);color:var(--ui-accent);border-radius:12px;font-weight:800;min-height:42px;padding:7px 12px}
+#briefingOpen svg,#briefingShortcut svg {width:18px;height:18px}
+#briefingShortcut {display:none}
+@media(max-width:760px){#space.empty #briefingShortcut{display:inline-flex;margin:12px 0 0 6px}}
+#dailyBriefing{width:min(1040px,95vw);max-height:89dvh;overflow:auto;padding:clamp(15px,3vw,29px)}
+.briefHeading{display:flex;justify-content:space-between;align-items:flex-start;gap:9px}
+.briefKicker{color:var(--ui-accent);font-size:.7rem;font-weight:800;letter-spacing:.12em}
+#dailyBriefing h2{font-family:Instrument,serif;font-size:clamp(1.85rem,5vw,2.6rem);margin:4px 0}
+#briefingDate{font-weight:750;color:var(--ui-accent);margin:3px 0 10px}
+#briefingChecked{min-height:1.25em}
+.briefCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.briefCards section{border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:14px;min-width:0}
+.briefCardHeader{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.briefCards h3{font-size:1rem;line-height:1.2;margin:0}
+.briefCards ul{padding:0;margin:0;list-style:none}
+.briefCards li{padding:7px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.briefCards li small{display:block;color:var(--muted)}
+.briefCards li .briefApprovalDeadline{margin-top:4px}
+.briefCards li .briefApprovalDeadline:is([data-priority="today"],[data-priority="overdue"]){
+ display:inline-block;padding:2px 8px;border-radius:8px;background:#ffe5e8;color:#971831;font-weight:750
+}
+.dark .briefCards li .briefApprovalDeadline:is([data-priority="today"],[data-priority="overdue"]){
+ background:#48242a;color:#ffb6be
+}
+.briefCards li a{font-size:.8rem;color:var(--ui-accent)}
+#dailyBriefing button{border:1px solid var(--line);border-radius:9px;min-height:36px;padding:5px 9px;color:var(--ui-accent)}
+@media(max-width:650px){.briefCards{grid-template-columns:minmax(0,1fr)}}

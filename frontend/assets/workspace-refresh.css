@@ -1,0 +1,107 @@
+/* Shared design tokens and layout for the live sign-in and Today surfaces. */
+#login{grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);grid-template-areas:"scene access";gap:14px;padding:14px;background:var(--ui-canvas)}
+#login .scene{grid-area:scene;justify-content:space-between;min-height:min(800px,calc(100dvh - 28px));gap:14px;background:radial-gradient(ellipse at 60% 65%,#245b4e,#11332f 59%,#0d2529);border-radius:24px;overflow:hidden}
+#login .access{grid-area:access}
+#login .sceneCopy h1{font-size:clamp(36px,min(5.5vw,8.5vh),81px);letter-spacing:-.065em;line-height:.96;margin:10px 0 15px}
+#login .sceneCopy p{margin:0;max-width:43ch}
+.routeVisual{margin:0;width:100%;color:#d9f0e4;position:relative;isolation:isolate}
+.routeVisual figcaption{display:flex;justify-content:space-between;align-items:center;gap:7px;font-size:.66rem;font-weight:800;letter-spacing:.12em}
+.routeVisual figcaption small{font:inherit;color:#bedaec}
+.routePip{background:#9ae2be;display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px}
+.routeCanvas{position:relative;height:clamp(230px,36vh,325px);margin-top:9px;border:1px solid #a1d9ba46;border-radius:18px;overflow:hidden;background:linear-gradient(#b8e7d019 1px,transparent 1px),linear-gradient(90deg,#b8e7d019 1px,transparent 1px);background-size:28px 28px}
+.routeOrbits{position:absolute;inset:0;pointer-events:none}
+.routeOrbits i{position:absolute;left:55%;top:50%;width:44%;aspect-ratio:1;border:1px solid #b9f2d94d;border-radius:50%;transform:translate(-50%,-50%)}
+.routeOrbits i:nth-child(2){width:59%}.routeOrbits i:nth-child(3){width:76%;border-style:dashed}
+.routeImage{position:absolute;inset:14% 11% auto auto;width:35%;height:60%;object-fit:cover;border-radius:13px;transform:rotate(5deg);opacity:.33;mask-image:radial-gradient(ellipse,#000 42%,transparent 76%)}
+.routeMark{display:flex;gap:8px;align-items:center;position:absolute;left:51%;top:40%;font-size:clamp(1.35rem,3vw,2.2rem);font-weight:800;color:#ddf8ec;opacity:.9}
+.routeMark img{width:30px;filter:brightness(1.7)}
+.routeCard{position:absolute;display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;max-width:94%;width:max-content;background:#f4faf5;color:#18322d;border:1px solid #ecfff3;border-radius:12px;box-shadow:0 7px 25px #041f1c83}
+.routeMail{top:12%;left:6%;transform:rotate(-2deg)}.routeMeet{top:49%;right:5%;transform:rotate(2deg)}.routeApproval{bottom:9%;left:9%;transform:rotate(-1deg)}
+.routeCard strong,.routeCard small{display:block;line-height:1.3}.routeCard strong{color:#16332c;font-size:.83rem}.routeCard small{color:#47655a;font-size:.67rem}
+.routeCard b{font-size:.62rem;border-radius:22px;padding:3px 6px;background:#d9eee2;color:#225749;white-space:nowrap}.routeApproval b{background:#ffedc6;color:#784f09}
+.routeGlyph,.todayGlyph{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:#d7f0e3;color:#275f4b}
+.routeGlyph svg,.todayGlyph svg{width:16px;height:16px}.routeMeet .routeGlyph,.todayGlyph.lilac{background:#eee7fa;color:#63438b}.routeApproval .routeGlyph,.todayGlyph.amber{background:#feefd4;color:#744c10}
+#rail .workspaceNav{display:grid;gap:4px;overflow:visible;flex:none;margin:18px 0 12px}
+#rail .workspaceNav button{display:flex;align-items:center;gap:9px;text-align:left;min-height:42px;padding:8px 11px;border-radius:11px;font-weight:690}
+#rail .workspaceNav button:hover,#rail .workspaceNav button:focus-visible{background:var(--ui-panel)}
+#rail .workspaceNav #fresh{margin-top:0}
+#space.empty{overflow-y:auto}
+.empty #start.todayLanding{display:grid;overflow:visible;padding:0;gap:10px;border:0;background:none;margin:clamp(14px,3vh,38px) auto 15px}
+.todayHero{position:relative;isolation:isolate;overflow:hidden;padding:clamp(18px,3.5vw,34px);color:#edfff6;background:linear-gradient(125deg,#11312d,#194641);border-radius:20px;min-height:165px}
+.todayHero .welcomeLabel{color:#b9e8d6;font-size:.68rem}.todayHero .welcomeLabel img{filter:brightness(1.4)}
+.todayHero #hello{color:#f1fff8}
+#start .todayHero p{color:#c8e1d5;max-width:72%;font-size:.91rem}
+.todayDecoration{pointer-events:none;position:absolute;z-index:-1;right:-9%;top:-95%;width:55%;aspect-ratio:1;border:1px solid #b9f2d94d;border-radius:50%;box-shadow:0 0 0 35px #b9f2d91a,0 0 0 69px #b9f2d919,0 0 0 101px #b9f2d917}
+#todayOverview{display:inline-flex;align-items:center;gap:8px;margin-top:14px;padding:8px 11px;min-height:40px;border-radius:10px;background:#cff3df;color:#133f32;font-weight:750;font-size:.86rem}
+#todayOverview svg{width:16px;height:16px}
+.todayCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.todayCards button{display:grid;grid-template-columns:32px 1fr;text-align:left;gap:1px 8px;background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:10px;align-items:center;color:var(--ink);min-height:62px;line-height:1.25}
+.todayCards button:hover{border-color:var(--ui-ring)}.todayCards .todayGlyph{grid-row:span 2}.todayCards small{color:var(--muted);font-size:.70rem}.todayCards strong{font-size:.84rem}
+#space.empty details.shortcuts:not([open]) .shortcutHeading,#space.empty details.shortcuts:not([open]) .ideas{display:none!important}
+details.shortcuts summary{cursor:pointer;text-align:left;color:var(--ui-accent);font-weight:700;font-size:.83rem;margin:8px 0}
+#space.empty .compose details.shortcuts{margin-top:9px}
+#space #workQueueShortcut,#space #briefingShortcut{display:none}
+@media(max-width:760px){
+ #login{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"scene" "access";padding:10px;gap:10px}
+ #login .access{padding:44px 4px 8px}
+ #login .scene{min-height:0;padding:17px}
+ #login .sceneCopy h1{font-size:clamp(2.25rem,8.5vw,3.7rem)}
+ #login .sceneCopy h1 br{display:none}
+ #login .sceneLabel{display:block;font-size:.59rem}
+ .routeCanvas{height:236px}
+ .routeCard{grid-template-columns:26px minmax(0,1fr) auto;padding:6px 7px;gap:6px}
+ .routeCard strong{font-size:.76rem}.routeCard small{font-size:.61rem}.routeGlyph{width:26px;height:26px}.routeGlyph svg{width:14px}
+ .routeMark{top:40%;left:49%}
+ .empty #start.todayLanding{margin:12px auto}
+ #start .todayHero p{max-width:100%}
+ .todayCards button{grid-template-columns:1fr;padding:7px;gap:4px}
+ .todayCards .todayGlyph{grid-row:auto;width:25px;height:25px}
+ .todayCards small{font-size:.61rem}.todayCards strong{font-size:.73rem}
+}
+@media(prefers-reduced-motion:reduce){.routeCard,.todayCards button,#todayOverview{transition:none!important}}
+
+/* Keep chat navigation on the left and operational tools on the right. */
+#rail #workspaceSettings>span:nth-child(2){font-weight:750;color:var(--ink)}
+#workTools{flex:0 0 218px;display:flex;flex-direction:column;gap:16px;padding:20px 14px;min-width:0;overflow:auto;background:var(--ui-subtle);border-left:1px solid var(--line)}
+.workToolsHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.workToolsHead h2{font-size:1rem;margin:0;color:var(--ink)}
+#workTools .workToolsNav{display:grid;gap:9px;flex:none;overflow:visible}
+#workTools .workToolsNav button{display:flex;align-items:center;justify-content:flex-start;gap:11px;min-height:76px;margin:0;padding:12px 14px;text-align:left}
+#workTools .workToolsNav button:hover{border-color:var(--ui-ring)}
+#workTools .workToolsNav svg,#toolsOpen svg{width:18px;height:18px;flex:none}
+.workToolsNotices{display:flex;flex-direction:column;flex:1 0 auto;border-top:1px solid var(--line);padding-top:14px}
+.workToolsNotices h3{font-size:.75rem;color:var(--muted);margin:0 0 12px;letter-spacing:.06em;text-transform:uppercase}
+#workTools .noticeProviders{flex:1 0 auto;flex-direction:column;align-items:stretch;justify-content:space-between;gap:8px;margin:0}
+#workTools .providerNotice.icon{display:flex;flex:1 0 48px;align-items:center;justify-content:flex-start;gap:10px;width:100%;height:auto;min-height:48px;max-height:176px;padding:8px 12px;text-align:left}
+#workTools .providerNotice svg{flex:none}
+#workTools .providerNoticeName{font-size:.875rem;font-weight:700}
+#workTools .providerBadge{position:static;margin-left:auto;flex:none}
+#toolsOpen,#toolsClose,#toolsShade{display:none}
+@media(max-width:1040px){
+ #toolsOpen{display:inline-flex;align-items:center;gap:5px;min-height:38px;padding:6px 9px;border:1px solid var(--line);border-radius:10px;font-weight:700}
+ #toolsClose{display:grid;place-items:center}
+ #toolsShade:not([hidden]){display:block;position:fixed;inset:0;z-index:5;border-radius:0;background:#0b161765}
+ #workTools{display:none;position:fixed;inset:0 0 0 auto;z-index:6;width:min(290px,88vw);padding:18px 16px;box-shadow:var(--shadow)}
+ #desk.workToolsOpen #workTools{display:flex}
+}
+
+/* Use the preview typography on sign-in and across every workspace surface. */
+:root{
+ --eazn-text-font:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;
+ --eazn-display-font:Georgia,serif;
+}
+body, :is(button,input,select,textarea), dialog,
+#desk .markdown :is(h1,h2,h3), #desk .shortcutHeading h2{
+ font-family:var(--eazn-text-font);
+}
+#login .sceneCopy h1,#space #start #hello{
+ font-family:var(--eazn-display-font);font-weight:500;letter-spacing:-.064em;
+}
+#login .sceneCopy h1 em{font-weight:400}
+#login .access .gate h2, body > dialog h2{
+ font-family:var(--eazn-display-font);font-weight:500;letter-spacing:-.04em;line-height:1.1;
+}
+/* The main panels' older ID-based rules would otherwise win the cascade. */
+:is(#taskQueue,#taskEditor,#dailyBriefing,#approvalPanel,#approvalEditor) h2{
+ font-family:var(--eazn-display-font);
+}

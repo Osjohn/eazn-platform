@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const root=path.join(__dirname,'../frontend');
+const root=path.join(__dirname,'..');
 class Node{
   constructor(){this.children=[];this.textContent='';this.open=false;}
   append(...nodes){this.children.push(...nodes);}
@@ -21,7 +21,7 @@ function make(account='account-a'){
     ],choice:1,bookingProof:'fake-booking-proof',answer:'Tuesday works for me.'};}},
     openDraft:(...args)=>plans.push(args[2])
   });
-  for(const file of ['booking-handoff','mail-assistance'])vm.runInContext(fs.readFileSync(path.join(root,'assets',file+'.js'),'utf8'),c);
+  for(const file of ['booking-handoff','mail-assistance'])vm.runInContext(fs.readFileSync(path.join(root,'frontend/assets',file+'.js'),'utf8'),c);
   return {nodes,c,calls,plans,render(data){const row=new Node();vm.runInContext('mailAssistance',c).decorate(row,data);return row;}}
 }
 const labels=node=>[node.textContent,...node.children.flatMap(labels)].filter(Boolean);
@@ -57,7 +57,7 @@ test('using the existing-event read path can refresh the same status without ano
   qa.nodes.get('bookingChoices').children[0].onclick();
   qa.plans[0].onBooked({created:true,alreadyBooked:true});
   assert.deepEqual(labels(row),['Booking handled · Saved to Google Calendar']);
-  const script=fs.readFileSync(path.join(root,'assets/drafts.js'),'utf8');
+  const script=fs.readFileSync(path.join(root,'frontend/assets/drafts.js'),'utf8');
   assert.match(script,/action==='prepare'&&state.details.bookingProof&&result.alreadyBooked===true\)\{\s*finishSaved/);
   assert.match(script,/state.details.bookingProof&&result.created===true\)try\{state.onBooked/);
 });

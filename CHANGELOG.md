@@ -1,5 +1,11 @@
 # Changelog
 
+## Hosted release 98 source sync
+
+- Updated the signed-in workspace and sign-in page, including the right-side work tools, glass styling and adaptive oval notification tiles.
+- Synced Work Queue, Daily Briefing, team approvals, attachments, reminders, membership invitations and monthly CSV exports.
+- Synced the active rule-based Gmail drafting and notification handlers. Public source omits live configuration and any real records.
+
 ## 15 December 2026
 
 - Added email recovery, password changes with current-password verification and opt-in persistent sessions. Added offline browser tests for account management.

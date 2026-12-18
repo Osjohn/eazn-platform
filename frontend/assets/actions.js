@@ -12,7 +12,7 @@ const actionLinks=(()=>{
     if(!res.ok)throw Error(data.invalid?'Check the details.':'The provider could not complete this request.');
     return data;
   }
-  function ensure(service,ui,ready){
+  function ensure(service,ui,ready,{existingOnly=false,onMissing}={}){
     const owner=activeId,epoch=generation,alive=()=>owner===activeId&&epoch===generation&&ui.alive();
     const provider=service.startsWith('google')?'Google':'Microsoft';
     const run=async()=>{
@@ -31,6 +31,7 @@ const actionLinks=(()=>{
           await ready(saved.pass);return;
         }
       }
+      if(existingOnly){onMissing?.();return;}
       ui.link.hidden=true;ui.next.hidden=false;ui.next.textContent=service==='google-mail'?'Enable Gmail sending':'Connect '+provider;
       if(ui.keep)ui.keep.hidden=service!=='google-mail';
       ui.status.textContent=service==='google-mail'?'Google requires permission to send Gmail. Choose whether to keep access below. Nothing has been sent.':'Approve '+provider+' access for this action. Nothing has been saved, sent or cancelled.';
@@ -85,7 +86,7 @@ const mailActions=(()=>{
     el('mailActionLink').removeAttribute('href');el('mailActionNext').hidden=true;
     el('mailActionStatus').textContent='';el('mailKeepAccess').hidden=true;el('mailKeepGmail').checked=true;el('saveMailDraft').hidden=false;el('sendMailDirect').hidden=false;
   }
-  function show(google,details,onReplySent,beforeSend){
+  function show(google,details,onReplySent,beforeSend,pdf=null){
     reset();
     const service=google?'google-mail':'outlook-mail',owner=activeId,view=el('draftReview');
     el('mailActions').hidden=false;
@@ -93,14 +94,24 @@ const mailActions=(()=>{
       const rev=++revision,requestId=crypto.randomUUID(),alive=()=>rev===revision&&owner===activeId&&view.open;
       const ui={status:el('mailActionStatus'),link:el('mailActionLink'),next:el('mailActionNext'),keep:el('mailKeepAccess'),alive};
       el('saveMailDraft').hidden=true;el('sendMailDirect').hidden=true;
-      const options={...details,mode,requestId};
+      const options={...details,mode,requestId,...(pdf?{attachment:pdf.meta}:{})};
+      const finishInGmail=()=>{
+        if(!alive())return;
+        ui.next.hidden=true;if(ui.keep)ui.keep.hidden=true;
+        ui.status.textContent='EazN can’t send this attachment with your current Gmail access. Nothing was uploaded. Open the original Gmail message and attach the PDF there.';
+        if(/^[A-Za-z0-9_-]{1,128}$/.test(details.replyTo||'')){
+          ui.link.href='https://mail.google.com/mail/#all/'+details.replyTo;
+          ui.link.textContent='Open original in Gmail';ui.link.hidden=false;
+        }
+      };
       actionLinks.ensure(service,ui,async pass=>{
         if(!alive())return;
         const r=await actionLinks.request(service,'prepare',{pass,options});
         if(!alive())return;
         if(r.reconnect){actionLinks.clear();ui.status.textContent='Access expired. Go back to editing and try again.';return}
+        if(pdf&&r.attachmentBound!==true){finishInGmail();return;}
         if(!r.proof||!r.email)throw Error('Could not prepare the email.');
-        ui.status.textContent=(mode==='send'?'Send from ':'Save draft in ')+r.email+' to '+details.to+'.';
+        ui.status.textContent=(mode==='send'?'Send from ':'Save draft in ')+r.email+' to '+details.to+'.'+(pdf?' Attachment: '+pdf.meta.name+'.':'');
         ui.next.hidden=false;ui.next.textContent=mode==='send'?'Confirm & send':'Confirm & save draft';
         ui.next.onclick=async()=>{
           if(!alive())return;
@@ -115,7 +126,7 @@ const mailActions=(()=>{
               }
               ui.status.textContent='Sending the approved reply…';
             }
-            const result=await actionLinks.request(service,'execute',{pass,options,ticket:r.proof,confirmed:true});
+            const result=await actionLinks.request(service,'execute',{pass,options:pdf?{...options,attachmentData:pdf.encode()}:options,ticket:r.proof,confirmed:true});
             if(!alive())return;
             ui.next.hidden=true;
             if(result.completed){
@@ -128,7 +139,7 @@ const mailActions=(()=>{
           }catch{if(alive()){ui.next.hidden=true;ui.status.textContent='Outcome unconfirmed. Check your mailbox before trying again.'}}
           finally{ui.next.disabled=false}
         };
-      });
+      },{existingOnly:!!pdf,onMissing:finishInGmail});
     }
     el('saveMailDraft').onclick=()=>choose('draft');
     el('sendMailDirect').onclick=()=>choose('send');

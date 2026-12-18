@@ -1,0 +1,33 @@
+#approvalsOpen{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);background:var(--surface);color:var(--ui-accent);border-radius:12px;font-weight:800;min-height:42px;padding:7px 12px}
+#approvalsOpen svg{width:18px;height:18px}
+#approvalPanel,#approvalEditor{max-height:88dvh;overflow:auto;padding:clamp(16px,3vw,26px)}
+#approvalPanel{width:min(720px,94vw)}
+#approvalEditor{width:min(510px,94vw)}
+#approvalPanel h2,#approvalEditor h2{font-family:Instrument,serif;font-size:2rem;line-height:1.1;margin:5px 0}
+.approvalHead,.approvalActions,.approvalTabs,.approvalPager,.approvalCodeRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.approvalHead,.approvalActions{justify-content:space-between}
+#approvalPanel button,#approvalEditor button{min-height:40px;border:1px solid var(--line);padding:6px 10px;border-radius:10px}
+#approvalPanel button[aria-pressed=true]{background:var(--ui-panel);color:var(--ui-accent)}
+#approvalAdd,#approvalSave{background:var(--main);color:var(--on);width:auto}
+#approvalItems{list-style:none;display:grid;gap:10px;padding:0;margin:12px 0}
+#approvalItems li{padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow-wrap:anywhere}
+#approvalItems li p,#approvalReviewReason,#approvalPreviousNote{white-space:pre-wrap;margin:7px 0}
+.approvalBadge{padding:4px 9px;border-radius:8px;background:var(--ui-panel);color:var(--ui-accent);font-size:.88rem;font-weight:750}
+.approvalTime,#approvalCodeStatus,#approvalEditor small{font-size:.88rem;color:var(--muted)}
+#approvalCode{flex:1 1 14rem;min-width:0;width:100%;font-family:monospace}
+#approvalPanel details{margin-block:12px;padding:10px;border:1px solid var(--line);border-radius:10px}
+#approvalPanel summary{cursor:pointer;font-weight:700}
+#approvalEditor :is(input,textarea,select){width:100%}
+#approvalEditor label{display:block;margin-block:10px}
+.approvalAmountRow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px}
+#approvalStatus:empty,#approvalFormStatus:empty,#approvalCodeStatus:empty{display:none}
+.approvalEvidence{display:grid;gap:7px;margin-block:12px;overflow-wrap:anywhere}
+#approvalEvidenceName{margin:0}
+#approvalEvidenceName:empty{display:none}
+.approvalEvidenceDownload{max-width:100%;margin-block:4px;text-align:left;overflow-wrap:anywhere}
+
+#approvalMembersPanel{width:min(680px,calc(100vw - 2rem));max-height:85vh;overflow:auto;padding:1.2rem}
+#approvalMembersPanel section:not([hidden]){display:grid;gap:.55rem;margin-block:1rem}
+#approvalMembersPanel label{display:block}
+#approvalMembersPanel li{padding-block:.4rem}
+#approvalMembersPanel li button,#approvalMembersPanel li select{margin-right:.5rem}

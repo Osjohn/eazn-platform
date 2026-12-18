@@ -1,0 +1,51 @@
+const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const root=path.join(__dirname,'..'),ctx=vm.createContext({Date,Intl});
+const read=p=>fs.readFileSync(path.join(root,p),'utf8');
+vm.runInContext(read('frontend/assets/approvals.js'),ctx);
+vm.runInContext(read('frontend/assets/daily-briefing.js'),ctx);
+const q=vm.runInContext('dailyBriefing',ctx);
+assert.equal(q.requested('Show my daily briefing!'),true);
+assert.equal(q.requested("Open today's morning briefing"),true);
+assert.equal(q.requested('Write a daily briefing for the team'),false);
+const from=+new Date(2026,11,17),to=+new Date(2026,11,18);
+const e=(title,start,end)=>({title,start:{dateTime:new Date(start).toISOString()},end:{dateTime:new Date(end).toISOString()}});
+const rows=q.timed([e('Tomorrow',to,to+1000),e('Today',from+500,from+2000),e('Carryover',from-1000,from+1000),
+ e('Yesterday',from-4000,from),{title:'Bad',start:{dateTime:'bad'}}],{from,to});
+assert.equal(JSON.stringify(rows.map(x=>x.item.title)),JSON.stringify(['Carryover','Today']));
+const html=read('frontend/index.html');
+assert.match(html,/briefingView\.clear\(\)/);
+assert.match(html,/dailyBriefing\.requested\(prompt\)/);
+assert.match(html,/get\("eazn_purchase_requests"\+pending\+"&reviewer_id=eq\."/);
+assert.match(html,/get\("eazn_team_purchase_requests"\+teamPending\+"&requester_id=neq\."/);
+assert.match(html,/&status=eq.pending&order=updated_at.asc,id.asc&limit=7/);
+assert.match(html,/approvalsView\.show\("assigned"\)/);
+assert.doesNotMatch(html,/readTasks:date/);
+const purchase={item:"Replacement laptop",amount:825,currency:"USD"};
+assert.equal(q.approvals({items:[purchase],total:1}).summary,"1 purchase request needs your review.");
+assert.match(q.approvals({items:[purchase],total:1}).rows[0].detail,/USD.*825/);
+assert.equal(q.approvals({items:[],total:0}).summary,"No approvals are waiting on you.");
+assert.equal(q.approvals({items:Array(7).fill(purchase),total:14}).summary,"14 purchase requests need your review. Showing 6.");
+assert.equal(q.approvals({items:Array(7).fill(purchase),total:null}).summary,"At least 7 purchase requests need your review. Showing 6.");
+assert.throws(()=>q.approvals({items:[{...purchase,currency:"X"}]}));
+console.log("Briefing command, date boundaries, pending approval counts, reviewer filter and session cleanup passed");
+
+const ok=value=>({status:"fulfilled",value});
+const org={item:"Office chairs",amount:120,currency:"NGN",updated_at:"2026-12-18T09:00:00Z"};
+const personal={...purchase,updated_at:"2026-12-18T10:00:00Z"};
+const merged=q.approvals(q.combineApprovals(ok({items:[personal],total:1}),ok({items:[org],total:1})));
+assert.equal(merged.summary,"2 purchase requests need your review.");
+assert.match(merged.rows[0].detail,/^Organization · NGN/);
+assert.match(merged.rows[1].detail,/^Personal · USD/);
+const partial=q.approvals(q.combineApprovals(ok({items:[personal],total:1}),{status:"rejected"}));
+assert.equal(partial.rows.length,1);
+assert.match(partial.summary,/couldn’t be checked/);
+assert.throws(()=>q.combineApprovals({status:"rejected"},{status:"rejected"}));
+
+const withDue=q.approvals(q.combineApprovals(ok({items:[personal],total:1}),ok({items:[{...org,review_due_date:"2026-12-17"}],total:1})),new Date(2026,11,18,12));
+assert.match(withDue.rows[0].deadline,/Overdue since/);
+assert.doesNotMatch(withDue.rows[1].deadline,/Overdue/);
+assert.match(html,/order=review_due_date.asc.nullslast,updated_at.asc,id.asc/);
+
+const priorities=q.approvals({items:[{...org,review_due_date:'2026-12-17'},{...org,review_due_date:'2026-12-18'},{...org,review_due_date:'2026-12-19'},org]},new Date(2026,11,18,12));
+assert.equal(priorities.rows.map(r=>r.priority).join(','),'overdue,today,upcoming,');
+assert.match(priorities.rows[1].deadline,/Due today/);

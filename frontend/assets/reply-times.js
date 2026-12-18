@@ -46,6 +46,8 @@ const replyTimes=(()=>{
     // text when the request is compound, conditional, or contains extra details.
     const pending=/^⟦Add your answer: (?:(?:can|could|would) you (?:share|send|suggest|confirm|provide|let me know) (?:me )?(?:your |some |two |a few )?(?:availability|(?:available |free )?times?|(?:time )?slots?)|(?:what|which) (?:times?|days?|slots?) (?:are you (?:free|available)|work for you)|when are you (?:free|available))(?: (?:next week|this week|tomorrow|for (?:a |our )?(?:call|meeting)))?[?.!]?⟧$/im;
     if(pending.test(body))return body.replace(pending,()=>block);
+    const planned=/^I’ll check my calendar and send you a couple of options\.$/im;
+    if(planned.test(body))return body.replace(planned,()=>block);
     const closing=/\n\nBest,\s*$/;
     return closing.test(body)?body.replace(closing,()=> "\n\n"+block+"\n\nBest,"):body.trimEnd()+"\n\n"+block;
   }

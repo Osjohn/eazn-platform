@@ -186,6 +186,39 @@ const openDraft = (() => {
   const el = id => document.getElementById(id);
   const dialog = el('draftReview'), form = el('draftFields'), preview = el('draftPreview');
   const to = el('draftTo'), subject = el('draftSubject'), body = el('draftBody');
+  const pdfInput=el("draftPdf"),pdfPanel=el("draftPdfPanel"),pdfStatus=el("draftPdfStatus"),pdfRemove=el("draftPdfRemove");
+  let pdf=null,pdfRevision=0,pdfReading=false;
+  const pdfLimit=2*1024*1024;
+  function clearPdf(){
+    pdfRevision++;pdf=null;pdfReading=false;pdfInput.value="";pdfStatus.textContent="";pdfRemove.hidden=true;
+    el("previewAttachment").hidden=true;el("previewAttachment").textContent="";
+  }
+  async function readPdf(f){
+    if(!f||!/\.pdf$/i.test(f.name)||f.size<5||f.size>pdfLimit)throw Error("Choose one PDF up to 2 MB.");
+    const bytes=new Uint8Array(await f.arrayBuffer());
+    if(String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw Error("This file is not a PDF.");
+    const stem=f.name.slice(0,-4).normalize("NFKC").replace(/[^A-Za-z0-9 ._-]/g,"_").replace(/^[^A-Za-z0-9]+/,"").slice(0,85).trim();
+    const name=(stem||"attachment")+".pdf";
+    const hash=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
+    return {meta:{name,size:bytes.length,hash},
+      encode:()=>{let raw="";for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.slice(i,i+8192));return btoa(raw);}};
+  }
+  pdfInput.onchange=async()=>{
+    const file=pdfInput.files?.[0];if(!file)return;
+    clearPdf();
+    const rev=pdfRevision,owner=activeId,alive=()=>rev===pdfRevision&&owner===activeId&&dialog.open;
+    pdfReading=true;pdfStatus.textContent="Checking the PDF…";
+    try{
+      const data=await readPdf(file);
+      if(alive()){
+        pdf=data;pdfRemove.hidden=false;
+        pdfStatus.textContent=data.meta.name+" selected. It has not been uploaded.";
+      }
+    }catch(e){if(alive())pdfStatus.textContent=e.message||"Couldn’t open the file.";}
+    finally{if(alive())pdfReading=false;}
+  };
+  pdfRemove.onclick=clearPdf;
+
   const start = el('draftStart'), end = el('draftEnd');
   const geminiPanel=el('draftGeminiControls'), toggleGemini=el('draftAutoGemini'), profileGemini=el('profileAutoGeminiDraft');
   const restore=el('restoreDraftBeforeGemini'), geminiStatus=el('draftGeminiStatus');
@@ -359,7 +392,7 @@ const openDraft = (() => {
     for (const id of ['previewSubject','previewTarget','previewBody']) el(id).textContent='';
     el('draftHint').textContent = 'Edit the details here. Nothing is sent or scheduled.';
   }
-  dialog.addEventListener('close',()=>{if(geminiPanel)stopGemini();replyTo='';replyProof='';booking=null;suggested=null;followUpEdited=false;onReplySent=null;form.reset();for(const field of form.elements)field.setCustomValidity?.('');edit()});
+  dialog.addEventListener('close',()=>{clearPdf();if(geminiPanel)stopGemini();replyTo='';replyProof='';booking=null;suggested=null;followUpEdited=false;onReplySent=null;form.reset();for(const field of form.elements)field.setCustomValidity?.('');edit()});
   el('editDraft').onclick = edit;
   form.oninput = e => {
     e.target.setCustomValidity?.('');
@@ -377,6 +410,8 @@ const openDraft = (() => {
     if(email && suggested && !text.includes(suggested.block))return invalid(body,'Keep the verified times as written, or discard and reopen the draft to start over.');
     if(replyTo && mailAssistance.hasUnanswered(text))return invalid(body,'Answer or remove the marked prompts before continuing.');
     const google=el('draftProvider').value==='google';
+    if(pdfReading){pdfStatus.textContent='Wait for the PDF check to finish.';return;}
+    if(pdf&&(!email||!replyTo||!google)){pdfStatus.textContent='PDF attachments are supported for Gmail replies only.';return;}
     const provider=google?'Google':'Microsoft';
     let url, target;
     if(email){
@@ -395,7 +430,9 @@ const openDraft = (() => {
     el('previewSubject').textContent=title;
     el('previewTarget').textContent=target;
     el('previewBody').textContent=text;
-    el('draftHint').textContent=email?'Review the recipient, subject and message before saving or sending.':
+    el('previewAttachment').hidden=!pdf;
+    el('previewAttachment').textContent=pdf?'Attachment: '+pdf.meta.name+' ('+Math.ceil(pdf.meta.size/1024)+' KB)':'';
+    el('draftHint').textContent=email?'Review the recipient, message, and any attachment before saving or sending.':
       'Opening a calendar fallback puts these details in the link and may save them in browser history.';
     el('handoff').textContent=google?(email?'Open in Gmail':'Open in Google Calendar'):'Open in Outlook';
     approvedURL=email||booking?null:url.href;
@@ -411,7 +448,7 @@ const openDraft = (() => {
         if(current.email!==state.email||!replyTimes.stillFree(state.slots,current.gaps))
           throw Error('Availability changed. Go back, refresh the two times and review the reply again.');
         return true;
-      }:null);
+      }:null,pdf);
     }else{
       const choice=conference.value,join=choice==='external'?safeCallLink(joinField.value):'';
       el('previewTarget').textContent+=' · '+({none:'No call link',meet:'Google Meet',teams:'Microsoft Teams',external:'Existing call link'})[choice];
@@ -428,6 +465,7 @@ const openDraft = (() => {
     window.open(approvedURL,'_blank','noopener,noreferrer');
   };
   return (kind,text,plan)=>{
+    clearPdf();
     email=kind==='email';
     booking=!email&&plan?.bookingProof?{proof:plan.bookingProof,start:plan.start,end:plan.end,onBooked:plan.onBooked}:null;
     if(geminiPanel){
@@ -438,6 +476,7 @@ const openDraft = (() => {
       }
     }
     replyTo=email?plan?.replyTo||'':'';replyProof=replyTo?plan.replyProof:'';followUpEdited=false;onReplySent=replyTo?plan?.onSent:null;
+    pdfPanel.hidden=!replyTo||plan?.provider!=='google';
     suggested=null;timeControls.hidden=!replyTo;timeStatus.textContent=timeHelp;
     edit();
     el('draftHeading').textContent=email?'Draft email':'Plan event';
@@ -449,6 +488,8 @@ const openDraft = (() => {
     el('draftZone').textContent='Local time · '+zone;
     body.value=text;
     if(replyTo && mailAssistance.hasUnanswered(text))el('draftHint').textContent='EazN left prompts where it needs your input. Answer or remove them before continuing.';
+    else if(replyTo && plan?.weekendStarter)el('draftHint').textContent='Suggested weekend answer. Change it if it doesn’t reflect how your weekend went.';
+    else if(replyTo && plan?.reviewDetails)el('draftHint').textContent='Review the suggested next steps. Add only details you can confirm before sending.';
     el('draftFollowUpOption').hidden=!replyTo;
     el('draftFollowUp').checked=!!replyTo&&mailAssistance.requestsAction(text);
     for(const field of [to,subject])field.readOnly=!!replyTo;

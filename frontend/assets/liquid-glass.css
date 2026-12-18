@@ -1,0 +1,68 @@
+/* Visual layer only. Backgrounds remain legible without blur support. */
+.glass-ui{
+ --glass-strong:rgba(255,255,255,.80); --glass-soft:rgba(255,255,255,.59);
+ --glass-border:rgba(255,255,255,.89); --glass-edge:rgba(35,74,73,.15);
+ --glass-shadow:0 14px 36px #183a4717,inset 0 1px 0 #ffffffc9;
+ --glass-rim:inset 0 1px 0 #ffffffc9,0 2px 6px #27464716;
+ --glass-aurora:radial-gradient(ellipse at 88% 15%,#d2d9fb 0%,transparent 42%),
+   radial-gradient(ellipse at 10% 80%,#c9f2e0 0%,transparent 53%),
+   radial-gradient(ellipse at 84% 88%,#e8def7 0%,transparent 43%),linear-gradient(135deg,#f1f8f9,#f5f4fc);
+ color:var(--ink);background:var(--glass-aurora);
+}
+.dark .glass-ui{
+ --glass-strong:rgba(20,35,46,.86); --glass-soft:rgba(26,47,57,.62);
+ --glass-border:rgba(211,239,247,.26); --glass-edge:rgba(4,13,22,.72);
+ --glass-shadow:0 18px 40px #050d1866,inset 0 1px 0 #d8f5ff22;
+ --glass-rim:inset 0 1px 0 #d5f7ff2e,0 3px 10px #040b1766;
+ --glass-aurora:radial-gradient(ellipse at 85% 12%,#2b315b 0%,transparent 45%),
+   radial-gradient(ellipse at 8% 80%,#12514f 0%,transparent 51%),
+   radial-gradient(ellipse at 90% 84%,#39264f 0%,transparent 42%),linear-gradient(135deg,#0d1827,#152635);
+}
+.glass-ui #login,.glass-ui #desk{background:var(--glass-aurora)}
+.glass-ui #space,.glass-ui #feed,.glass-ui #space footer{background:transparent}
+.glass-ui #login .access{background:transparent}
+.glass-ui #login .scene{
+ background:radial-gradient(ellipse at 73% 31%,#647bb544,transparent 61%),
+  radial-gradient(ellipse at 15% 92%,#49c7aa58,transparent 53%),linear-gradient(140deg,#0d2e39,#1c4046 62%,#252a51);
+ border:1px solid #c5f6ed73;box-shadow:0 18px 36px #172d4744,inset 0 1px 0 #dcfff840;
+}
+.glass-ui .routeCanvas{border-color:#dbf7fc60;background-color:#d9fbff14;box-shadow:inset 0 1px 0 #d5f7ff47,0 10px 28px #07192854}
+.glass-ui .routeCard{background:linear-gradient(145deg,#ebfffc4a,#dcecf324),#193740bf;color:#f0ffff;border-color:#e1f7ff7d;box-shadow:0 12px 28px #091b3c6b,inset 0 1px 0 #f4ffff66}
+.glass-ui .routeCard strong{color:#f1ffff}
+.glass-ui .routeCard small{color:#cde5ed}
+.glass-ui .routeGlyph{background:#c5ffee35;color:#dcfff6;box-shadow:inset 0 1px 0 #ffffff54}
+.glass-ui .routeMeet .routeGlyph{background:#c5baff42;color:#efe6ff}
+.glass-ui .routeApproval .routeGlyph{background:#ffe4a83b;color:#fff1d4}
+.glass-ui #login .gate,.glass-ui #rail,.glass-ui #workTools,.glass-ui #space>header,.glass-ui dialog,
+.glass-ui #space .compose form,.glass-ui .todayCards button,.glass-ui :is(.briefCards section,#approvalItems li,#taskItems li,.glassSample){
+ background:var(--glass-strong);border:1px solid var(--glass-border);
+ box-shadow:var(--glass-shadow);outline:1px solid var(--glass-edge);outline-offset:-1px;
+}
+.glass-ui #login .gate{padding:clamp(20px,3vw,38px);border-radius:28px;width:min(100%,440px)}
+.glass-ui #rail,.glass-ui #workTools{background:var(--glass-soft);box-shadow:var(--glass-rim)}
+.glass-ui #space>header{background:var(--glass-soft);box-shadow:var(--glass-rim)}
+.glass-ui #login .theme,.glass-ui #space>header .theme,.glass-ui #rail .account,.glass-ui #workTools .workToolsNav button,.glass-ui #workTools .providerNotice,.glass-ui #toolsOpen,.glass-ui dialog .icon{
+ background:var(--glass-strong);color:var(--ink);border:1px solid var(--glass-border);
+ box-shadow:var(--glass-rim);outline:1px solid var(--glass-edge);outline-offset:-1px;
+}
+.glass-ui #login .field,.glass-ui #rail .field{background:var(--glass-soft);border-color:var(--glass-edge);box-shadow:inset 0 1px 2px #234d5418}
+.glass-ui #workTools .workToolsNav button svg{width:23px;height:23px;color:var(--ui-accent)}
+.glass-ui #workTools .workToolsNav button{border-radius:19px}
+.glass-ui #workTools .providerNotice{border-radius:50%}
+.glass-ui #workTools button:hover,.glass-ui .todayCards button:hover{border-color:var(--ui-ring)}
+.glass-ui #workTools button:focus-visible,.glass-ui .todayCards button:focus-visible,.glass-ui :is(#rail .account,#toolsOpen,.theme):focus-visible{outline:3px solid var(--ui-ring);outline-offset:2px}
+.glass-ui .todayHero{
+ background:radial-gradient(ellipse at 80% 6%,#7298aa60 0%,transparent 50%),linear-gradient(125deg,#133b3fe8,#285367d9 55%,#433a65e3);
+ border:1px solid #a5c8de7c;box-shadow:0 14px 32px #1d3a5e36,inset 0 1px 0 #f1feff68;
+}
+.glass-ui #todayOverview,.glass-ui #login .gate .primary{background:#ddfff2;color:#153d36;border:1px solid #f1fff8;box-shadow:0 3px 14px #172d3d2c,inset 0 1px 0 white}
+.glass-ui dialog{background-color:var(--glass-strong);border-radius:23px}
+.glass-ui dialog::backdrop{background:#0b233965}
+.glass-ui :is(#workTools,#rail,#space>header,.gate,.routeCard,dialog,.glassSample,.todayCards button){backdrop-filter:blur(18px) saturate(135%);-webkit-backdrop-filter:blur(18px) saturate(135%)}
+.glass-ui #workTools .workToolsNav button,.glass-ui #workTools .providerNotice{transition:border-color .16s,box-shadow .16s}
+@media(max-width:760px){.glass-ui #login .scene{padding:17px}.glass-ui #login .access{padding-inline:6px}}
+@media(prefers-reduced-motion:reduce){.glass-ui #workTools button{transition:none!important}}
+@media(prefers-reduced-transparency:reduce){.glass-ui{--glass-strong:#f8fcfb;--glass-soft:#eef6f5}.dark .glass-ui{--glass-strong:#192a37;--glass-soft:#20333f}.glass-ui *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
+
+/* Match the preview card width without its preview navigation or sample data. */
+.glass-ui #desk #space.empty #start{width:min(760px,calc(100% - 32px))}

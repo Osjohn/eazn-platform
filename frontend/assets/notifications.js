@@ -6,7 +6,7 @@ const messageNotifications=(()=>{
   const controls=Array.from(document.querySelectorAll("[data-notice]"));
   const dialog=el("noticeDialog");
   const states=new Map(), seen=new Map(), active=new Map(), details=new Map();
-  let owner="",generation=0,timer=null,selected="",ticket=null,oauthUrl="";
+  let owner="",generation=0,timer=null,midnightTimer=null,selected="",ticket=null,oauthUrl="";
   const current=(id,g)=>owner===id&&activeId===id&&generation===g&&!!token;
   async function request(service,action,extra={}){
     const response=await fetch(base+"/functions/v1/google-connection",{
@@ -17,9 +17,15 @@ const messageNotifications=(()=>{
     if(!response.ok)throw Error("Inbox check unavailable.");
     return response.json();
   }
+  function gmailDay(){
+    const today=new Date(),year=today.getFullYear(),month=today.getMonth(),day=today.getDate();
+    return {from:new Date(year,month,day).getTime(),to:new Date(year,month,day+1).getTime()};
+  }
   function fresh(service){
     const known=seen.get(service)||new Set();
-    return (states.get(service)?.ids||[]).filter(id=>!known.has(id));
+    const state=states.get(service);
+    if(service==="gmail"&&state?.dayStart!==gmailDay().from)return [];
+    return (state?.ids||[]).filter(id=>!known.has(id));
   }
   function button(label,fn){
     const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;return b;
@@ -46,6 +52,7 @@ const messageNotifications=(()=>{
     const zoom=service==="zoom",gmail=service==="gmail",outlook=service==="outlook-inbox";
     el("noticeHeading").textContent=name+" notifications";
     el("noticeInfo").textContent=zoom?"Upcoming meetings you host in the next 24 hours, while Zoom is connected in this tab.":
+      gmail?"Unread messages received today, in your device’s local time. EazN checks while this tab is open.":
       "Unread inbox alerts. EazN checks for them while this tab is open.";
     const rows=el("noticeRows");rows.replaceChildren();
     const row=document.createElement("section"),summary=document.createElement("p");
@@ -68,7 +75,7 @@ const messageNotifications=(()=>{
           row.append(entry);
         }
         if(listing.more){const p=document.createElement("p");p.textContent="Showing the first page of alerts.";row.append(p);}
-      }else if(listing?.items){const p=document.createElement("p");p.textContent=zoom?"No upcoming meetings in the next 24 hours.":"No unread email alerts.";row.append(p);}
+      }else if(listing?.items){const p=document.createElement("p");p.textContent=zoom?"No upcoming meetings in the next 24 hours.":gmail?"No unread Gmail alerts from today.":"No unread email alerts.";row.append(p);}
       if(gmail)row.append(button("Open unread Gmail",()=>{dialog.close();openNotificationGmail(true)}));
       if(zoom)row.append(button("View Zoom meetings",()=>{dialog.close();zoomMeetings.openAlerts()}));
       if(outlook)row.append(link("Open Outlook inbox","https://outlook.live.com/mail/0/inbox/"),button("Remove Outlook alerts",removeOutlook));
@@ -88,10 +95,10 @@ const messageNotifications=(()=>{
     el("noticeRefresh").disabled=!!active.get(service);
     el("noticeSeen").disabled=!fresh(service).length;
   }
-  async function read(service,wantDetails){
+  async function read(service,wantDetails,day){
     if(service==="zoom")return zoomMeetings.notificationSnapshot(wantDetails);
     const tab=service==="gmail"&&tabMail?.owner===owner&&tabMail.until>Date.now()?tabMail:null;
-    const options=wantDetails?{details:true}:undefined;
+    const options=day?{day,...(wantDetails?{details:true}:{})}:wantDetails?{details:true}:undefined;
     return request(service,tab?"notify-reuse":"notify",{...(tab?{pass:tab.pass}:{}),options});
   }
   function check(service,wantDetails=false){
@@ -100,16 +107,20 @@ const messageNotifications=(()=>{
     const existing=active.get(service);
     if(existing)return wantDetails?existing.then(()=>{if(current(id,g)&&dialog.open&&selected===service)return check(service,true)}):existing;
     if(wantDetails)details.set(service,{loading:true});
+    const day=service==="gmail"?gmailDay():null;
     let task;
     task=(async()=>{
       try{
-        const data=await read(service,wantDetails);
+        const data=await read(service,wantDetails,day);
         if(!current(id,g)||active.get(service)!==task)return;
-        if(Array.isArray(data.ids))states.set(service,{kind:"ready",ids:[...new Set(data.ids.filter(x=>typeof x==="string"))],more:!!data.more});
+        if(day&&day.from!==gmailDay().from)return;
+        if(day&&(Array.isArray(data.ids)||Array.isArray(data.items))&&data.dayStart!==day.from)
+          throw Error("Gmail day check unavailable.");
+        if(Array.isArray(data.ids))states.set(service,{kind:"ready",ids:[...new Set(data.ids.filter(x=>typeof x==="string"))],more:!!data.more,dayStart:data.dayStart});
         else if(Array.isArray(data.items)&&wantDetails&&states.get(service)?.kind!=="ready")
           states.set(service,{kind:"ready",ids:data.items.map(x=>x?.id).filter(x=>typeof x==="string"),more:!!data.more});
         if(wantDetails&&dialog.open&&selected===service){
-          if(Array.isArray(data.items))details.set(service,{items:data.items.slice(0,25),more:!!data.more});
+          if(Array.isArray(data.items))details.set(service,{items:data.items.slice(0,25),more:!!(data.detailsMore??data.more)});
           else{details.delete(service);if(Array.isArray(data.ids))details.set(service,{error:true});}
         }
         if(!Array.isArray(data.ids)&&!Array.isArray(data.items)){
@@ -163,12 +174,22 @@ const messageNotifications=(()=>{
     }catch{if(current(id,g)&&selected==="outlook-inbox")el("noticeStatus").textContent="Couldn’t remove Outlook access.";}
   }
   function stop(){
-    generation++;owner="";selected="";clearInterval(timer);timer=null;
+    generation++;owner="";selected="";clearInterval(timer);timer=null;clearTimeout(midnightTimer);midnightTimer=null;
     states.clear();seen.clear();active.clear();details.clear();ticket=null;oauthUrl="";
     if(dialog.open)dialog.close();
     el("noticeRows").replaceChildren();el("noticeStatus").textContent="";render();
   }
   function checkAll(){for(const service of providers.keys())check(service);}
+  function scheduleGmailReset(){
+    clearTimeout(midnightTimer);
+    midnightTimer=setTimeout(()=>{
+      if(!owner)return;
+      active.delete("gmail");states.delete("gmail");details.delete("gmail");seen.delete("gmail");
+      render();
+      if(!document.hidden)check("gmail",dialog.open&&selected==="gmail");
+      scheduleGmailReset();
+    },Math.max(1,gmailDay().to-Date.now()));
+  }
   function start(){
     stop();owner=activeId;if(!owner)return;
     for(const control of controls)control.onclick=()=>{
@@ -185,7 +206,7 @@ const messageNotifications=(()=>{
       el("noticeStatus").textContent=providers.get(selected)+" alerts marked seen in EazN. Your inbox is unchanged.";
       render();
     };
-    render();checkAll();
+    render();checkAll();scheduleGmailReset();
     timer=setInterval(()=>{if(!document.hidden)checkAll()},120000);
   }
   dialog.addEventListener("close",()=>{if(!dialog.open){details.clear();selected="";el("noticeRows").replaceChildren();el("noticeStatus").textContent="";}});

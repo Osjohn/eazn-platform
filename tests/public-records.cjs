@@ -1,6 +1,6 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm'),path=require('node:path');
-const root=path.join(__dirname,'../frontend'),ctx=vm.createContext({});
-vm.runInContext(fs.readFileSync(path.join(root,'assets/public-records.js'),'utf8'),ctx);
+const root=path.join(__dirname,'..'),ctx=vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(root,'frontend/assets/public-records.js'),'utf8'),ctx);
 const api=vm.runInContext('publicRecords',ctx), time=Date.parse('2026-12-17T06:30:00+01:00'), earlier='Who is the current governor of Osun State?';
 const direct=api.resolve('Is the Osun State governor in his second term?', '',time);
 const follow=api.resolve('is he in his second term of office',earlier,time);
@@ -14,5 +14,5 @@ for(const q of ['Is the Oyo governor in his second term?','Is my brother in his 
 assert.equal(api.resolve('is he in his second term of office','Who is the governor of Oyo State?',time),null);
 assert.equal(api.resolve('is he in his second term of office','',time),null);
 assert.match(api.resolve('is he in his second term of office',earlier,Date.parse('2027-02-01')).text,/not his current status/);
-assert.match(fs.readFileSync(path.join(root,'index.html'),'utf8'),/const fact=publicRecords.resolve\(question,previousQuestion\)/);
+assert.match(fs.readFileSync(path.join(root,'frontend/index.html'),'utf8'),/const fact=publicRecords.resolve\(question,previousQuestion\)/);
 console.log('Verified Osun records, same-thread follow-ups, sources and expiry passed');

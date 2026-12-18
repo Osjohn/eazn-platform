@@ -1,10 +1,10 @@
 # EazN · Core AI, authentication and persistent memory
 
-**[Open EazN](https://eazn.com.ng/) · Hosted beta**
+**[Open EazN](https://eazn.com.ng/) · Hosted beta · [Release 98 source notes](docs/HOSTED-RELEASE-98.md)**
 
 The sign-in page is public. Conversations and preferences require an account. Signup links return to the HTTPS sign-in page. Workflow 02 automatically handles website questions. Workflow 01 remains a private, inactive prototype. Both exported templates are inactive.
 
-Users can request an email reset from **Forgot password?** or change their password under **Profile & Memory** using their current password. **Stay signed in** is optional and intended for trusted devices. Reset links use a temporary session.
+Users can request an email reset from **Forgot password?** or change their password under **Settings** using their current password. **Stay signed in** is optional and intended for trusted devices. Reset links use a temporary session.
 
 EazN helps people turn notes into tasks, draft text and ask follow-up questions. A user can save a preferred name or communication style once and start a fresh conversation without carrying over the last conversation's messages.
 
@@ -23,7 +23,9 @@ Switch between My day and Team tasks to draft prompts from your notes. Search re
 - **Live replies** use an account-specific signal and an authenticated fetch. Animated dots indicate work in progress. Polling covers missed notifications.
 - **Memory controls** let a user save, change or forget a preference. Removing one leaves earlier chat messages intact.
 
-The assistant can draft a meeting invitation. It cannot book the meeting or send the invitation. External tools, structured routing, and organisation-level permissions remain planned.
+- **Work Queue and Daily Briefing** organize tasks, incoming email actions, tracked follow-ups, calendar events, and approvals due. Gmail’s notification counter covers unread mail received today in the device’s timezone.
+- **Approvals** support personal and organization queues, reviewer roles, optional deadlines, supplier links and attachments, and admin CSV export.
+- **Email and meeting tools** support rule-based Gmail draft review, PDF attachments, and confirmed booking on connected accounts with the necessary permissions. Availability in the hosted beta depends on the provider connection and granted permissions.
 
 ## Memory commands
 

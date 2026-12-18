@@ -19,27 +19,32 @@
   <link rel="stylesheet" href="./assets/notifications.css?v=50">
   <link rel="stylesheet" href="./assets/interface.css?v=3">
   <link rel="stylesheet" href="./assets/productivity.css?v=1">
+  <link rel="stylesheet" href="./assets/work-queue.css?v=6">
+  <link rel="stylesheet" href="./assets/approvals.css?v=4">
+  <link rel="stylesheet" href="./assets/daily-briefing.css?v=2">
+  <link rel="stylesheet" href="./assets/workspace-refresh.css?v=8">
+  <link rel="stylesheet" href="./assets/liquid-glass.css?v=2">
   <link rel="icon" href="./assets/mark.svg">
-  <body>
+  <body class="glass-ui">
   <section id="login">
    <div class="scene">
     <div class="brand"><img src="assets/mark.svg" alt="">EazN</div>
     <div class="sceneCopy">
-      <span class="sceneLabel">THE EVERYDAY WORKSPACE</span>
-      <h1>Less inbox.<br><em>More done.</em></h1>
-      <p>Catch up on email, draft the reply, and find a time to meet. EazN gets the details ready. You decide what gets sent or saved.</p>
+      <span class="sceneLabel">THE OPERATIONS WORKSPACE</span>
+      <h1>Start your day<br> knowing what<br> <em>needs you.</em></h1>
+      <p>From email to action, from an open slot to a booked meeting, and from a purchase request to a clear decision. You decide what gets sent or saved.</p>
     </div>
-    <div class="welcomeVisual">
-     <img class="welcomePhoto" src="./assets/eazn-welcome-desk.webp" width="1120" height="747" alt="An open notebook and pen on a sunlit green desk">
-     <figure class="productExample flowExample">
-      <figcaption><span>From inbox to calendar</span><small>Example workflow</small></figcaption>
-      <div class="flowSteps">
-       <div class="sampleRow"><span class="sampleGlyph"><i data-lucide="mail"></i></span><span><strong>Client asks to meet</strong><small>Read the request in Gmail</small></span><b>Inbox</b></div>
-       <div class="sampleRow"><span class="sampleGlyph warm"><i data-lucide="calendar-days"></i></span><span><strong>Offer two open times</strong><small>Check availability and review the reply</small></span><b>Draft</b></div>
-       <div class="sampleRow"><span class="sampleGlyph violet"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="m15 10 6-3v10l-6-3"/></svg></span><span><strong>Save the chosen time</strong><small>Confirm the hold and add Google Meet</small></span><b>Calendar</b></div>
+    <figure class="routeVisual" aria-labelledby="welcomeExample">
+      <figcaption id="welcomeExample"><span><span class="routePip"></span> SEE HOW WORK MOVES</span><small>Example workflow</small></figcaption>
+      <div class="routeCanvas">
+        <div class="routeOrbits" aria-hidden="true"><i></i><i></i><i></i></div>
+        <img class="routeImage" src="./assets/eazn-welcome-desk.webp" width="1120" height="747" alt="">
+        <div class="routeMark" aria-hidden="true"><img src="./assets/mark.svg" alt=""> EazN</div>
+        <div class="routeCard routeMail"><span class="routeGlyph"><i data-lucide="mail"></i></span><span><strong>Reply ready</strong><small>Quarterly report · Gmail</small></span><b>Review</b></div>
+        <div class="routeCard routeMeet"><span class="routeGlyph"><i data-lucide="calendar-days"></i></span><span><strong>Meeting booked</strong><small>10:30 AM · Calendar</small></span><b>Confirmed</b></div>
+        <div class="routeCard routeApproval"><span class="routeGlyph"><i data-lucide="clipboard-check"></i></span><span><strong>Purchase request</strong><small>Front desk laptop</small></span><b>Pending</b></div>
       </div>
-     </figure>
-    </div>
+    </figure>
    </div>
    <div class="access">
     <button class="icon theme" aria-label="Switch theme"></button>
@@ -73,54 +78,203 @@
    </div>
   </section>
   <main id="desk" hidden>
-   <button id="shade" aria-label="Close sidebar" hidden></button>
+   <button id="shade" aria-label="Close sidebar" tabindex="-1" hidden></button>
+   <button id="toolsShade" type="button" aria-label="Close work tools" tabindex="-1" hidden></button>
    <aside id="rail">
     <div class="row"><div class="brand"><img src="assets/mark.svg" alt="">EazN</div><button class="icon" id="collapse" aria-label="Hide sidebar"><i data-lucide="panel-left"></i></button></div>
-    <button class="primary" id="fresh"><i data-lucide="square-pen"></i>New chat</button>
+    <nav class="workspaceNav" aria-label="Workspace">
+     <button type="button" id="fresh"><i data-lucide="square-pen"></i>New chat</button>
+     <button type="button" id="filesOpen"><i data-lucide="folder"></i>Files</button>
+    </nav>
     <div class="field"><i data-lucide="search"></i><input id="search" type="search" placeholder="Search chats" aria-label="Search recent chats"></div>
     <small>Recent chats</small>
     <nav id="threads" aria-label="Recent chats"></nav>
-    <button class="prefs account"><span class="avatar"></span><span><b class="user"></b><span>Profile & memory</span></span><i data-lucide="settings-2"></i></button>
+    <button id="workspaceSettings" type="button" class="prefs account"><span class="avatar" aria-hidden="true"></span><span>Settings</span><i data-lucide="settings-2" aria-hidden="true"></i></button>
    </aside>
    <section id="space">
     <header class="row"><div class="row"><button id="expand" class="icon" aria-label="Show sidebar"><i data-lucide="panel-left"></i></button><b id="caption">New chat</b></div>
-    <div class="row headerTools"><div class="noticeProviders" aria-label="Provider notifications" role="group">
-    <button class="icon providerNotice" data-notice="gmail" type="button" title="Gmail notifications" aria-label="Gmail notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg><span class="providerBadge" hidden></span></button>
-    <button class="icon providerNotice" data-notice="zoom" type="button" title="Zoom notifications" aria-label="Zoom notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="m15 10 6-3v10l-6-3"/></svg><span class="providerBadge" hidden></span></button>
-    <button class="icon providerNotice" data-notice="outlook-inbox" type="button" title="Outlook notifications" aria-label="Outlook notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8"/><path d="m14 9 6 4-5 3"/><rect x="2.5" y="7" width="10" height="11" rx="2"/><ellipse cx="7.5" cy="12.5" rx="2" ry="2.5"/></svg><span class="providerBadge" hidden></span></button>
-    </div><button class="icon" id="mobileFresh" aria-label="New chat"><i data-lucide="square-pen"></i></button><button class="theme icon" aria-label="Switch theme"></button><button class="prefs avatar" aria-label="Profile and memory"></button></div></header>
+    <div class="row headerTools"><button class="icon" id="mobileFresh" aria-label="New chat"><i data-lucide="square-pen"></i></button><button class="theme icon" aria-label="Switch theme"></button><button id="toolsOpen" type="button" aria-label="Open work tools" aria-controls="workTools" aria-expanded="false"><i data-lucide="panel-right"></i><span>Tools</span></button></div></header>
     <div id="feed" aria-live="polite"></div>
-    <div id="start" class="welcomePanel">
-     <div class="welcomeCopy">
-      <span class="welcomeLabel"><img src="assets/mark.svg" alt=""> YOUR DAILY WORKSPACE</span>
-      <h1 id="hello">Hello</h1>
-      <p>See what needs a reply, make room on your calendar, or turn your notes into a plan.</p>
-      <div class="workTags" aria-hidden="true"><span><i data-lucide="mail"></i> Inbox</span><span><i data-lucide="calendar-days"></i> Calendar</span><span><i data-lucide="list-checks"></i> Next steps</span></div>
-     </div>
-     <div class="deskArtwork" aria-hidden="true">
-      <div class="artBoard">
-       <div class="artTop"><span>DAY PLAN</span><i data-lucide="calendar-days"></i></div>
-       <div class="artSchedule"><span>9 AM</span><div><i></i></div><span>10 AM</span><div><i></i><b></b></div><span>11 AM</span><div><i></i></div></div>
+    <div id="start" class="welcomePanel todayLanding">
+     <div class="todayHero">
+      <div class="welcomeCopy">
+       <span class="welcomeLabel"><img src="assets/mark.svg" alt=""> YOUR EAZN WORKSPACE</span>
+       <h1 id="hello">Hello</h1>
+       <p>See what needs your attention, then get back to the work that matters.</p>
+       <button type="button" id="todayOverview"><i data-lucide="calendar-days"></i> Open Daily Briefing</button>
       </div>
-      <div class="artNote"><i data-lucide="mail"></i><span><strong>Client follow-up</strong><small>Ready to review</small></span><i data-lucide="check"></i></div>
+      <div class="todayDecoration" aria-hidden="true"></div>
      </div>
+     <nav class="todayCards" aria-label="Workspace shortcuts">
+      <button type="button" id="todayWork"><span class="todayGlyph"><i data-lucide="mail"></i></span><strong>Email actions</strong><small>Review replies and requests</small></button>
+      <button type="button" id="todayApprovals"><span class="todayGlyph amber"><i data-lucide="clipboard-check"></i></span><strong>Approvals</strong><small>Open your decision queue</small></button>
+      <button type="button" id="todayTasks"><span class="todayGlyph lilac"><i data-lucide="list-checks"></i></span><strong>Your tasks</strong><small>See what’s due</small></button>
+     </nav>
     </div>
     <div class="compose">
      <form id="send"><textarea maxlength="4000" id="message" aria-label="Message EazN" rows="1" placeholder="Try “Show my latest 5 emails” or paste meeting notes…" required></textarea>
       <div class="row"><div class="composeTools"><button type="button" class="prefs memory"><i data-lucide="brain"></i>Memory</button>
        <button type="button" id="openWebLookup" class="memory" aria-label="Check the web"><i data-lucide="search"></i>Check web</button></div>
       <button id="queue" aria-label="Send message"><i data-lucide="arrow-up"></i></button></div></form>
-     <section class="shortcuts" aria-label="Suggested tasks">
+     <button type="button" id="workQueueShortcut"><i data-lucide="list-checks"></i>Work Queue</button>
+     <button type="button" id="briefingShortcut"><i data-lucide="calendar-days"></i>Daily Briefing</button>
+     <details class="shortcuts" aria-label="Suggested tasks"><summary>Suggested prompts</summary>
        <div class="shortcutHeading"><h2>Get started</h2><div class="modes" role="group" aria-label="Prompt categories">
          <button id="personal" aria-pressed="true">Inbox &amp; calendar</button>
          <button id="team" aria-pressed="false">Writing &amp; planning</button>
        </div></div>
        <div class="ideas"></div>
-     </section>
+     </details>
     </div>
     <footer>EazN can make mistakes. Check important details. <button id="privacy">How your data is used</button> · <a href="./privacy.html">Privacy policy</a></footer>
    </section>
+   <aside id="workTools" aria-label="Work tools">
+    <div class="workToolsHead"><h2>Work tools</h2><button id="toolsClose" type="button" class="icon" aria-label="Close work tools"><i data-lucide="x"></i></button></div>
+    <nav class="workToolsNav" aria-label="Work shortcuts">
+     <button type="button" id="briefingOpen"><i data-lucide="calendar-days"></i>Daily Briefing</button>
+     <button type="button" id="approvalsOpen"><i data-lucide="clipboard-check"></i>Approvals</button>
+     <button type="button" id="workQueueOpen"><i data-lucide="list-checks"></i>Work Queue</button>
+    </nav>
+    <section class="workToolsNotices" aria-labelledby="workToolsNoticesTitle">
+     <h3 id="workToolsNoticesTitle">Notifications</h3>
+     <div class="noticeProviders" aria-label="Provider notifications" role="group">
+    <button class="icon providerNotice" data-notice="gmail" type="button" title="Gmail notifications" aria-label="Gmail notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg><span class="providerNoticeName" aria-hidden="true">Gmail</span><span class="providerBadge" hidden></span></button>
+    <button class="icon providerNotice" data-notice="zoom" type="button" title="Zoom notifications" aria-label="Zoom notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="m15 10 6-3v10l-6-3"/></svg><span class="providerNoticeName" aria-hidden="true">Zoom</span><span class="providerBadge" hidden></span></button>
+    <button class="icon providerNotice" data-notice="outlook-inbox" type="button" title="Outlook notifications" aria-label="Outlook notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8"/><path d="m14 9 6 4-5 3"/><rect x="2.5" y="7" width="10" height="11" rx="2"/><ellipse cx="7.5" cy="12.5" rx="2" ry="2.5"/></svg><span class="providerNoticeName" aria-hidden="true">Outlook</span><span class="providerBadge" hidden></span></button>
+    </div>
+    </section>
+   </aside>
   </main>
+  <dialog id="dailyBriefing" aria-labelledby="briefingTitle">
+    <div class="briefHeading"><div><span class="briefKicker">EAZN WORKSPACE</span><h2 id="briefingTitle">Daily Briefing</h2><p id="briefingDate"></p></div>
+     <div class="row"><button type="button" id="briefingRefresh">Refresh</button><button type="button" id="briefingClose" aria-label="Close Daily Briefing">×</button></div>
+    </div>
+    <p id="briefingChecked" role="status"></p>
+    <div class="briefCards"><section id="briefApprovals"></section><section id="briefGmail"></section><section id="briefGoogle"></section><section id="briefOutlook"></section></div>
+  </dialog>
+  <dialog id="taskQueue" aria-labelledby="taskQueueTitle">
+    <div class="row taskQueueHeader"><div><span class="taskKicker">EAZN WORKSPACE</span><h2 id="taskQueueTitle">Work Queue</h2></div><button id="taskQueueClose" type="button" aria-label="Close Work Queue">×</button></div>
+    <p>Your private tasks and suggested email actions. Nothing is added to your tasks or sent automatically.</p>
+    <div class="taskQueueActions">
+      <div role="group" aria-label="Work Queue views"><button id="tasksOpenTab" type="button" aria-pressed="true">Open</button> <button id="tasksDoneTab" type="button" aria-pressed="false">Done</button> <button id="tasksFilesTab" type="button" aria-pressed="false">Files</button></div>
+      <div><button id="taskRefresh" type="button">Refresh</button> <button id="taskAdd" type="button">New task</button></div>
+    </div>
+    <div class="taskWorkspace" id="taskWorkspace">
+      <section aria-labelledby="queueTaskHeading"><h3 id="queueTaskHeading">Your tasks</h3>
+        <p id="taskListStatus" role="status"></p>
+        <ul id="taskItems" aria-label="Tasks"></ul>
+        <button id="taskMore" type="button" hidden>Load more tasks</button>
+      </section>
+      <section id="queueMail" aria-labelledby="queueMailHeading" hidden>
+        <h3 id="queueMailHeading">Email actions</h3>
+        <p class="queueMailNote">Checks up to 20 recent Gmail messages when this view opens or you refresh. Tracked follow-ups are in Daily Briefing. Suggestions may miss replies sent outside EazN. Dismissals last for this session.</p>
+        <p id="queueMailStatus" role="status"></p>
+        <button id="queueMailConnect" type="button" hidden>Review Gmail connection</button>
+        <div class="queueOutlookControls">
+          <button id="queueOutlookToggle" type="button" aria-pressed="false">Show Outlook actions</button>
+          <p id="queueOutlookStatus" role="status"></p>
+          <button id="queueOutlookConnect" type="button" hidden>Review Outlook connection</button>
+        </div>
+        <div id="queueMailList"></div>
+      </section>
+    </div>
+  </dialog>
+  <dialog id="taskEditor" aria-labelledby="taskEditorTitle">
+    <span class="taskKicker">WORK QUEUE</span><h2 id="taskEditorTitle">Review new task</h2>
+    <p>Only the information below is saved. This task is private to you.</p>
+    <form id="taskForm" autocomplete="off">
+      <label>Task title<input id="taskName" maxlength="160" required autofocus placeholder="Send the revised quote"></label>
+      <label>Note <span>(optional)</span><textarea id="taskNote" rows="3" maxlength="1000" placeholder="Add any details you want to keep with the task"></textarea></label>
+      <div class="taskDates">
+        <label>Due date<input id="taskDue" type="date" min="2000-01-01" max="2100-12-31"></label>
+        <label>In-app reminder<input id="taskRemind" type="date" min="2000-01-01" max="2100-12-31"></label>
+      </div>
+      <label>File link <span>(optional)</span><input id="taskFileUrl" type="url" maxlength="2048" placeholder="Paste a Google Drive or OneDrive link" aria-describedby="taskFileHelp"></label>
+      <p id="taskFileHelp">Only the link is saved. The file keeps its existing sharing permissions. Clear this field to remove the link.</p>
+      <p id="taskEditorStatus" role="status"></p>
+      <div class="taskEditorActions"><button id="taskCancel" type="button">Cancel</button><button id="taskSave" type="submit" class="primary">Save task</button></div>
+    </form>
+  </dialog>
+  <dialog id="approvalPanel" aria-labelledby="approvalTitle">
+    <div class="approvalHead"><div><span class="taskKicker">EAZN WORKSPACE</span><h2 id="approvalTitle">Approvals</h2></div><button type="button" id="approvalClose" aria-label="Close Approvals">×</button></div>
+    <p>Submit an internal purchase request or review one assigned to you. Approval records a decision, not a payment.</p>
+    <div id="approvalOrgRow" hidden><label>Approval workspace <select id="approvalOrg"></select></label></div>
+    <div class="approvalActions">
+      <div class="approvalTabs" role="group" aria-label="Approvals views"><button id="approvalMine" type="button" aria-pressed="true">My requests</button><button id="approvalAssigned" type="button" aria-pressed="false">Assigned to me</button></div>
+      <div><button id="approvalRefresh" type="button">Refresh</button> <button id="approvalAdd" type="button">New request</button> <button id="approvalMembersOpen" type="button">Organization settings</button></div>
+    </div>
+    <details id="approvalCodeDetails" hidden><summary>Your reviewer code</summary><p>Give this code only to teammates you want to receive requests from. It isn’t a password and does not let anyone sign in as you.</p>
+      <div class="approvalCodeRow"><input id="approvalCode" readonly aria-label="Your reviewer code"><button id="approvalCopy" type="button">Copy code</button></div><p id="approvalCodeStatus" role="status"></p>
+    </details>
+    <p id="approvalStatus" role="status"></p>
+    <ul id="approvalItems" aria-label="Purchase requests"></ul>
+    <div class="approvalPager"><button id="approvalBack" type="button" hidden>Previous</button><button id="approvalNext" type="button" hidden>Next</button></div>
+  </dialog>
+  <dialog id="approvalMembersPanel" aria-labelledby="approvalMembersTitle">
+    <div class="approvalHead"><h2 id="approvalMembersTitle">Organization settings</h2><button type="button" id="approvalMembersClose">Close</button></div>
+    <section id="approvalCreateWorkspaceSection" hidden>
+      <h3>Create an approval workspace</h3>
+      <p>You’ll be its admin and a reviewer. This doesn’t add you to another organization.</p>
+      <label>Workspace name <input id="approvalNewOrgName" maxlength="100" autocomplete="off"></label>
+      <button id="approvalNewOrg" type="button">Create workspace</button>
+    </section>
+    <section><h3>Your invitations</h3><ul id="approvalInviteList"></ul></section>
+    <section id="approvalAdminSettings" hidden>
+      <h3>Members</h3>
+      <label>Workspace to manage <select id="approvalAdminWorkspace"></select></label>
+      <ul id="approvalMemberList" aria-label="Workspace members"></ul>
+      <section aria-label="Approval history export">
+        <h4>Monthly approval history</h4>
+        <p>Dates use UTC. This includes the latest status and review for each request submitted that month. Older requests use their last update when the submission date is unavailable.</p>
+        <label>Report month <input id="approvalHistoryMonth" type="month" placeholder="YYYY-MM" maxlength="7"></label>
+        <button id="approvalHistoryDownload" type="button">Download approval CSV</button>
+      </section>
+      <p>Invite a teammate by their EazN sign-in email. EazN attempts to email new invitations. Your teammate signs in with that address and accepts in Organization settings.</p>
+      <label>Teammate’s email <input type="email" maxlength="254" id="approvalInviteEmail" autocomplete="off"></label>
+      <label>Role <select id="approvalInviteRole"><option value="requester">Requester</option><option value="reviewer">Reviewer</option></select></label>
+      <button id="approvalInvite" type="button">Invite member</button>
+    </section>
+    <p id="approvalMembersStatus" role="status"></p>
+  </dialog>
+  <dialog id="approvalEditor" aria-labelledby="approvalEditorTitle">
+    <h2 id="approvalEditorTitle">New purchase request</h2>
+    <form id="approvalForm" autocomplete="off" novalidate>
+      <div id="approvalRequestFields">
+        <p id="approvalPreviousNote" hidden></p>
+        <label>Item<input id="approvalItem" maxlength="160" placeholder="Replacement laptop"></label>
+        <div class="approvalAmountRow">
+          <label>Amount<input id="approvalAmount" inputmode="decimal" maxlength="13" placeholder="150000"></label>
+          <label>Currency<select id="approvalCurrency"><option value="NGN">NGN</option><option value="USD">USD</option><option value="GBP">GBP</option><option value="EUR">EUR</option></select></label>
+        </div>
+        <label>Business reason<textarea id="approvalReason" maxlength="1000" rows="3" placeholder="What is needed and why?"></textarea></label>
+        <div id="approvalRequestExtras" hidden>
+          <label>Review due date (optional)<input id="approvalDueDate" type="date" min="2000-01-01" max="2100-12-31"></label>
+          <label>Supplier quote or receipt link (optional)<input id="approvalQuoteLink" type="url" maxlength="2048" placeholder="Google Drive, OneDrive or SharePoint URL"></label>
+          <small>If you use a link, give reviewers access in the original service.</small>
+          <div class="approvalEvidence">
+            <div class="approvalCodeRow">
+              <button id="approvalPickEvidence" type="button" aria-describedby="approvalEvidenceHelp">Attach file</button>
+              <input id="approvalEvidenceFile" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" hidden>
+              <button id="approvalRemoveEvidence" type="button" hidden>Remove attachment</button>
+            </div>
+            <small id="approvalEvidenceHelp">Optional: one PDF, PNG or JPEG up to 2 MB. Only people who can see the request can download the file.</small>
+            <p id="approvalEvidenceName" role="status"></p>
+          </div>
+        </div>
+        <p id="approvalTeamRoute" hidden></p>
+        <div id="approvalRoute"><label>Reviewer code<input id="approvalReviewer" maxlength="36" spellcheck="false" placeholder="Code from your teammate"></label>
+        <small>Confirm the code came from the right person. Submitting shares these details with that reviewer in EazN. No email is sent.</small></div>
+      </div>
+      <div id="approvalDecisionFields" hidden>
+        <h3 id="approvalReviewItem"></h3><p id="approvalReviewReason"></p><p id="approvalReviewExtras" hidden></p>
+        <label id="approvalAttestRow" hidden><input type="checkbox" id="approvalAttest"> Record this decision with my reviewer code: <span id="approvalDecisionCode"></span></label>
+        <label>Decision<select id="approvalDecision"><option value="">Choose a decision</option><option value="approved">Approve</option><option value="declined">Decline</option><option value="needs_info">Request more information</option></select></label>
+        <label>Note to requester<textarea id="approvalNote" maxlength="1000" rows="3" placeholder="Required when declining or asking for more information"></textarea></label>
+      </div>
+      <p id="approvalFormStatus" role="status"></p>
+      <div class="approvalActions"><button id="approvalCancel" type="button">Cancel</button><button id="approvalSave" type="submit" class="primary">Submit request</button></div>
+    </form>
+  </dialog>
   <dialog id="webLookupDialog" aria-labelledby="webLookupTitle">
     <div class="row"><h2 id="webLookupTitle">Check the web</h2><button type="button" id="closeWebLookup" aria-label="Close web lookup">×</button></div>
     <p id="webLookupReason">EazN does not have live web results in chat yet. Check recent public sources in a separate tab.</p>
@@ -257,6 +411,12 @@
         <p id="zoomHelp" hidden>Need a Zoom link? <a href="https://zoom.us/meeting/schedule" target="_blank" rel="noopener noreferrer">Schedule in Zoom</a>, then paste the join link here.</p>
       </fieldset>
       <label><span id="bodyLabel"></span><textarea id="draftBody" rows="5" maxlength="20000"></textarea></label>
+      <div id="draftPdfPanel" hidden>
+        <label for="draftPdf">Attach file (PDF only, up to 2 MB)</label>
+        <input id="draftPdf" type="file" accept="application/pdf,.pdf">
+        <p id="draftPdfStatus" role="status"></p>
+        <button id="draftPdfRemove" type="button" hidden>Remove attachment</button>
+      </div>
       <div id="replyTimeControls" hidden>
         <button id="suggestReplyTimes" type="button">Add two available times next week</button>
         <p id="replyTimeStatus" role="status">Checks your primary Google Calendar, weekdays 9:00–17:00 in your device time zone. Nothing is booked.</p>
@@ -272,6 +432,7 @@
     <section id="draftPreview" hidden>
       <strong id="previewSubject"></strong><p id="previewTarget"></p>
       <div id="previewBody"></div>
+      <p id="previewAttachment" hidden></p>
       <div id="calendarSave" hidden>
         <p id="saveNotice" role="status" style="overflow-wrap:anywhere"></p>
         <label id="keepBookingRow" hidden><input id="keepBookingAccess" type="checkbox" autocomplete="off"> Keep Google Calendar booking access connected</label>
@@ -363,16 +524,22 @@
   <script src="./assets/calendar-results.js?v=35"></script>
   <script src="./assets/outlook.js?v=35"></script>
   <script src="./assets/senders.js?v=33"></script>
-  <script src="./assets/actions.js?v=49"></script>
+  <script src="./assets/actions.js?v=50"></script>
   <script src="./assets/zoom.js?v=50"></script>
   <script src="./assets/public-records.js?v=1"></script>
   <script src="./assets/web-lookup.js?v=2"></script>
-  <script src="./assets/mail-assistance.js?v=54"></script>
+  <script src="./assets/mail-assistance.js?v=63"></script>
   <script src="./assets/slack-dms.js?v=1"></script>
-  <script src="./assets/notifications.js?v=50"></script>
-  <script src="./assets/reply-times.js?v=1"></script>
+  <script src="./assets/notifications.js?v=91"></script>
+  <script src="./assets/reply-times.js?v=2"></script>
   <script src="./assets/booking-handoff.js?v=3"></script>
-  <script src="./assets/drafts.js?v=56"></script>
+  <script src="./assets/queue-mail.js?v=3"></script>
+  <script src="./assets/work-queue.js?v=5"></script>
+  <script src="./assets/approvals.js?v=6"></script>
+  <script src="./assets/approval-history.js?v=1"></script>
+  <script src="./assets/approval-members.js?v=4"></script>
+  <script src="./assets/daily-briefing.js?v=5"></script>
+  <script src="./assets/drafts.js?v=59"></script>
   <div id="status" role="status"></div>
   <script src="./assets/ui.min.js"></script>
   <script src="./assets/auth.js"></script>
@@ -429,8 +596,10 @@
       if (token) timer = setTimeout(() => refresh().catch(retry), 1800);
     }
     function clearSession() {
+      if($("draftReview").open)$("draftReview").close();
+      mailActions.reset();
       for (const provider of ["google","gmail","outlook"]) resultsWorkspace.status(provider,"unknown");
-      messageNotifications.stop();slackDms.clear();bookingHandoff.clear();calendarSave.clear();actionLinks.clear();zoomMeetings.clear();outlookView.clear();calendarResults.close();endGmail();resetConnections();
+      briefingView.clear();taskQueue.clear();approvalsView.clear();approvalMemberSettings.clear();messageNotifications.stop();slackDms.clear();bookingHandoff.clear();calendarSave.clear();actionLinks.clear();zoomMeetings.clear();outlookView.clear();calendarResults.close();endGmail();resetConnections();
       seq++;
       active=null;
       activeId="";
@@ -461,7 +630,7 @@
       $("queue").disabled = false;
       tell("");
     }
-    async function api(path, method = "GET", body, extra = {}) {
+    async function api(path, method = "GET", body, extra = {}, withCount = false) {
       const v = version;
       const r = await fetch(base + path, {
         method,
@@ -487,14 +656,18 @@
           clearSession();
           throw Error("Session expired. Sign in again.");
         }
-        throw Error(
+        throw Object.assign(Error(
           r.status === 409
             ? "A request is already waiting. Let it finish first."
             : obj?.msg ||
                 obj?.message ||
                 obj?.error_description ||
                 "Request failed.",
-        );
+        ), {status:r.status});
+      }
+      if(withCount){
+        const total=r.headers.get("Content-Range")?.match(/\/(\d+)$/)?.[1];
+        return {items:obj,total:total!==undefined&&Number.isSafeInteger(Number(total))?Number(total):null};
       }
       return obj;
     }
@@ -688,7 +861,7 @@
           entry.classList.add("resultItem");
           entry.append(sender,when,subject,body);
           if(/^[a-zA-Z0-9_-]+$/.test(item.id||""))resultsWorkspace.action(entry,"Open email","https://mail.google.com/mail/#all/"+item.id);
-          mailAssistance.decorate(entry,item);
+          mailAssistance.decorate(entry,item);addMailTask(entry,item);
           report.append(entry);
         }
         results.append(report);
@@ -713,7 +886,7 @@
           if(/^[a-zA-Z0-9_-]+$/.test(item.id||""))resultsWorkspace.action(li,"Open email","https://mail.google.com/mail/#all/"+item.id);
         }
         if(mail && item.text){const snippet=document.createElement("p");snippet.textContent=item.text;li.append(snippet)}
-        if(mail)mailAssistance.decorate(li,item);
+        if(mail){mailAssistance.decorate(li,item);addMailTask(li,item);}
         stack.append(li);
       }
       results.append(stack);
@@ -779,7 +952,7 @@
     }
     async function googleAccount(action,forgetService="gmail"){
       if(!activeId || !token || !connections.open)return;
-      if(action==="disconnect")calendarSave.clear();
+      if(action==="disconnect"){calendarSave.clear();taskQueue.clearMail();}
       connectionCheck?.abort();
       const controller=connectionCheck=new AbortController();
       const current=activeId;
@@ -1190,6 +1363,7 @@
     $("send").onsubmit = act(async () => {
       const prompt = $("message").value.trim();
       if (!prompt || !thread || $("queue").disabled) return;
+      if(dailyBriefing.requested(prompt)){resetMessage();closeMobile();briefingView.open();return;}
       if(zoomMeetings.route(prompt)){closeMobile();resetMessage();return;}
       if(cancelMeetings.route(prompt)||discardDraft.route(prompt)){
         closeMobile();resetMessage();return;
@@ -1323,21 +1497,49 @@
     function personalize(name){
       const label=name||$("who").textContent.split("@")[0]||"You";
       all(".avatar").forEach(a=>a.textContent=Array.from(label)[0].toUpperCase());
-      all(".user").forEach(a=>a.textContent=label);
       $("hello").textContent=name?"Hello, "+name.split(" ")[0]+".":"Hello there.";
     }
-    const narrow=matchMedia("(max-width: 760px)");
+    const narrow=matchMedia("(max-width: 760px)"), compactTools=matchMedia("(max-width: 1040px)");
+    let toolsShown=false;
+    function syncWorkspacePanels(){
+      const leftOpen=!$("desk").classList.contains("collapsed"), leftOverlay=leftOpen&&narrow.matches;
+      const rightOverlay=toolsShown&&compactTools.matches;
+      $("desk").classList.toggle("workToolsOpen",rightOverlay);
+      $("shade").hidden=!leftOverlay;
+      $("toolsShade").hidden=!rightOverlay;
+      $("toolsOpen").setAttribute("aria-expanded",String(rightOverlay));
+      $("rail").inert=!leftOpen||rightOverlay;
+      $("space").inert=leftOverlay||rightOverlay;
+      $("workTools").inert=compactTools.matches&&!rightOverlay||leftOverlay;
+    }
     function sidebar(open){
       $("desk").classList.toggle("collapsed",!open);
-      $("shade").hidden=!open||!narrow.matches;
-      $("rail").inert=!open;
-      $("space").inert=open&&narrow.matches;
+      if(open&&narrow.matches)toolsShown=false;
+      syncWorkspacePanels();
     }
-    function closeMobile(){if(narrow.matches)sidebar(false)}
+    function setTools(open,restore=false){
+      const wasShown=toolsShown;
+      toolsShown=open&&compactTools.matches;
+      if(toolsShown&&narrow.matches)$("desk").classList.add("collapsed");
+      syncWorkspacePanels();
+      if(toolsShown)$("toolsClose").focus();
+      else if(restore&&wasShown&&compactTools.matches)$("toolsOpen").focus();
+    }
+    function closeMobile(){if(narrow.matches)sidebar(false);setTools(false)}
     narrow.onchange=()=>sidebar(!narrow.matches);sidebar(!narrow.matches);
+    compactTools.onchange=()=>setTools(false);
     $("collapse").onclick=()=>sidebar(false);$("expand").onclick=()=>sidebar(true);
     $("shade").onclick=closeMobile;
-    document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!document.querySelector("dialog[open]"))closeMobile()});
+    $("toolsOpen").onclick=()=>setTools(true);
+    $("toolsClose").onclick=$("toolsShade").onclick=()=>setTools(false,true);
+    $("workTools").addEventListener("click",e=>{
+      if(e.target.closest("button:not(#toolsClose)"))setTools(false,true);
+    },true);
+    document.addEventListener("keydown",e=>{
+      if(e.key!=="Escape"||document.querySelector("dialog[open]"))return;
+      if(toolsShown)setTools(false,true);
+      else if(narrow.matches&&!$("desk").classList.contains("collapsed")){sidebar(false);$("expand").focus();}
+    });
     $("mobileFresh").onclick=()=>$("fresh").click();
     all(".close").forEach(b=>b.onclick=()=>b.closest("dialog").close());
     $("googleCalendarOverview").onclick=()=>{
@@ -1345,7 +1547,7 @@
       calendarResults.open(query);
     };
     function openNotificationGmail(ready){
-      const profile=document.querySelector(".prefs.avatar");
+      const profile=$("workspaceSettings");
       if(!profile||!activeId)return;
       profile.click();connections.open=true;
       if(ready){
@@ -1494,6 +1696,11 @@
       });
       tool("Draft email","mail",()=>openDraft("email",content.innerText));
       tool("Plan event","calendar-days",()=>openDraft("event",content.innerText));
+      if(!fact&&!/Apply these changes to your profile/i.test(reply)){
+        tool("Create task from reply","list-checks",()=>taskQueue.openEditor({
+          kind:"chat",ref:r.thread_id,title:workQueue.suggestion(content.innerText)
+        }));
+      }
       if(!fact&&r.attempts>0&&!/Apply these changes to your profile/i.test(r.reply)){
         tool("Regenerate response","rotate-ccw",()=>{
           if($("queue").disabled)return tell("Wait for the current reply first.");
@@ -1504,6 +1711,56 @@
         })
       }
     }
+    const approvalsView=purchaseApprovals.mount({db,getOwner:()=>activeId});
+    const approvalMemberSettings=approvalMembers.mount({getOwner:()=>activeId,afterChange:()=>approvalsView.clear(),
+      request:data=>api("/functions/v1/approval-members","POST",data)});
+    $("approvalMembersOpen").onclick=()=>approvalMemberSettings.open();
+    $("approvalsOpen").onclick=()=>{closeMobile();approvalsView.show();};
+    const taskQueue=workQueue.mount({
+      db,getOwner:()=>activeId,notify:tell,mail:{
+        getGrant:()=>tabMail?.owner===activeId&&tabMail.until>Date.now()?tabMail.pass:null,
+        request:actionLinks.request,intent:mailAssistance.queueIntent,
+        openGmail:()=>openNotificationGmail(false),
+        openOutlook:()=>document.querySelector('[data-notice="outlook-inbox"]')?.click()
+      },openChat:async(id)=>{
+        if(!searchText.has(id)){tell("This chat isn’t in your recent history.");return;}
+        if($("message").value.trim()){tell("Finish or clear your current chat draft before switching chats.");return;}
+        closeMobile();thread=id;try{await refresh()}catch{tell("Couldn’t open the source chat.");}
+      }
+    });
+    $("workQueueOpen").onclick=()=>{closeMobile();taskQueue.show();};
+    $("workQueueShortcut").onclick=()=>taskQueue.show();
+    $("todayWork").onclick=()=>taskQueue.show("open");
+    $("todayTasks").onclick=()=>taskQueue.show("open");
+    $("filesOpen").onclick=()=>{closeMobile();taskQueue.show("files");};
+    $("todayApprovals").onclick=()=>approvalsView.show("assigned");
+    function addMailTask(item,message){
+      const b=document.createElement("button");b.type="button";b.className="mailTask";b.textContent="Create task";
+      b.onclick=()=>taskQueue.openEditor({kind:"gmail",ref:message.id,title:message.title?"Follow up: "+message.title:"Follow up on email"});
+      item.append(b);
+    }
+    const briefingView=dailyBriefing.mount({
+      request:actionLinks.request,getOwner:()=>activeId,getRange:now=>scheduleView.range("today",now),
+      readApprovals:async owner=>{
+        const pending="?select=item,amount,currency,updated_at&status=eq.pending&order=updated_at.asc,id.asc&limit=7";
+        const teamPending="?select=item,amount,currency,updated_at,review_due_date&status=eq.pending&order=review_due_date.asc.nullslast,updated_at.asc,id.asc&limit=7";
+        const get=path=>db(path,"GET",undefined,{Prefer:"count=exact"},true);
+        const who=encodeURIComponent(owner);
+        const [personal,organization]=await Promise.allSettled([
+          get("eazn_purchase_requests"+pending+"&reviewer_id=eq."+who),
+          get("eazn_team_purchase_requests"+teamPending+"&requester_id=neq."+who)
+        ]);
+        return dailyBriefing.combineApprovals(personal,organization);
+      },
+      getGmailGrant:()=>tabMail?.owner===activeId&&tabMail.until>Date.now()?tabMail.pass:null,
+      openApprovals:()=>approvalsView.show("assigned"),
+      openGoogle:()=>calendarResults.open(calendarQuery.parse("Show my Google Calendar meetings today")),
+      openOutlook:()=>outlookView.route("Show my Outlook meetings today"),
+      openGmail:()=>openNotificationGmail(true)
+    });
+    $("briefingOpen").onclick=()=>{closeMobile();briefingView.open();};
+    $("briefingShortcut").onclick=()=>briefingView.open();
+    $("todayOverview").onclick=()=>briefingView.open();
     outlookView.init();calendarResults.init();icons();
 
     $("settings").addEventListener("close",()=>{$("change").reset();$("passwordSettings").open=false});

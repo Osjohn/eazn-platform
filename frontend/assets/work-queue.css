@@ -1,0 +1,49 @@
+#workQueueOpen,#workQueueShortcut{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);background:var(--surface);color:var(--ui-accent);border-radius:12px;font-weight:800;min-height:42px;padding:7px 12px}
+#workQueueOpen svg,#workQueueShortcut svg{width:18px;height:18px}
+#workQueueShortcut{display:none}
+@media(max-width:760px){#space.empty #workQueueShortcut{display:inline-flex;margin:12px 0 0}}
+#taskQueue,#taskEditor{max-height:88dvh;padding:clamp(16px,3vw,26px);overflow:auto}
+#taskQueue{width:min(720px,94vw)}
+#taskEditor{width:min(490px,94vw)}
+#taskQueue h2,#taskEditor h2{font-family:Instrument,serif;font-size:2rem;line-height:1.1;margin:5px 0}
+.taskKicker{color:var(--ui-accent);font-size:.67rem;font-weight:850;letter-spacing:.12em}
+.taskQueueHeader,.taskQueueActions,.taskRowHead,.taskEditorActions{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.taskQueueActions{flex-wrap:wrap}
+#taskQueue button,#taskEditor button{min-height:39px;border:1px solid var(--line);padding:6px 10px;border-radius:10px}
+#taskAdd,#taskSave{background:var(--main);color:var(--on)}
+#taskQueue button[aria-pressed=true]{background:var(--ui-panel);color:var(--ui-accent)}
+#taskItems{list-style:none;margin:10px 0;padding:0;display:grid;gap:10px}
+#taskItems li{margin:0;padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow-wrap:anywhere}
+#taskItems li p{margin:5px 0 8px}
+.taskState{flex:none;border-radius:9px;padding:3px 7px;background:var(--ui-panel);color:var(--ui-accent);font-size:.73rem;font-weight:800}
+.taskState:is([data-state=overdue],[data-state=reminder-due]){background:#fff2d1;color:#714515}
+.dark .taskState:is([data-state=overdue],[data-state=reminder-due]){background:#49381e;color:#ffdda0}
+.taskRowActions{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.taskRowActions a{color:var(--ui-accent);font-size:.84rem;padding:6px}
+.taskNote{white-space:pre-wrap}
+.taskDates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#taskEditor :is(input,textarea){width:100%}
+#taskEditor label span{color:var(--muted);font-size:.83rem}
+#taskSave{width:auto!important}
+#taskListStatus:empty,#taskEditorStatus:empty{display:none}
+.mailTask{margin-top:6px}
+
+#taskFileHelp{font-size:.83rem;color:var(--muted);margin:5px 0 10px}
+
+#taskQueue{width:min(1150px,96vw);max-height:90dvh}
+.taskWorkspace.showsEmail{display:grid;grid-template-columns:minmax(230px,4fr) minmax(0,11fr);gap:clamp(14px,2.3vw,28px);align-items:start}
+.taskWorkspace>section{min-width:0}
+.taskWorkspace h3{font-size:1.2rem;margin:14px 0 7px}
+#queueMail{border:1px solid var(--line);background:var(--ui-panel);padding:0 14px 14px;border-radius:16px}
+.queueMailNote{color:var(--muted);font-size:.9rem}
+.queueMailGroup h4{margin:16px 0 7px;font-size:1rem}
+.queueMailGroup ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.queueMailGroup li{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px;overflow-wrap:anywhere}
+.queueMailGroup p{font-size:.9rem;margin:5px 0 8px}
+#queueMailStatus:empty{display:none}
+@media(max-width:760px){#taskQueue{width:96vw;max-height:93dvh}.taskWorkspace.showsEmail{grid-template-columns:minmax(0,1fr)}}
+
+.queueOutlookControls{padding:9px 0;border-block-start:1px solid var(--line);margin-top:8px}
+#queueOutlookStatus{font-size:.9rem;color:var(--muted);margin:6px 0}
+.queueMailCardHead{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+.queueMailProvider{flex:none;white-space:nowrap;color:var(--ui-accent);background:var(--ui-panel);border-radius:7px;padding:3px 7px;font-size:.85rem;font-weight:750}

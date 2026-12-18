@@ -1,6 +1,6 @@
 const fs=require("node:fs"),assert=require("node:assert/strict"),vm=require("node:vm"),path=require("node:path");
-const root=path.join(__dirname,"../frontend"),c=vm.createContext({URL});
-vm.runInContext(fs.readFileSync(path.join(root,"assets/web-lookup.js"),"utf8"),c);
+const root=path.join(__dirname,".."),c=vm.createContext({URL});
+vm.runInContext(fs.readFileSync(path.join(root,"frontend/assets/web-lookup.js"),"utf8"),c);
 const api=vm.runInContext("webLookup",c);
 for(const x of [
  "Is the Osun State governor in his second term?",
@@ -25,7 +25,7 @@ assert.equal(api.searchURL("+234 810 111 1234"),null);
 const result=new URL(api.searchURL("Search the web for Nigeria election rules & timetable?"));
 assert.equal(result.origin,"https://www.google.com");
 assert.equal(result.searchParams.get("q"),"Nigeria election rules & timetable?");
-const html=fs.readFileSync(path.join(root,"index.html"),"utf8");
+const html=fs.readFileSync(path.join(root,"frontend/index.html"),"utf8");
 const send=html.indexOf('$("send").onsubmit');
 assert(html.indexOf('if(webLookup.explicitlyRequested',send)<html.indexOf('await db("eazn_turns", "POST"',send));
 assert.match(html,/id="publicWebLink" class="primary" target="_blank" rel="noopener noreferrer" hidden/);

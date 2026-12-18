@@ -2,7 +2,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const helper=await readFile(new URL('../supabase/functions/_shared/booking-handoff.js',import.meta.url),'utf8');
+const writer=await readFile(new URL('../supabase/functions/_shared/built-in-draft.js',import.meta.url),'utf8');
 const backend=(await readFile(new URL('../supabase/functions/_shared/google.js',import.meta.url),'utf8'))
+ .replace('./built-in-draft.js','data:text/javascript;base64,'+Buffer.from(writer).toString('base64'))
  .replace('./booking-handoff.js','data:text/javascript;base64,'+Buffer.from(helper).toString('base64'))+"\nexport {protect};";
 const {createGoogle,protect}=await import('data:text/javascript;base64,'+Buffer.from(backend).toString('base64'));
 const now=Date.now(), start=Math.floor(now/60000)*60000+86400000,end=start+1800000;

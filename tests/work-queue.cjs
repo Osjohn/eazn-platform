@@ -1,0 +1,38 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const root=path.join(__dirname,'..'),c=vm.createContext({Date,URL});
+vm.runInContext(fs.readFileSync(path.join(root,'frontend/assets/work-queue.js'),'utf8'),c);
+const q=vm.runInContext('workQueue',c);
+assert.equal(q.suggestion('Meeting follow-up\n- **Send the quote**\n- Attach the spec'),'Send the quote');
+assert.equal(q.suggestion('1. [ ] Ask Nia for the figures'),'Ask Nia for the figures');
+assert.equal(q.suggestion('It was good to meet you.'),'');
+assert.equal(q.source('gmail','javascript:alert(1)').source_type,'manual');
+assert.equal(q.source('chat','00000000-0000-4000-8000-000000000001').source_type,'chat');
+assert.equal(q.state({due_date:'2026-12-16'},'2026-12-17'),'Overdue');
+assert.equal(q.state({remind_on:'2026-12-17'},'2026-12-17'),'Reminder due');
+assert.equal(q.state({done:true,due_date:'2026-12-16'},'2026-12-17'),'Done');
+assert.equal(q.normalize({title:'  Send   quote ',due_date:'2026-12-18',remind_on:'2026-12-17'}).title,'Send quote');
+assert.ok(q.normalize({title:'Send quote',due_date:'2026-02-30'}).error);
+assert.ok(q.normalize({title:'Send quote',due_date:'2026-12-18',remind_on:'2026-12-19'}).error);
+assert.ok(q.normalize({title:' '.repeat(161)}).error);
+const html=fs.readFileSync(path.join(root,'frontend/index.html'),'utf8');
+assert.match(html,/addMailTask\(entry,item\)/);
+assert.match(html,/tool\("Create task from reply"/);
+assert.match(html,/taskQueue\.clear\(\)/);
+assert.match(html,/taskQueue\.show\(\)/);
+console.log('Work Queue suggestions, input safety, dates, statuses, entry points and session cleanup passed');
+const drive="https://drive.google.com/file/d/fixture-id/view?usp=sharing&resourcekey=demo";
+const one="https://1drv.ms/w/s!example?e=demo";
+assert.equal(q.fileLink(drive).provider,"Google Drive");
+assert.equal(q.fileLink("https://docs.google.com/spreadsheets/d/demo/edit").provider,"Google Drive");
+assert.equal(q.fileLink("https://drive.google.com/drive/u/1/folders/demo").provider,"Google Drive");
+assert.equal(q.fileLink(one).provider,"OneDrive");
+assert.equal(q.fileLink("https://example-my.sharepoint.com/:w:/g/personal/team/Demo?e=demo").provider,"Microsoft 365");
+assert.equal(q.normalize({title:"Quote",file_url:" "+drive}).file_url,drive);
+assert.equal(q.normalize({title:"Quote",file_url:""}).file_url,null);
+assert.ok(q.normalize({title:"Quote",file_url:"https://example.org/file"}).error);
+for(const invalid of ["javascript:alert(1)","http://drive.google.com/file/d/demo/view","https://drive.google.com.example.org/file/d/demo/view","https://drive.google.com:443/file/d/demo/view","https://drive.google.com@evil.example/file/d/demo/view","https://evil.example@drive.google.com/file/d/demo/view","https://drive.google.com/redirect?next=https://evil.example","https://docs.google.com/document/d/demo/edit?a=hello world"]){
+  assert.equal(q.fileLink(invalid),null,invalid);
+}
+assert.match(html,/id="tasksFilesTab"/);
+assert.match(html,/id="taskFileUrl"/);
+console.log("File link allowlist, preserved share parameters, edit/remove input, and Files tab entry point passed");

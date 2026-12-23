@@ -30,3 +30,7 @@ verify_jwt = false
 entrypoint = "./functions/web-answer/index.js"
 # Not exposed as a general-purpose chat feature in the hosted UI.
 verify_jwt = false
+
+[functions.chat-worker]
+# Dedicated Vault worker token and service-role-only RPCs authenticate requests.
+verify_jwt = false

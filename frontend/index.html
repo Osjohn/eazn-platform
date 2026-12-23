@@ -567,7 +567,7 @@
    <form id="memory"><label>Preference<input id="topic" placeholder="Writing style" required maxlength="60"></label><label>Value<textarea id="fact" placeholder="Short answers with examples" required maxlength="400"></textarea></label><button class="primary">Save preference</button></form>
    </section>
   </dialog>
-  <dialog id="dataInfo"><div class="row"><h2>About your data</h2><button class="close icon" aria-label="Close"><i data-lucide="x"></i></button></div><p>Supabase stores your chats and preferences. To answer a question, EazN sends your message, display name, up to 12 preferences and up to eight recent exchanges to Gemini through n8n. Operators can inspect execution logs.</p><p>Inferred profile changes require approval. Direct commands can change memory immediately. Keep sensitive information out of chats.</p><p><a href="./privacy.html">Read the full privacy policy</a></p></dialog>
+  <dialog id="dataInfo"><div class="row"><h2>About your data</h2><button class="close icon" aria-label="Close"><i data-lucide="x"></i></button></div><p>Supabase stores your chats and preferences. To answer a question, EazN sends your message, display name, up to 12 preferences and up to eight recent exchanges directly to Gemini through Supabase’s chat worker. The previous n8n workflow is no longer used for new chats.</p><p>Inferred profile changes require approval. Direct commands can change memory immediately. Keep sensitive information out of chats.</p><p><a href="./privacy.html">Read the full privacy policy</a></p></dialog>
   <dialog id="draftReview" aria-labelledby="draftHeading">
     <div class="row"><h2 data-i18n-static id="draftHeading"></h2><button class="close icon qaPageBack" aria-label="Discard draft"><span class="qaCloseIcon"><i data-lucide="x"></i></span><span class="qaBackLabel" data-i18n-static>Discard draft &amp; go back</span></button></div>
     <p id="draftHint"></p>
@@ -716,7 +716,7 @@
   <script src="./assets/zoom.js?v=119"></script>
   <script src="./assets/public-records.js?v=1"></script>
   <script src="./assets/web-lookup.js?v=8"></script>
-  <script src="./assets/mail-assistance.js?v=136"></script>
+  <script src="./assets/mail-assistance.js?v=150"></script>
   <script src="./assets/slack-dms.js?v=1"></script>
   <script src="./assets/notifications.js?v=134"></script>
   <script src="./assets/reply-times.js?v=2"></script>

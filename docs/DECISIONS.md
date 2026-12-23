@@ -1,5 +1,7 @@
 # Engineering decisions
 
+**Current hosted deployment (release 149+)**: Supabase dispatches chat requests directly to Gemini through the authenticated chat worker, using the same leased queue and a minute-level recovery job. The n8n listener and instructions below describe the historical architecture, not the live dependency. See [release 150](HOSTED-RELEASE-150.md).
+
 ## Why two workflows?
 
 The editor trigger supplied a session ID without a verified user identity. Sharing one permanent key would risk mixing conversations. Workflow 01 tests session memory. Workflow 02 establishes identity through Supabase Auth and uses explicit saved preferences for personalization across chats.

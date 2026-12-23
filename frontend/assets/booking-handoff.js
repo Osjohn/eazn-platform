@@ -39,8 +39,8 @@ const bookingHandoff=(()=>{
     for(const update of listeners.get(message)||[])try{update();}catch{}
   }
   const letter=(x)=>String(x?.bodyContext||x?.text||x?.summary||"").split(/(?:^\s*On [^\n]{1,300} wrote:\s*$|^\s*-{2,}\s*(?:Original Message|Forwarded message)\b|^\s*>)/im)[0];
-  function decorate(item,message){
-    if(handled(message)||!message?.replyProof||!letter(message).match(/\b(?:works?|perfect|fine|confirm(?:ed)?|available|option|slot|monday|tuesday|wednesday|thursday|friday|saturday|sunday|let['’]s do)\b/i))return;
+  function decorate(item,message,{showAll=false}={}){
+    if(handled(message)||!message?.replyProof||!showAll&&!letter(message).match(/\b(?:works?|perfect|fine|confirm(?:ed)?|available|option|slot|monday|tuesday|wednesday|thursday|friday|saturday|sunday|let['’]s do)\b/i))return;
     const b=document.createElement("button");
     b.type="button";b.textContent="Check for a booking reply";
     b.onclick=()=>open(message);

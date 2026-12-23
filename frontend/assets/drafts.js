@@ -1,9 +1,31 @@
+const draftT=s=>typeof eaznT==="function"?eaznT(s):s;
+// Parse pasted addresses locally and remove duplicates before the user reviews.
+const parseMailRecipients=(value,single=false)=>{
+  if(typeof value!=="string"||value.length>13000)return null;
+  const addresses=value.split(/[,;\n\r]+/).map(x=>x.trim()).filter(Boolean);
+  if(!addresses.length||addresses.length>50||single&&addresses.length!==1)return null;
+  const seen=new Set(),unique=[];
+  for(const address of addresses){
+    if(address.length>254||address.split('@')[0].length>64||!/^[A-Z0-9!#$%&'*+\-/=?^_`{|}~]+(?:\.[A-Z0-9!#$%&'*+\-/=?^_`{|}~]+)*@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)+$/i.test(address))return null;
+    const normalized=address.toLowerCase();if(!seen.has(normalized)){seen.add(normalized);unique.push(address);}
+  }
+  return unique;
+};
 function safeCallLink(value){
   try{
     const u=new URL(value),hosts=['zoom.us','zoom.com','zoomgov.com','teams.microsoft.com','teams.live.com','meet.google.com','webex.com'];
     return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&u.pathname!=='/'&&value.length<=2048&&
       hosts.some(h=>u.hostname===h||u.hostname.endsWith('.'+h))?u.href:'';
   }catch{return ''}
+}
+function meetingGuests(value){
+  const unique=new Map();
+  for(const address of value.split(/[,;\s]+/).filter(Boolean)){
+    if(address.length>254||! /^[A-Z0-9!#$%&'*+\-/=?^_`{|}~]+(?:\.[A-Z0-9!#$%&'*+\-/=?^_`{|}~]+)*@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)+$/i.test(address)||address.split('@')[0].length>64)return null;
+    unique.set(address.toLowerCase(),address);
+    if(unique.size>50)return null;
+  }
+  return [...unique.values()];
 }
 // Booking grants are session-bound. Optional refresh permission is stored encrypted on the server.
 const calendarSave=(()=>{
@@ -56,7 +78,7 @@ const calendarSave=(()=>{
     const service=google?'google-create':'outlook-create',provider=google?'Google Calendar':'Outlook';
     const state=current={service,provider,owner:activeId,onBooked,details:{...details,requestId:crypto.randomUUID()}};
     panel.hidden=false;el('handoff').hidden=true;
-    el('draftHint').textContent=details.conference==='meet'&&details.bookingProof?
+    el('draftHint').textContent=details.guests?.length?'Review all guest addresses. Confirming will save the event and ask your calendar provider to send invitations.':details.conference==='meet'&&details.bookingProof?
       'Google Meet is requested after you confirm. No guests will be invited.':'Review the event before saving. No guests will be invited.';
     const grant=grants.get(service);
     if(grant&&grant.owner===activeId&&grant.until>Date.now())run(state,'prepare');
@@ -70,15 +92,15 @@ const calendarSave=(()=>{
     notice.textContent=state.service==='google-create'?
       'Saving a booking needs Google’s permission to change events. Keep access connected if you don’t want to approve again.':
       'To save here, allow '+state.provider+' calendar access for this tab.';
-    button.textContent='Connect '+state.provider;
+    button.textContent=draftT('Connect ')+state.provider;
     el('forgetSave').hidden=true;
   }
   function finishSaved(state,result){
-    state.done=true;notice.textContent=(result.alreadyBooked?'Event in ':'Saved to ')+state.provider+' · '+result.email;
+    state.done=true;notice.textContent=draftT(result.alreadyBooked?'Event in ':'Saved to ')+state.provider+' · '+result.email;
     const join=safeCallLink(result.joinUrl);
     if(join){
       el('savedCallLink').href=join;
-      el('savedCallLink').textContent=state.details.conference==='meet'?'Join Google Meet':'Join call';
+      el('savedCallLink').textContent=draftT(state.details.conference==='meet'?'Join Google Meet':'Join call');
       el('savedCall').hidden=false;
     }else if(result.linkFailed)notice.textContent+=' · Google couldn’t create the Meet link. Open the event to check.';
     else if(result.linkPending)notice.textContent+=' · Google is still preparing the call link. Open the event to check.';
@@ -88,8 +110,8 @@ const calendarSave=(()=>{
         el('savedEventLink').href=url.href;el('savedEvent').hidden=false;
       }
     }catch{}
-    el('draftHeading').textContent=result.alreadyBooked?'Event already saved':'Event saved';
-    el('draftHint').textContent='No invitations were sent.';
+    el('draftHeading').textContent=draftT(result.alreadyBooked?'Event already saved':'Event saved');
+    el('draftHint').textContent=draftT(state.details.guests?.length?'Calendar invitations requested for '+state.details.guests.length+' guest(s). Delivery is controlled by the calendar provider.':'No invitations were sent.');
     button.hidden=true;el('editDraft').hidden=true;el('forgetSave').hidden=true;
     el('saveDone').hidden=false;
     if(state.details.bookingProof&&result.created===true)try{state.onBooked?.(result)}catch{}
@@ -108,11 +130,12 @@ const calendarSave=(()=>{
       });
       const result=await res.json();
       if(state!==current||state.owner!==activeId)return;
-      if(result.invalid){notice.textContent='Check the title, time and description (up to 4,000 characters).';button.hidden=true;return}
+      if(result.invalid){notice.textContent='Check the title, time, guest emails and description (up to 4,000 characters).';button.hidden=true;return}
       if(!res.ok)throw Error();
       if(result.linkRequired||result.unavailable){
         notice.textContent=result.linkRequired?'First link Google in Connected accounts.':'Direct saving is not configured for '+state.provider+'.';
-        button.hidden=true;el('handoff').hidden=!!state.details.bookingProof||['meet','teams'].includes(state.details.conference);
+        button.hidden=true;el('handoff').hidden=!!state.details.bookingProof||!!state.details.guests?.length||['meet','teams'].includes(state.details.conference);
+        if(state.details.guests?.length){el('draftHint').textContent='Calendar saving access is required to invite guests. No invitations were sent.';return}
         if(state.details.bookingProof){el('draftHint').textContent='No hold was placed. Calendar access is required to verify this time.';return}
         el('draftHint').textContent='Optional fallback opens a draft link containing the event details. Save it in the selected account.';
         return;
@@ -143,8 +166,8 @@ const calendarSave=(()=>{
         if(url.origin!==(state.service==='google-create'?'https://accounts.google.com':'https://login.microsoftonline.com'))throw Error();
         state.ticket=result.ticket;link.href=url.href;link.hidden=false;keepRow.hidden=true;
         link.textContent='Continue to '+state.provider+' ↗';
-        notice.textContent='Allow calendar access, then return here. This step won’t save the event.';
-        button.textContent='Check connection';state.action='authorize';return;
+        notice.textContent=draftT('Allow calendar access, then return here. This step won’t save the event.');
+        button.textContent=draftT('Check connection');state.action='authorize';return;
       }
       if(action==='authorize'||action==='saved'){
         if(result.pending){notice.textContent='Approval pending. Complete sign-in with the correct account or go back to restart.';return}
@@ -158,8 +181,8 @@ const calendarSave=(()=>{
       }
       if(action==='prepare'&&result.proof&&result.email){
         state.email=result.email;state.proof=result.proof;state.action='create';
-        notice.textContent=(state.details.bookingProof?'Time checked. Hold in ':'Save to ')+state.provider+' · '+state.email;
-        button.textContent='Confirm & Save';el('forgetSave').hidden=false;return;
+        notice.textContent=draftT(state.details.bookingProof?'Time checked. Hold in ':'Save to ')+state.provider+' · '+state.email;
+        button.textContent=draftT(state.details.guests?.length?'Confirm & Invite':'Confirm & Save');el('forgetSave').hidden=false;return;
       }
       if(writing&&result.created===true&&result.email===state.email){
         finishSaved(state,result);return;
@@ -220,6 +243,15 @@ const openDraft = (() => {
   pdfRemove.onclick=clearPdf;
 
   const start = el('draftStart'), end = el('draftEnd');
+  const dateOnly=el('draftDateOnly'),dateField=el('draftDate'),startTime=el('draftStartTime'),endTime=el('draftEndTime');
+  function showDateOnly(date=''){
+    const enabled=!!date;
+    dateOnly.hidden=dateOnly.disabled=!enabled;
+    el('draftStartLabel').hidden=start.disabled=enabled;
+    el('draftEndLabel').hidden=end.disabled=enabled;
+    dateField.value=date;startTime.value=endTime.value='';
+  }
+
   const geminiPanel=el('draftGeminiControls'), toggleGemini=el('draftAutoGemini'), profileGemini=el('profileAutoGeminiDraft');
   const restore=el('restoreDraftBeforeGemini'), geminiStatus=el('draftGeminiStatus');
   let geminiDraft;
@@ -284,7 +316,7 @@ const openDraft = (() => {
     async function request(action, extra={}){
       const response=await fetch(base+'/functions/v1/gmail-gemini-review',{
         method:'POST',cache:'no-store',redirect:'error',
-        signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)]),
+        signal:AbortSignal.any([controller.signal,AbortSignal.timeout(action==='status'?10000:45000)]),
         headers:{apikey:key,Authorization:'Bearer '+session,'Content-Type':'application/json'},
         body:JSON.stringify({action,...extra})
       });
@@ -296,7 +328,7 @@ const openDraft = (() => {
     try{
       const readiness=await request('status');
       if(!stillCurrent())return;
-      if(!readiness.draftAvailable){geminiStatus.textContent='Gemini drafting isn’t enabled. Your draft is unchanged.';return}
+      if(!readiness.draftAvailable){geminiStatus.textContent='AI Email Agent is not available for live inboxes yet. Your existing draft is unchanged.';return}
       if(body.value!==original){geminiStatus.textContent='Your edits were kept. No draft was shared.';return}
       geminiStatus.textContent='Improving this draft…';
       const data=await request('improve_draft',{consent:true,excerpt:state.excerpt,draft});
@@ -320,7 +352,7 @@ const openDraft = (() => {
   const stamp = date => date.toISOString().replace(/[-:]/g,'').replace(/\.000Z$/,'Z');
   const local = date => new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
 
-  let booking=null;
+  let booking=null,autoConference=false;
   let email, approvedURL, replyTo="",replyProof="",followUpEdited=false,onReplySent;
   const conference=el('draftConference'),joinField=el('draftJoinUrl'),calendar=el('draftProvider');
   function updateConference(preferred=conference.value){
@@ -329,15 +361,28 @@ const openDraft = (() => {
     const choices=booking?[['none','No call link'],['meet','Google Meet']]:
       [['none','No call link'],google?['meet','Google Meet']:['teams','Microsoft Teams'],['external','Existing Zoom or other call link']];
     for(const [value,label] of choices){
-      const option=document.createElement('option');option.value=value;option.textContent=label;conference.append(option);
+      const option=document.createElement('option');option.value=value;option.textContent=draftT(label);conference.append(option);
     }
     conference.value=choices.some(([value])=>value===preferred)?preferred:'none';
     const external=conference.value==='external';
     el('callLinkField').hidden=!external;el('zoomHelp').hidden=!external;
     joinField.disabled=!external;joinField.required=external;
   }
-  calendar.onchange=()=>updateConference();
-  conference.onchange=()=>updateConference();
+  const guestField=el('draftGuests'),quickZoom=el('quickZoomBooking');
+  // The optional standalone Zoom flow remains reachable from this planner.
+  // No Zoom call or calendar write occurs until the separate review/confirmation.
+  quickZoom.onclick=()=>{
+    if(!dialog.open||email||quickZoom.hidden)return;
+    if(guestField.value.trim()){el('draftHint').textContent='For guest invitations, book through Google or Outlook Calendar. Remove guests to book directly in Zoom.';guestField.focus();return;}
+    const a=+new Date(start.value),b=+new Date(end.value),minutes=(b-a)/60000;
+    const plan={title:subject.value.trim().slice(0,160)};
+    if(Number.isFinite(a)&&a>Date.now()&&Number.isInteger(minutes)&&minutes>=1&&minutes<=1440){
+      plan.start=a;plan.end=b;
+    }
+    dialog.close();zoomMeetings.openBooking(plan);
+  };
+  calendar.onchange=()=>updateConference(autoConference?(calendar.value==='google'?'meet':'teams'):conference.value);
+  conference.onchange=()=>{autoConference=false;updateConference();};
   const timeControls=el('replyTimeControls'), timeButton=el('suggestReplyTimes'), timeStatus=el('replyTimeStatus');
   const timeHelp='Checks your primary Google Calendar, weekdays 9:00–17:00 in your device time zone. Nothing is booked.';
   let timeRevision=0, suggested=null;
@@ -389,10 +434,11 @@ const openDraft = (() => {
     approvedURL = null;
     form.hidden = false;
     preview.hidden = true;
-    for (const id of ['previewSubject','previewTarget','previewBody']) el(id).textContent='';
-    el('draftHint').textContent = 'Edit the details here. Nothing is sent or scheduled.';
+    for (const id of ['previewSubject','previewTarget','previewBody','previewGuests']) el(id).textContent='';
+    el('previewGuests').hidden=true;
+    el('draftHint').textContent = draftT('Edit the details here. Nothing is sent or scheduled.');
   }
-  dialog.addEventListener('close',()=>{clearPdf();if(geminiPanel)stopGemini();replyTo='';replyProof='';booking=null;suggested=null;followUpEdited=false;onReplySent=null;form.reset();for(const field of form.elements)field.setCustomValidity?.('');edit()});
+  dialog.addEventListener('close',()=>{clearPdf();if(geminiPanel)stopGemini();replyTo='';replyProof='';booking=null;suggested=null;followUpEdited=false;onReplySent=null;form.reset();showDateOnly();for(const field of form.elements)field.setCustomValidity?.('');edit()});
   el('editDraft').onclick = edit;
   form.oninput = e => {
     e.target.setCustomValidity?.('');
@@ -413,13 +459,23 @@ const openDraft = (() => {
     if(pdfReading){pdfStatus.textContent='Wait for the PDF check to finish.';return;}
     if(pdf&&(!email||!replyTo||!google)){pdfStatus.textContent='PDF attachments are supported for Gmail replies only.';return;}
     const provider=google?'Google':'Microsoft';
-    let url, target;
+    let url, target, eventStart, eventEnd, guests=[];
+    let reviewedTo="";
     if(email){
-      target='To: '+to.value;
+      const recipients=parseMailRecipients(to.value,!!replyTo);
+      if(!recipients)return invalid(to,replyTo?"Enter the original sender’s email address.":"Enter up to 50 valid email addresses, separated by commas, semicolons or new lines.");
+      reviewedTo=recipients.join(", ");
+      target=draftT('To')+': '+reviewedTo+(recipients.length>1?" · "+recipients.length+" recipients · individual private copies":"");
     }else{
-      const a=booking?new Date(booking.start):new Date(start.value), b=booking?new Date(booking.end):new Date(end.value);
-      if(!Number.isFinite(+a)||local(a)!==start.value)return invalid(start,'Choose a valid local time.');
-      if(!Number.isFinite(+b)||local(b)!==end.value||b<=a)return invalid(end,'Choose a valid time after the start.');
+      guests=booking?[]:meetingGuests(guestField.value);
+      if(!guests)return invalid(guestField,'Enter up to 50 valid email addresses.');
+      const split=!dateOnly.disabled;
+      const a=split?scheduleView.localAt(dateField.value,startTime.value):booking?new Date(booking.start):new Date(start.value);
+      const b=split?scheduleView.localAt(dateField.value,endTime.value):booking?new Date(booking.end):new Date(end.value);
+      if(!Number.isFinite(+a)||(!split&&local(a)!==start.value))return invalid(split?startTime:start,'Choose a valid local time.');
+      if(!Number.isFinite(+b)||(!split&&local(b)!==end.value)||b<=a)return invalid(split?endTime:end,'Choose a valid time after the start.');
+      if(!booking&&+a<=Date.now())return invalid(split?startTime:start,'That start time has passed. Choose a future time.');
+      eventStart=+a;eventEnd=+b;
       url=new URL(google?'https://calendar.google.com/calendar/render':'https://outlook.office.com/calendar/0/deeplink/compose');
       const join=conference.value==='external'?safeCallLink(joinField.value):'';
       if(conference.value==='external'&&!join)return invalid(joinField,'Use a valid HTTPS Zoom, Teams, Google Meet or Webex join link.');
@@ -430,17 +486,19 @@ const openDraft = (() => {
     el('previewSubject').textContent=title;
     el('previewTarget').textContent=target;
     el('previewBody').textContent=text;
+    el('previewGuests').hidden=email||!guests.length;
+    el('previewGuests').textContent=guests.length?'Guests ('+guests.length+'): '+guests.join(', '):'';
     el('previewAttachment').hidden=!pdf;
     el('previewAttachment').textContent=pdf?'Attachment: '+pdf.meta.name+' ('+Math.ceil(pdf.meta.size/1024)+' KB)':'';
-    el('draftHint').textContent=email?'Review the recipient, message, and any attachment before saving or sending.':
-      'Opening a calendar fallback puts these details in the link and may save them in browser history.';
+    el('draftHint').textContent=draftT(email?'Review the recipient, message, and any attachment before saving or sending.':
+      'Opening a calendar fallback puts these details in the link and may save them in browser history.');
     el('handoff').textContent=google?(email?'Open in Gmail':'Open in Google Calendar'):'Open in Outlook';
-    approvedURL=email||booking?null:url.href;
+    approvedURL=email||booking||guests.length?null:url.href;
     form.hidden=true;
     preview.hidden=false;
     if(email){
       el('handoff').hidden=true;
-      mailActions.show(google,{to:to.value.trim(),subject:title,body:text,replyTo,replyProof,followUp:!!replyTo&&el('draftFollowUp').checked},onReplySent,suggested?async (from,alive)=>{
+      mailActions.show(google,{to:reviewedTo,subject:title,body:text,replyTo,replyProof,followUp:!!replyTo&&el('draftFollowUp').checked},onReplySent,suggested?async (from,alive)=>{
         const state=suggested;
         if(!state||from.toLowerCase()!==state.email.toLowerCase())throw Error('The sending account must match the calendar checked for these times.');
         const current=await fetchReplyAvailability(state.plan,alive);
@@ -451,12 +509,12 @@ const openDraft = (() => {
       }:null,pdf);
     }else{
       const choice=conference.value,join=choice==='external'?safeCallLink(joinField.value):'';
-      el('previewTarget').textContent+=' · '+({none:'No call link',meet:'Google Meet',teams:'Microsoft Teams',external:'Existing call link'})[choice];
+      el('previewTarget').textContent+=' · '+draftT(({none:'No call link',meet:'Google Meet',teams:'Microsoft Teams',external:'Existing call link'})[choice]);
       if(join)el('previewBody').textContent=text+'\nJoin call: '+join;
       // Calendar compose links cannot generate a conference automatically.
       if(choice==='meet'||choice==='teams')approvedURL=null;
-      calendarSave.show(google,{title,description:text,start:booking?booking.start:+new Date(start.value),
-        end:booking?booking.end:+new Date(end.value),conference:choice,joinUrl:join,...(booking?{bookingProof:booking.proof}:{})},booking?.onBooked);
+      calendarSave.show(google,{title,description:text,start:eventStart,
+        end:eventEnd,conference:choice,joinUrl:join,guests,...(booking?{bookingProof:booking.proof}:{})},booking?.onBooked);
     }
     el('editDraft').focus();
   };
@@ -467,6 +525,8 @@ const openDraft = (() => {
   return (kind,text,plan)=>{
     clearPdf();
     email=kind==='email';
+    quickZoom.hidden=email||plan?.quickBook!==true;
+    autoConference=!email&&plan?.autoConference===true;
     booking=!email&&plan?.bookingProof?{proof:plan.bookingProof,start:plan.start,end:plan.end,onBooked:plan.onBooked}:null;
     if(geminiPanel){
       stopGemini();
@@ -479,12 +539,14 @@ const openDraft = (() => {
     pdfPanel.hidden=!replyTo||plan?.provider!=='google';
     suggested=null;timeControls.hidden=!replyTo;timeStatus.textContent=timeHelp;
     edit();
-    el('draftHeading').textContent=email?'Draft email':'Plan event';
-    el('draftLabel').textContent=email?'Subject':'Event title';
-    el('bodyLabel').textContent=email?'Message':'Description';
+    el('draftHeading').textContent=draftT(email?'Draft email':'Plan event');
+    el('draftLabel').textContent=draftT(email?'Subject':'Event title');
+    el('bodyLabel').textContent=draftT(email?'Message':'Description');
     el('mailFields').hidden=to.disabled=!email;
+    el('draftRecipientsHelp').hidden=!email||!!replyTo;
     el('eventFields').hidden=el('eventFields').disabled=email;
     body.required=email;
+    el('draftGuestField').hidden=email||!!booking;guestField.disabled=email||!!booking;guestField.value='';
     el('draftZone').textContent='Local time · '+zone;
     body.value=text;
     if(replyTo && mailAssistance.hasUnanswered(text))el('draftHint').textContent='EazN left prompts where it needs your input. Answer or remove them before continuing.';
@@ -496,6 +558,7 @@ const openDraft = (() => {
     calendar.toggleAttribute('disabled',!!replyTo||!!booking);
     conference.disabled=false;
     start.readOnly=end.readOnly=!!booking;
+    showDateOnly(!email&&!plan?.start?plan?.draftDate||'':'');
     if(plan&&email){
       calendar.value=plan.provider||'google';
       to.value=plan.to||'';subject.value=plan.subject||'';
@@ -509,7 +572,9 @@ const openDraft = (() => {
         start.value=local(new Date(plan.start));
         end.value=local(new Date(plan.end));
       }
-      el('draftHint').textContent=plan.hint;
+      const original=plan.hint||'';
+      const hint=booking?original:original.replace('No guests will be invited automatically.','Optional guests are invited only after final confirmation.');
+      el('draftHint').textContent=typeof eaznLocale==='object'?eaznLocale.bookingHint(hint):hint;
     }
     if(!plan&&!email){calendar.value='google';updateConference('none');joinField.value=''}
     dialog.showModal();

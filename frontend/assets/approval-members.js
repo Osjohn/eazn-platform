@@ -1,10 +1,47 @@
 "use strict";
 const approvalMembers=(()=>{
- function mount({getOwner,request,afterChange}){
+ function mount({getOwner,request,afterChange,readAudit,onBack}){
   const el=id=>document.getElementById(id),pane=el("approvalMembersPanel"),status=el("approvalMembersStatus");
   const area=el("approvalMemberList"),invites=el("approvalInviteList"),select=el("approvalAdminWorkspace");
-  let epoch=0,owner="",saving=false,exporting=false,workspaces=[],createId="",createName="",canCreate=false;
+  let epoch=0,owner="",saving=false,exporting=false,workspaces=[],createId="",createName="",canCreate=false,page="home",ready=false;
   const alive=(stamp=epoch)=>pane.open&&owner===getOwner()&&stamp===epoch;
+  const history=readAudit&&globalThis.EazNOnboardingAudit.attach({
+   panel:el("companyOnboardingAudit"),list:el("companyAuditList"),status:el("companyAuditStatus"),more:el("companyAuditMore"),
+   read:readAudit,getScope:()=>alive()&&workspaces.some(w=>w.id===select.value)?{org:select.value,key:owner+":"+select.value}:null
+  });
+  const bulk=globalThis.EazNBulkInvites?.mount({
+   input:el("approvalBulkEmails"),role:el("approvalBulkRole"),review:el("approvalBulkReview"),
+   box:el("approvalBulkConfirmation"),list:el("approvalBulkList"),confirm:el("approvalBulkConfirm"),status:el("approvalBulkStatus"),
+   getScope:()=>{const current=workspaces.find(w=>w.id===select.value);return alive()&&current?{org:current.id,name:current.name,key:owner+":"+current.id}:null;},
+   save:(org,rows)=>call("invite_bulk",{org,rows}),
+   onSaved:()=>listMembers().catch(()=>{if(alive())status.textContent="Invitations saved. Reopen Organization settings to reload Members.";})
+  });
+  const pageTitles={home:"Organization settings",create:"Create workspace",invitations:"Your invitations",members:"Members",invite:"Invite member",bulk:"Invite multiple members",history:"Workspace History",export:"Monthly approval history"};
+  const adminPages=new Set(["members","invite","bulk","history","export"]);
+  const canManage=()=>alive()&&ready&&workspaces.some(w=>w.id===select.value);
+  const allowed=id=>id==="home"||(alive()&&ready&&(id==="invitations"||id==="create"&&canCreate||adminPages.has(id)&&canManage()));
+  function showPage(next,{force=false,focus=true}={}){
+   if(!force&&(saving||exporting||bulk?.busy?.())){status.textContent="Please wait for the current action to finish.";return page;}
+   const target=allowed(next)?next:"home",previous=page;
+   if(previous==="bulk"&&target!=="bulk")bulk?.clear();
+   page=target;
+   if(!pane.dataset)pane.dataset={};
+   pane.dataset.orgPage=page;
+   pane.dataset.orgAdminPage=adminPages.has(page)?"true":"false";
+   el("approvalMembersTitle").textContent=pageTitles[page];
+   el("approvalOrgPageBack").hidden=page==="home";
+   el("orgTileCreate").hidden=!canCreate;
+   el("orgTileInvitations").disabled=!ready;
+   // Existing details toggle handlers load scoped audit rows; no action runs just by opening a page.
+   el("companyOnboardingAudit").open=page==="history";
+   el("approvalBulkPane").open=page==="bulk";
+   if(previous!==page&&focus){pane.scrollTop=0;el("approvalMembersTitle").focus?.({preventScroll:true});}
+   return page;
+  }
+  for(const id of Object.keys(pageTitles).filter(x=>x!=="home")){
+   el("orgTile"+id[0].toUpperCase()+id.slice(1)).onclick=()=>showPage(id);
+  }
+  el("approvalOrgPageBack").onclick=()=>{const previous=page;if(showPage("home")==="home"&&previous!=="home")el("orgTile"+previous[0].toUpperCase()+previous.slice(1)).focus?.({preventScroll:true});};
   const make=(tag,value)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=value;return n;};
   const button=(label,fn)=>{const b=make("button",label);b.type="button";b.onclick=fn;return b;};
   const roleText=r=>r==="reviewer"?"Reviewer":"Requester";
@@ -28,6 +65,8 @@ const approvalMembers=(()=>{
     if(["create","accept","remove","role"].includes(action))afterChange?.();
     await refresh();
     if(alive(stamp))status.textContent=action!=="invite_email"?success:({
+      queued:"Invitation saved. The email is queued.",
+      already_pending:"Invitation updated. No duplicate email was queued.",
       submitted:"Invitation saved and submitted for email delivery.",
       already_attempted:"Invitation saved. No duplicate email was sent.",
       rate_limited:"Invitation saved in EazN. The email limit has been reached.",
@@ -38,10 +77,13 @@ const approvalMembers=(()=>{
   }
   async function listMembers(){
    const stamp=epoch,org=select.value;
+   history?.clear();
    area.replaceChildren();el("approvalAdminSettings").hidden=!org||!workspaces.some(x=>x.id===org);
+   showPage(page,{force:true,focus:false});
    if(!org||el("approvalAdminSettings").hidden)return;
    const data=await call("members",{org});
    if(!alive(stamp)||select.value!==org)return;
+   history?.refresh();
    for(const member of data.members||[]){
     const row=make("li");row.append(make("p",member.email+" · "+(member.admin?"Admin / Reviewer":roleText(member.role))));
     if(!member.admin){
@@ -54,15 +96,17 @@ const approvalMembers=(()=>{
    }
    for(const invite of data.invites||[]){
     const row=make("li");
-    row.append(make("p",invite.email+" · "+roleText(invite.role)+" · Awaiting acceptance"),
+    const mailStatus={queued:"Email queued",processing:"Email sending",submitted:"Email submitted to provider",
+     failed:"Email failed",not_confirmed:"Email not confirmed",cancelled:"Email not sent"}[data.email_states?.[invite.id]];
+    row.append(make("p",invite.email+" · "+roleText(invite.role)+" · Awaiting acceptance"+(mailStatus?" · "+mailStatus:"")),
       button("Cancel invitation",()=>change("cancel_invite",{org,id:invite.id},"Invitation cancelled.")));
     area.append(row);
    }
   }
-  async function refresh(){
-   const stamp=epoch,selected=select.value;
+  async function refresh(preferred){
+   const stamp=epoch,selected=typeof preferred==="string"?preferred:select.value;
    const data=await call("list");if(!alive(stamp))return;
-   canCreate=data.can_create_workspace===true;
+   ready=true;canCreate=data.can_create_workspace===true;
    el("approvalCreateWorkspaceSection").hidden=!canCreate;
    workspaces=data.workspaces||[];
    options(select,workspaces.map(w=>[w.id,w.name]));
@@ -78,19 +122,19 @@ const approvalMembers=(()=>{
    await listMembers();
   }
   function clear(){
-   epoch++;saving=false;exporting=false;owner="";
+   epoch++;ready=false;bulk?.clear();el("approvalBulkPane").open=false;history?.clear(true);saving=false;exporting=false;owner="";
    el("approvalHistoryDownload").disabled=false;workspaces=[];createId="";createName="";canCreate=false;
    el("approvalCreateWorkspaceSection").hidden=true;
    if(pane.open)pane.close();
    invites.replaceChildren();area.replaceChildren();select.replaceChildren();
    el("approvalAdminSettings").hidden=true;status.textContent="";
    el("approvalNewOrgName").value=el("approvalInviteEmail").value="";
-   el("approvalInviteRole").value="requester";
+   el("approvalInviteRole").value="requester";showPage("home",{force:true,focus:false});
   }
-  async function open(){
+  async function open(preferred,restorePage){
    clear();owner=getOwner();if(!owner)return;
    pane.showModal();const stamp=epoch;status.textContent="Loading organization settings…";
-   try{await refresh();if(alive(stamp))status.textContent="";}
+   try{await refresh(preferred);if(alive(stamp)){showPage(restorePage||"home",{force:true,focus:false});status.textContent="";}}
    catch(e){if(alive(stamp))status.textContent=e.message;}
   }
   el("approvalHistoryMonth").value=new Date().toISOString().slice(0,7);
@@ -108,8 +152,9 @@ const approvalMembers=(()=>{
    }catch(e){if(alive(stamp))status.textContent=e.message;}
    finally{if(alive(stamp)){exporting=false;el("approvalHistoryDownload").disabled=false;}}
   };
-  el("approvalMembersClose").onclick=clear;
-  pane.addEventListener("cancel",e=>{e.preventDefault();clear();});
+  const backToApprovals=()=>{clear();onBack?.();};
+  el("approvalMembersClose").onclick=backToApprovals;
+  pane.addEventListener("cancel",e=>{e.preventDefault();backToApprovals();});
   el("approvalNewOrg").onclick=()=>{
    if(!alive()||!canCreate)return;
    const name=el("approvalNewOrgName").value.trim();
@@ -119,11 +164,11 @@ const approvalMembers=(()=>{
   };
   el("approvalInvite").onclick=()=>{
    const email=el("approvalInviteEmail").value.trim(),role=el("approvalInviteRole").value,org=select.value;
-   if(!org||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){status.textContent="Enter your teammate’s EazN sign-in email.";return;}
+   if(!canManage()||!org||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){status.textContent="Enter your teammate’s EazN sign-in email.";return;}
    change("invite_email",{org,email,role},"");
   };
-  select.onchange=()=>listMembers().catch(e=>{if(alive())status.textContent=e.message;});
-  return {open,clear};
+  select.onchange=()=>{bulk?.clear();listMembers().catch(e=>{if(alive())status.textContent=e.message;});};
+  return {open,clear,currentPage:()=>page};
  }
  return {mount};
 })();

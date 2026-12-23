@@ -39,3 +39,33 @@ const counted=parse("How many meetings am I hosting tomorrow?",now);
 const countedResults=select(events,counted.selection,counted.plan,false,+now);
 assert.equal(countedResults.items.length,2);
 assert.match(countedResults.answer,/2 meetings/);
+
+for(const [prompt,period,provider] of [
+ ["meetings tomorrow","tomorrow","Google,Outlook"],
+ ["meetings before noon today","today","Google,Outlook"],
+ ["google calendar meetings today","today","Google"],
+ ["next meetings today","today","Google,Outlook"],
+ ["shoe my meetngs todya","today","Google,Outlook"],
+ ["googl calender mtgs tmrw","tomorrow","Google"],
+ ["outlok meetings tommorow","tomorrow","Outlook"],
+ ["outlook cal mtgs after nono 2day","today","Outlook"],
+ ["gcal appts tomorrow","tomorrow","Google"],
+ ["before noon meetings today","today","Google,Outlook"],
+ ["mtgs b4 noon todya","today","Google,Outlook"],
+ ["meetings after nono tmr","tomorrow","Google,Outlook"],
+ ["appointments tmrw","tomorrow","Google,Outlook"],
+ ["upcoming meetings","upcoming","Google,Outlook"],
+ ["google calendar","upcoming","Google"]
+]){
+ const q=parse(prompt,now);
+ assert.ok(q?.plan,prompt+": "+q?.error);
+ assert.equal(q.plan.period,period,prompt);
+ assert.equal(q.providers.join(","),provider,prompt);
+}
+assert.equal(parse("meetings before noon today",now).selection.clock.from,720);
+const remaining=parse("next meetings today",now);
+assert.equal(remaining.plan.from,+now);
+assert.equal(select([event("Past",16,10,"Google"),event("Next one",16,13,"Google"),event("Later",16,15,"Google")],remaining.selection,remaining.plan,false,+now).items.length,2);
+assert.equal(parse("meetings with Todya tomorrow",now).selection.person,"todya");
+for(const text of ["book mtg tmrw","cancel my meetng todya","shoe maintenance","draft email about meetings todya","create outlook meeting tomorrow"])
+ assert.equal(parse(text,now),null,text);

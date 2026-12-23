@@ -1,0 +1,63 @@
+/* Calendar overview: full-width, rectangular, and never sticky. The event
+   list and summary are consecutive rows within the one scrolling container. */
+#settings.reading #readResults:has(> .calendarDigest) {
+  grid-template-columns: minmax(0,1fr);
+  align-items: start;
+}
+#settings.reading #readResults > .calendarDigest {
+  grid-column: 1 / -1;
+  grid-row: auto;
+  position: static;
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+  white-space: normal;
+  box-sizing: border-box;
+  display: grid;
+  gap: 10px;
+  padding: clamp(14px,1.7vw,22px) clamp(16px,2vw,28px);
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--main);
+  border-radius: 14px;
+}
+#settings.reading #readResults .calendarDigestTitle {
+  font-size: 18px;
+  color: var(--main);
+  line-height: 1.3;
+  margin: 0;
+}
+#settings.reading #readResults .calendarDigestStats {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  align-items: start;
+  gap: 10px 22px;
+}
+#settings.reading #readResults .calendarDigestStats > span {
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 1.45;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#settings.reading #readResults .calendarDigestSingle {
+  grid-template-columns: minmax(0,1fr);
+}
+#settings.reading #readResults .calendarDigestNote {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+#settings.reading #readResults:has(> .calendarDigest) > .messageStack {
+  grid-column: 1/-1;
+  grid-row: auto;
+  position: static;
+  min-width: 0;
+  align-items: start;
+}
+@media(max-width: 680px) {
+  #settings.reading #readResults .calendarDigestStats {
+    grid-template-columns: minmax(0,1fr);
+    gap: 7px;
+  }
+}

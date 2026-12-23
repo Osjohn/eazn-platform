@@ -11,7 +11,7 @@ test("reviewers see a pending request deadline and permitted quote link, without
  for(const file of ["frontend/assets/work-queue.js","frontend/assets/approvals.js"])vm.runInContext(fs.readFileSync(file,"utf8"),ctx);
  const row={id,item:"Replacement chair",amount:"25.00",currency:"USD",status:"pending",version:1,reason:"Broken chair",requester_id:requester,review_due_date:"2026-12-18",supplier_quote_url:quote};
  const a=vm.runInContext("purchaseApprovals",ctx).mount({getOwner:()=>owner,db:async q=>q.startsWith("eazn_approval_members")?[{organization_id:org,role:"reviewer",eazn_approval_organizations:{name:"Cedar"}}]:[row]});
- await a.show("assigned");
+ await a.show("assigned");await get("approvalQueuePending").onclick();
  await new Promise(setImmediate);
  const list=get("approvalItems");
  const card=list.childNodes[0];

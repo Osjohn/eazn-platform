@@ -45,7 +45,7 @@ test("a team requester submits the file atomically and a reviewer gets a downloa
  assert.equal(posted.body.supplier_quote_url,"https://drive.google.com/file/d/example/view");
  assert.equal(posted.body.organization_id,org);
  instance.clear();actor=reviewer;
- await instance.show("assigned");await new Promise(setImmediate);
+ await instance.show("assigned");await get("approvalQueuePending").onclick();await new Promise(setImmediate);
  const card=get("approvalItems").childNodes[0];
  card.childNodes.find(n=>n.tag==="button"&&n.textContent==="Review request").onclick();
  assert.equal(get("approvalRequestExtras").hidden,true);

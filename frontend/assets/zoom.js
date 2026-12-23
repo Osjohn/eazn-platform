@@ -97,10 +97,16 @@ const zoomMeetings = (() => {
       status.textContent = result.items.length ? (result.more ? 'Showing the first page of upcoming meetings.' : 'Upcoming meetings you host.') : 'No upcoming Zoom meetings found.';
     });
   }
+  const dateOnly=get('zoomDateOnly'),dateField=get('zoomDate'),clock=get('zoomStartTime'),fullStart=get('zoomStart');
+  function startFields(date=''){
+    dateOnly.hidden=dateOnly.disabled=!date;
+    get('zoomStartLabel').hidden=fullStart.disabled=!!date;
+    dateField.value=date;clock.value='';
+  }
   form.addEventListener('input',reset);
   form.addEventListener('submit',event => {
     event.preventDefault();
-    const details = {title:get('zoomTitle').value.trim(),start:+new Date(get('zoomStart').value),
+    const details = {title:get('zoomTitle').value.trim(),start:dateOnly.disabled?+new Date(fullStart.value):+scheduleView.localAt(dateField.value,clock.value),
       minutes:Number(get('zoomMinutes').value),requestId:crypto.randomUUID()};
     if (!details.title || !(details.start>Date.now())) { reset(); status.textContent='Enter a title and a future start time.'; return; }
     useZoom(async (pass, alive) => {
@@ -109,7 +115,7 @@ const zoomMeetings = (() => {
       if (result.reconnect) { grant=undefined; status.textContent='Zoom access expired. Review again to reconnect.'; return; }
       if (!result.proof) throw Error('Zoom could not prepare this meeting.');
       status.textContent = 'Create “'+details.title+'” in Zoom on '+new Date(details.start).toLocaleString()+' for '+details.minutes+' minutes?';
-      button('Confirm & create Zoom meeting',async () => {
+      button(typeof eaznT==='function'?eaznT('Confirm & create Zoom meeting'):'Confirm & create Zoom meeting',async () => {
         next.hidden = true;
         status.textContent = 'Creating the Zoom meeting…';
         try {
@@ -132,23 +138,26 @@ const zoomMeetings = (() => {
   function open(plan) {
     reset();
     form.reset();
+    startFields(plan?.start?'':plan?.draftDate||'');
     form.hidden = !plan;
     if (plan) {
       get('zoomTitle').value=plan.title;
       if (plan.start) {
         get('zoomStart').value=local(new Date(plan.start));
         get('zoomMinutes').value=Math.round((plan.end-plan.start)/60000);
+        if(plan.past)status.textContent='The requested start time has passed. Choose a future time before continuing.';
       }
     }
     if (!dialog.open) dialog.showModal();
   }
   get('zoomOpen').onclick=()=>open();
   get('zoomList').onclick=()=>list();
-  get('zoomNew').onclick=()=>{reset();form.reset();form.hidden=false;get('zoomTitle').focus();};
+  get('zoomNew').onclick=()=>{reset();form.reset();startFields();form.hidden=false;get('zoomTitle').focus();};
   get('zoomDisconnect').onclick=()=>{grant=undefined;resultsWorkspace.status("zoom","available");reset();messageNotifications.refreshZoom();status.textContent='Zoom access cleared from this tab.';};
   dialog.addEventListener('close',reset);
   return {
     openAlerts(){open();list();},
+    openBooking(plan){open(plan);},
     async notificationSnapshot(details=false){
       const current=grant,owner=activeId;
       if(!current||current.owner!==owner||current.until<=Date.now())return {connectRequired:true};

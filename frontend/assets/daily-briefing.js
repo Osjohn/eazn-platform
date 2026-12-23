@@ -59,6 +59,7 @@ const dailyBriefing=(()=>{
         const list=node("ul");
         for(const i of items){const row=node("li"),s=node("strong",i.title),detail=node("small",i.detail);row.append(s,detail);
           if(i.deadline){const due=node("small",i.deadline);due.className="briefApprovalDeadline";due.dataset.priority=i.priority;row.append(due);}
+          if(i.joinUrl)resultsWorkspace.joinCall(row,i.joinUrl,i.title);
           if(i.gmail){
             const link=node("a","Open thread");link.href="https://mail.google.com/mail/#all/"+i.gmail;link.target="_blank";link.rel="noopener noreferrer";row.append(link);
           }
@@ -87,7 +88,7 @@ const dailyBriefing=(()=>{
         if(data?.service!==service||!Array.isArray(data.items))throw Error();
         const results=timed(data.items,range);
         const rows=results.slice(0,6).map(({item,start,end})=>({title:String(item.title||"Untitled event").slice(0,200),
-          detail:item.allDay||item.start?.date?"All day":clock.format(start)+" – "+clock.format(end)}));
+          detail:item.allDay||item.start?.date?"All day":clock.format(start)+" – "+clock.format(end),joinUrl:item.joinUrl}));
         const limited=data.more||results.length>rows.length;
         card(i,limited?(rows.length?"Showing "+count(rows.length,"event")+". Open the calendar for the full schedule.":"No events shown in this partial calendar response."):
           results.length?count(results.length,"event")+" today.":"No events today.",rows);

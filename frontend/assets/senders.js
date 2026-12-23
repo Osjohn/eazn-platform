@@ -57,5 +57,89 @@ const inbox = (() => {
       "Main subjects — "+top,
       actions.length?"Possible follow-ups — "+actions.join("\n"):"No obvious requests in these snippets."].join("\n");
   }
-  return {names,parse,range,digest};
+  // A shared, tab-only pager keeps provider buffers separate; it never stores
+  // full message bodies or guesses a continuation token.
+  function createPager({sources,load,pageSize=5}){
+    const pages=[];
+    let states=sources.map(source=>({source,buffer:[],cursor:null,started:false,done:false}));
+    const notices=new Set(),missing=new Set();
+    let pending=null;
+    async function nextPage(){
+      const items=[];
+      const fill=async state=>{
+        if(state.buffer.length||state.done)return;
+        let emptyPages=0;
+        while(!state.buffer.length&&!state.done&&emptyPages<3){
+          const data=await load(state.source,state.started?state.cursor:null);
+          if(!data||!Array.isArray(data.items))throw Error("Could not read this inbox.");
+          for(const notice of [data.notice])if(notice)notices.add(notice);
+          for(const source of data.missing||[])missing.add(source);
+          state.started=true;state.buffer=data.items.slice();
+          const cursor=typeof data.cursor==="string"&&data.cursor?data.cursor:null;
+          if(data.more&&!cursor)notices.add("Some additional messages could not be loaded.");
+          if(cursor&&cursor===state.cursor){notices.add("The inbox returned the same continuation. Reopen to refresh.");state.done=true;state.cursor=null;}
+          else {state.cursor=cursor;state.done=!cursor;}
+          emptyPages++;
+        }
+        if(!state.buffer.length&&!state.done){state.done=true;notices.add("Some additional messages could not be loaded.");}
+      };
+      // Use a transaction-like copy so failed requests never discard buffered messages.
+      const working=states.map(s=>({...s,buffer:s.buffer.slice()}));
+      while(items.length<pageSize){
+        await Promise.all(working.map(fill));
+        const available=working.filter(s=>s.buffer.length).sort((a,b)=>Number(b.buffer[0].date||0)-Number(a.buffer[0].date||0));
+        if(!available.length)break;
+        items.push(available[0].buffer.shift());
+      }
+      states=working;
+      return {items,notice:[...notices].join(" "),missing:[...missing],more:states.some(s=>s.buffer.length||!s.done)};
+    }
+    async function page(index){
+      if(!Number.isInteger(index)||index<0||index>pages.length)throw Error("Invalid page.");
+      if(index<pages.length)return pages[index];
+      if(pending)return pending;
+      pending=nextPage().then(result=>{pages.push(result);return result;}).finally(()=>pending=null);
+      return pending;
+    }
+    return {page};
+  }
+  function pageControls(page,more,onPage){
+    const nav=document.createElement("nav");
+    nav.className="mailPagination";nav.setAttribute("aria-label","Email pages");
+    const previous=document.createElement("button"),next=document.createElement("button"),label=document.createElement("span");
+    previous.type=next.type="button";previous.textContent="Previous";next.textContent="Next";
+    previous.disabled=page===0;next.disabled=!more;
+    previous.onclick=()=>onPage(page-1);next.onclick=()=>onPage(page+1);
+    label.textContent="Page "+(page+1);label.setAttribute("aria-live","polite");
+    nav.append(previous,label,next);
+    return nav;
+  }
+  function attachBody(entry,item,{load,valid}){
+    // Body is explicitly requested and displayed as plain text; no HTML or remote assets execute.
+    const button=document.createElement("button"),panel=document.createElement("section"),notice=document.createElement("p"),body=document.createElement("pre");
+    button.type="button";button.className="mailBodyToggle";button.textContent="View full email";button.setAttribute("aria-expanded","false");
+    panel.className="mailBodyPanel";panel.hidden=true;notice.className="mailBodyNotice";body.className="mailFullBody";body.hidden=true;panel.append(notice,body);
+    let loaded=false,busy=false;
+    const alive=()=>valid()&&panel.isConnected!==false;
+    button.onclick=async()=>{
+      if(!alive()||busy)return;
+      if(!panel.hidden){panel.hidden=true;button.textContent="View full email";button.setAttribute("aria-expanded","false");return;}
+      panel.hidden=false;button.textContent="Hide full email";button.setAttribute("aria-expanded","true");
+      if(loaded)return;
+      if(!item.bodyProof||!load){notice.textContent="Full text is unavailable in this preview. Open the original email to read it.";return;}
+      busy=true;button.disabled=true;notice.textContent="Loading full email…";
+      try{
+        const data=await load(item);
+        if(!alive())return;
+        if(!data||typeof data.body!=="string")throw Error("Full email unavailable.");
+        body.textContent=data.body;body.hidden=!data.body;
+        notice.textContent=data.bodyUnavailable||!data.body?"No readable text body is available. Open the original email to read it.":data.bodyTruncated?"Some message content could not be displayed here. Open the original email to see the rest.":"";
+        loaded=true;
+      }catch{if(alive())notice.textContent="Couldn’t load the full email. Hide and reopen to retry, or open the original email.";}
+      finally{if(alive()){busy=false;button.disabled=false;}}
+    };
+    entry.append(button,panel);
+    return {button,panel};
+  }
+  return {names,parse,range,digest,createPager,pageControls,attachBody};
 })();

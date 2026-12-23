@@ -1,0 +1,16 @@
+/* Read full messages without rendering provider HTML or remote content. */
+.mailBodyToggle{margin-top:10px!important;align-self:flex-start}
+.mailBodyPanel{margin:12px 0 0;min-width:0}
+.mailBodyPanel[hidden],.mailFullBody[hidden]{display:none!important}
+.mailBodyNotice:empty{display:none}
+.mailFullBody{font:inherit;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px;max-width:100%;max-height:none;overflow:visible;min-width:0}
+.mailPagination{display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap;margin:20px 0 6px;flex:none;overflow:visible}
+.mailPagination button{width:auto!important;min-width:96px;margin:0!important;justify-content:center;border:1px solid var(--line);border-radius:12px;padding:10px 17px}
+.mailPagination button:disabled{opacity:.45;cursor:default}
+.mailPagination span{font-size:14px;color:var(--muted);font-weight:650}
+.qaSummaryList{display:grid;gap:12px}
+.qaSummaryEntry{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0;overflow-wrap:anywhere}
+.qaSummaryEntry .mailReportMeta{font-size:13px;color:var(--muted);margin:5px 0}
+.qaSummaryEntry .mailReportBody{white-space:pre-wrap;margin:8px 0}
+
+#settings.reading #readResults > .mailPagination{grid-column:1/-1}

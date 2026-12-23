@@ -1,10 +1,11 @@
 "use strict";
+const actionT=s=>typeof eaznT==="function"?eaznT(s):s;
 const actionLinks=(()=>{
   const grants=new Map();
   let generation=0;
   async function request(service,action,extra={}){
     const res=await fetch(base+'/functions/v1/google-connection',{
-      method:'POST',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(30000),
+      method:'POST',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(action==='execute'&&extra.options?.to?.includes(',')?120000:30000),
       headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':'application/json'},
       body:JSON.stringify({service,action,...extra})
     });
@@ -89,6 +90,7 @@ const mailActions=(()=>{
   function show(google,details,onReplySent,beforeSend,pdf=null){
     reset();
     const service=google?'google-mail':'outlook-mail',owner=activeId,view=el('draftReview');
+    const privateCopies=details.to.includes(',');
     el('mailActions').hidden=false;
     function choose(mode){
       const rev=++revision,requestId=crypto.randomUUID(),alive=()=>rev===revision&&owner===activeId&&view.open;
@@ -111,8 +113,9 @@ const mailActions=(()=>{
         if(r.reconnect){actionLinks.clear();ui.status.textContent='Access expired. Go back to editing and try again.';return}
         if(pdf&&r.attachmentBound!==true){finishInGmail();return;}
         if(!r.proof||!r.email)throw Error('Could not prepare the email.');
-        ui.status.textContent=(mode==='send'?'Send from ':'Save draft in ')+r.email+' to '+details.to+'.'+(pdf?' Attachment: '+pdf.meta.name+'.':'');
-        ui.next.hidden=false;ui.next.textContent=mode==='send'?'Confirm & send':'Confirm & save draft';
+        if(privateCopies&&r.privateCopies!==true){ui.status.textContent='Private delivery is unavailable. Nothing was sent or saved. Refresh EazN and try again.';return;}
+        ui.status.textContent=actionT(mode==='send'?'Send from ':'Save draft in ')+r.email+actionT(' to ')+details.to+'.'+(pdf?' Attachment: '+pdf.meta.name+'.':'')+(privateCopies?' Each recipient will have a separate private '+(mode==='send'?'email.':'draft.'):'');
+        ui.next.hidden=false;ui.next.textContent=actionT(mode==='send'?'Confirm & send':'Confirm & save draft');
         ui.next.onclick=async()=>{
           if(!alive())return;
           ui.next.disabled=true;
@@ -126,16 +129,20 @@ const mailActions=(()=>{
               }
               ui.status.textContent='Sending the approved reply…';
             }
+            if(privateCopies){el('editDraft').hidden=true;ui.status.textContent=mode==='send'?'Sending private copies… Please wait.':'Saving private drafts… Please wait.';}
             const result=await actionLinks.request(service,'execute',{pass,options:pdf?{...options,attachmentData:pdf.encode()}:options,ticket:r.proof,confirmed:true});
             if(!alive())return;
             ui.next.hidden=true;
             if(result.completed){
               if(result.completed==='sent')onReplySent?.(result);
-              ui.status.textContent=result.completed==='sent'?(result.followUpScheduled?'Email sent. EazN will check for a reply in two days.':'Email sent.'):'Draft saved to your mailbox.';
+              ui.status.textContent=privateCopies?(result.completed==='sent'?'Private emails sent to all '+details.to.split(',').length+' recipients.':details.to.split(',').length+' private drafts saved to your mailbox.'):result.completed==='sent'?(result.followUpScheduled?'Email sent. EazN will check for a reply in two days.':'Email sent.'):'Draft saved to your mailbox.';
               ui.next.hidden=false;ui.next.textContent='Done';ui.next.onclick=()=>view.close();
               el('editDraft').hidden=true;
             }
-            else ui.status.textContent='Outcome unconfirmed. Check your mailbox before trying again.';
+            else if(privateCopies&&Array.isArray(result.results)){
+              const labels={sent:'Sent',saved:'Draft saved',failed:'Provider rejected (check drafts)',unconfirmed:'Unconfirmed (check mailbox)',not_attempted:'Not attempted'};
+              ui.status.textContent='Some private copies could not be confirmed. Check Sent and Drafts before retrying. '+result.results.map(x=>x.address+': '+(labels[x.status]||'Unknown')).join(' · ');
+            }else ui.status.textContent='Outcome unconfirmed. Check your mailbox before trying again.';
           }catch{if(alive()){ui.next.hidden=true;ui.status.textContent='Outcome unconfirmed. Check your mailbox before trying again.'}}
           finally{ui.next.disabled=false}
         };
@@ -151,15 +158,24 @@ const cancelMeetings=(()=>{
   let revision=0;
   const localDate=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
   function route(input){
-    if(!/^(?:please )?(?:cancel|delete|remove)\b/i.test(input.trim())||!/\b(?:meeting|event|appointment|call|booking)s?\b/i.test(input))return false;
-    const now=new Date(),day=new Date(now),match=input.match(/\b(today|tomorrow|\d{4}-\d{2}-\d{2})\b/i);
-    if(match?.[1].toLowerCase()==='tomorrow')day.setDate(day.getDate()+1);
-    const date=match&&/^\d{4}-/.test(match[1])?match[1]:localDate(day);
+    const text=input.trim(),unquoted=text.replace(/"[^"]*"|“[^”]*”/g," ");
+    if(!/^(?:please )?(?:cancel|delete|remove)\b/i.test(text)||!/\b(?:meeting|event|appointment|call|booking)s?\b/i.test(unquoted)||
+       /\b(?:email|mail|draft|message)s?\b/i.test(unquoted))return false;
+    const now=new Date(),day=new Date(now),days=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+    const dates=[...unquoted.matchAll(/\b(today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday|\d{4}-\d{2}-\d{2})\b/gi)];
+    const match=dates.length===1?dates[0]:null,when=match?.[1].toLowerCase();
+    if(when==='tomorrow')day.setDate(day.getDate()+1);
+    else if(days.includes(when))day.setDate(day.getDate()+(days.indexOf(when)-day.getDay()+7)%7);
+    const date=when&&/^\d{4}-/.test(when)?when:localDate(day);
     const end=new Date(day);end.setDate(end.getDate()+6);
-    const title=input.replace(/^(?:please )?(?:cancel|delete|remove)\s+(?:(?:my|the|a|an)\s+)?/i,'')
-      .replace(/\b(?:today|tomorrow|\d{4}-\d{2}-\d{2})\b/ig,'').replace(/\b(?:google|outlook|calendar|meeting|event|appointment|call|booking)s?\b/ig,'')
-      .replace(/\s+/g,' ').trim().replace(/[?.!]+$/,'');
-    el('cancelProvider').value=/\boutlook\b/i.test(input)?'office':'google';
+    const quoted=text.match(/["“]([^"”]+)["”]/)?.[1];
+    const title=quoted||unquoted.replace(/^(?:please )?(?:cancel|delete|remove)\s+(?:(?:my|the|a|an)\s+)?/i,'')
+      .replace(/\b(?:(?:on|for)\s+)?(?:today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday|\d{4}-\d{2}-\d{2})\b/ig,'')
+      .replace(/\b(?:at\s+)?(?:\d{1,2}(?::[0-5]\d)?\s*(?:am|pm)|noon|midnight)\b/ig,'')
+      .replace(/\b(?:(?:in|on|from)\s+)?(?:google calendar|google|outlook|calendar)\b/ig,'')
+      .replace(/\b(?:meeting|event|appointment|call|booking)s?\b\s*(?:called|named|titled)?/ig,'')
+      .replace(/[?.!]+$/,'').replace(/\s+/g,' ').trim();
+    el('cancelProvider').value=/\boutlook\b/i.test(unquoted)?'office':'google';
     el('cancelTitle').value=title.slice(0,160);el('cancelFrom').value=date;
     el('cancelThrough').value=match?date:localDate(end);
     revision++;el('cancelRows').replaceChildren();el('cancelStatus').textContent='';
@@ -178,20 +194,20 @@ const cancelMeetings=(()=>{
     const service=el('cancelProvider').value==='google'?'google-create':'outlook-create';
     const ui={status,link:el('cancelAuthLink'),next:el('cancelNext'),alive};
     actionLinks.ensure(service,ui,async pass=>{
-      status.textContent='Looking for meetings you organize…';
+      status.textContent=actionT('Looking for meetings you organize…');
       const r=await actionLinks.request(service,'find-cancel',{pass,options:{from,to,query}});
       if(!alive())return;
       if(r.reconnect){actionLinks.clear();status.textContent='Access expired. Search again to reconnect.';return}
       const account=r.email?' · '+r.email:'';
-      status.textContent=(r.items?.length?(r.more?'More results exist. Narrow the date range.':'Select the meeting to review.'):'No matching meetings you organize were found.')+account;
+      status.textContent=actionT(r.items?.length?(r.more?'More results exist. Narrow the date range.':'Select the meeting to review.'):'No matching meetings you organize were found.')+account;
       for(const item of r.items||[]){
         const button=document.createElement('button');button.type='button';
         const stamp=v=>new Date(v.length===10?v+'T00:00:00':/[Z+-]\d\d:?\d\d$|Z$/.test(v)?v:v+'Z').toLocaleString();
         button.textContent=item.title+' · '+stamp(item.start)+' – '+stamp(item.end);
         button.onclick=()=>{
           if(!alive())return;
-          status.textContent='Cancel '+button.textContent+account+'?'+(item.guests?' Attendees may receive a cancellation.':'');
-          ui.next.hidden=false;ui.next.textContent='Confirm cancellation';
+          status.textContent=actionT('Cancel')+' '+button.textContent+account+'?'+(item.guestsIncomplete?actionT(' The provider will send cancellation notifications to all invited attendees; the complete guest count is unavailable.'):item.guests?' The provider will send cancellation notifications to all '+item.guests+' invited attendee(s).':actionT(' Any invited attendees will receive cancellation notifications.'));
+          ui.next.hidden=false;ui.next.textContent=actionT('Confirm cancellation');
           ui.next.onclick=async()=>{
             if(!alive())return;
             ui.next.disabled=true;
@@ -199,7 +215,7 @@ const cancelMeetings=(()=>{
               const result=await actionLinks.request(service,'cancel',{pass,ticket:item.proof,confirmed:true});
               if(!alive())return;
               ui.next.hidden=true;rows.replaceChildren();
-              status.textContent=result.cancelled?'Meeting cancelled.':result.gone?'This meeting is no longer present.':
+              status.textContent=result.cancelled?(result.guests||result.guestsIncomplete?actionT('Meeting cancelled. Cancellation notifications requested for all attendees.'):actionT('Meeting cancelled.')):result.gone?'This meeting is no longer present.':
                 result.review?'Meeting changed or review expired. Search again.':'Cancellation unconfirmed. Check your calendar.';
             }catch{if(alive()){ui.next.hidden=true;status.textContent='Cancellation unconfirmed. Check your calendar.'}}
             finally{ui.next.disabled=false}

@@ -41,6 +41,7 @@ const messageNotifications=(()=>{
     return "";
   }
   function render(){
+    document.dispatchEvent?.(new Event("eazn-unread"));
     for(const control of controls){
       const service=control.dataset.notice,name=providers.get(service);
       const count=fresh(service).length,badge=control.querySelector(".providerBadge");
@@ -211,5 +212,9 @@ const messageNotifications=(()=>{
   }
   dialog.addEventListener("close",()=>{if(!dialog.open){details.clear();selected="";el("noticeRows").replaceChildren();el("noticeStatus").textContent="";}});
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&owner)checkAll()});
-  return {start,stop,refreshZoom:()=>{active.delete("zoom");details.delete("zoom");check("zoom",dialog.open&&selected==="zoom");}};
+  return {start,stop,currentService:()=>selected,quickUnread:()=>{
+    const s=states.get("gmail");
+    if(!owner||owner!==activeId||s?.kind!=="ready"||s.dayStart!==gmailDay().from)return null;
+    return String(s.ids?.length||0)+(s.more?"+":"");
+  },refreshZoom:()=>{active.delete("zoom");details.delete("zoom");check("zoom",dialog.open&&selected==="zoom");}};
 })();

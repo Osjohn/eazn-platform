@@ -49,3 +49,15 @@
 .mailFollowUps h3 { margin: 0; }
 .resultItem .replySuggestion { color: var(--main); font-weight: 650; }
 .resultItem > button { grid-column: 1/-1; justify-self: start; }
+
+/* A visible, keyboard-accessible action in listings, previews and the briefing. */
+.resultAction.joinCall {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; box-sizing: border-box; width: fit-content;
+  padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--soft); color: var(--ink);
+  text-decoration: none; font-size: .875rem; font-weight: 750;
+}
+.resultAction.joinCall:hover { border-color: var(--main); text-decoration: underline; }
+.resultAction.joinCall:focus-visible { outline: 2px solid var(--main); outline-offset: 3px; }
+.briefCards .joinCall, #readResults .joinCall { margin-top: 6px; }

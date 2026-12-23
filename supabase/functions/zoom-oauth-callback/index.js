@@ -1,6 +1,9 @@
+import { workspaceAllowed } from "./workspace-access.js";
+import { activityStatus, makeHistory } from './action-history.js';
 const origin = 'https://eazn.com.ng';
 const base = Deno.env.get('SUPABASE_URL');
 const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+const history = makeHistory(base,service);
 const id = Deno.env.get('ZOOM_CLIENT_ID');
 const secret = Deno.env.get('ZOOM_CLIENT_SECRET');
 const callback = base + '/functions/v1/zoom-oauth-callback';
@@ -49,7 +52,9 @@ async function oauth(req){
   const filter={state:'eq.'+await hash(state),expires_at:'gt.'+expiry(),status:'eq.waiting'};
   stage='authorization state';
   const claim=await table('eazn_zoom_oauth',filter,'PATCH',{status:'processing'});
-  if(!claim.ok||!(await claim.json()).length)return result(false);
+  if(!claim.ok)return result(false);
+  const [oauthOwner]=await claim.json();
+  if(!oauthOwner||!await workspaceAllowed(base,service,oauthOwner.user_id))return result(false);
   stage='token exchange';
   const response=await request('https://zoom.us/oauth/token',{method:'POST',headers:{
    Authorization:'Basic '+btoa(id+':'+secret)},body:new URLSearchParams({grant_type:'authorization_code',code,redirect_uri:callback})});
@@ -73,10 +78,11 @@ async function connect(req){
   if(!authorization?.startsWith('Bearer '))return json({},401);
   const auth=await request(base+'/auth/v1/user',{headers:{authorization,apikey:service}});
   if(!auth.ok)return json({},401);
-  const {id:user}=await auth.json();
+  const {id:user,email:actorEmail}=await auth.json();
   const claims=JSON.parse(new TextDecoder().decode(decode(authorization.split('.')[1])));
   const session=claims.session_id;
   if(!user||claims.sub!==user||!session)return json({},401);
+  if(!await workspaceAllowed(base,service,user))return json({message:"This email is not approved for EazN."},403);
   if(!id||!secret)return json({unavailable:true},503);
   const {action,ticket,pass,options,confirmed}=await req.json();
   const owner={user_id:'eq.'+user,session_id:'eq.'+session};
@@ -130,17 +136,19 @@ async function connect(req){
    if(row?.result)return json(await unseal(row.result));
    return json({uncertain:true});
   }
+  const recordBooking=status=>history(user,requestId,'meeting-book','zoom',status,undefined,actorEmail,title);
   try{
    const response=await zoom('/users/me/meetings',grant.token,{method:'POST',body:JSON.stringify({
     topic:title.trim(),type:2,start_time:new Date(start).toISOString(),duration:minutes,
     settings:{use_pmi:false,join_before_host:false}})});
-   if(!response.ok)return json({uncertain:true});
+   if(!response.ok){await recordBooking(activityStatus(response));return json({uncertain:true});}
    const meeting=await response.json();
-   if(!meeting.id)return json({uncertain:true});
+   if(!meeting.id){await recordBooking('unconfirmed');return json({uncertain:true});}
+   await recordBooking('completed');
    const result={created:true,joinUrl:joinUrl(meeting.join_url)};
    await table('eazn_zoom_writes',match,'PATCH',{result:await seal(result)});
    return json(result);
-  }catch{return json({uncertain:true})}
+  }catch{await recordBooking('unconfirmed');return json({uncertain:true})}
  }catch{return json({},400)}
 }
 Deno.serve(req=>req.method==='GET'?oauth(req):connect(req));

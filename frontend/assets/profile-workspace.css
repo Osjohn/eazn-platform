@@ -89,3 +89,28 @@
   .settingsAccount { grid-template-columns: minmax(0,1fr); }
   .settingsBack span { font-size: 13px; }
 }
+
+/* Settings is a tile hub; every tile routes to a full-height settings page.
+   Owner authorization remains controlled by the existing verified panels. */
+#settings:not(.reading)[data-settings-page]:not([data-settings-page="home"]) > #settingsHub,
+#settings:not(.reading) > [data-settings-panel]:not([data-settings-active]),
+#settings #settingsOwnerTiles[hidden],
+#settings #settingsPageBack[hidden] { display:none!important; }
+#settings:not(.reading) > details[data-settings-active] > summary { display:none; }
+#settings.reading #settingsPageBack { display:none!important; }
+#settings .settingsHeaderNav { display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:flex-end; }
+#settings .settingsEyebrow { font-size:.73rem;letter-spacing:.13em;color:var(--main);font-weight:750;margin:0 0 3px; }
+#settings .settingsIntro { font-size:1rem;color:var(--muted);margin:0 0 25px; }
+#settingsHub > section { margin:0 0 28px; }
+#settingsHub h3 { margin:0 0 13px;font-size:1.05rem;color:var(--muted); }
+#settingsHub .settingsTiles { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;grid-auto-rows:1fr; }
+#settingsHub .settingsTile { display:grid;align-content:start;justify-content:stretch;justify-items:start;gap:9px;min-width:0;min-height:150px;margin:0;padding:19px;text-align:left;white-space:normal;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:18px;background:var(--glass-soft,var(--surface));color:var(--ink);box-shadow:0 6px 22px var(--glass-shadow,transparent); }
+#settingsHub .settingsTile:hover,#settingsHub .settingsTile:focus-visible { border-color:var(--main); }
+#settingsHub .settingsTile strong { font-size:1rem;font-weight:750;line-height:1.35; }
+#settingsHub .settingsTile > span:last-child { color:var(--muted);font-size:.88rem;font-weight:450;line-height:1.45; }
+#settingsHub .settingsTileIcon { display:grid;place-items:center;width:39px;height:39px;border-radius:12px;background:var(--soft);color:var(--main); }
+#settingsHub .settingsTileIcon svg { width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round; }
+#settings:not(.reading) > [data-settings-panel][data-settings-active]:not([hidden]) { min-width:0;max-width:none;width:100%;box-sizing:border-box;margin:0 0 22px; }
+#settings #settingsProfilePage #who { font-size:1.15rem;overflow-wrap:anywhere; }
+@media(max-width:840px){#settingsHub .settingsTiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:470px){#settingsHub .settingsTiles{grid-template-columns:minmax(0,1fr)}#settingsHub .settingsTile{min-height:125px;padding:15px}#settings:not(.reading)>.row{align-items:start;flex-wrap:wrap}#settings .settingsHeaderNav{justify-content:flex-start}}

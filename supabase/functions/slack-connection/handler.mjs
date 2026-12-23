@@ -1,3 +1,4 @@
+import { workspaceAllowed } from "./workspace-access.js";
 const scopes = ["im:read", "im:history", "chat:write"];
 const opaque = /^[0-9a-f]{64}$/;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -21,6 +22,9 @@ export function slackConnection({env, transport=globalThis.fetch, now=Date.now})
   const encryption = env("EAZN_SLACK_ENCRYPTION_KEY");
   const team = env("EAZN_SLACK_PILOT_TEAM_ID");
   const owners = (env("EAZN_SLACK_PILOT_USERS")||"").split(",").map(clean).filter(x=>uuid.test(x));
+  const secondUser = env("EAZN_SLACK_SECOND_PILOT_USER"), secondTeam = env("EAZN_SLACK_SECOND_PILOT_TEAM_ID");
+  const teamFor = owner => uuid.test(secondUser||"") && workspaceId.test(secondTeam||"") && owner===secondUser ? secondTeam :
+    owners.includes(owner) ? team : null;
   const configured = env("EAZN_SLACK_ENABLED")==="true" && /^https:\/\/[a-z0-9.-]+$/.test(origin||"") && /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(base||"") &&
     !!serviceKey && /^[0-9]+\.[0-9]+$/.test(clientId||"") && !!clientSecret &&
     /^[A-Za-z0-9_-]{43}$/.test(encryption||"") && workspaceId.test(team||"") && !!owners.length;
@@ -75,9 +79,10 @@ export function slackConnection({env, transport=globalThis.fetch, now=Date.now})
     const verify=await request(base+"/auth/v1/user",{headers:{apikey:serviceKey,Authorization:raw}});
     if(!verify.ok)throw routeError("sign_in_required",401);
     const actual=await verify.json();
+    if(!await workspaceAllowed(base,serviceKey,actual.id,transport))throw routeError("workspace_access_required",403);
     let claims;
     try{claims=JSON.parse(decoder.decode(bytes(raw.split(".")[1])))}catch{throw routeError("sign_in_required",401)}
-    if(!uuid.test(actual.id||"")||claims.sub!==actual.id||!uuid.test(claims.session_id||"")||!owners.includes(actual.id))
+    if(!uuid.test(actual.id||"")||claims.sub!==actual.id||!uuid.test(claims.session_id||"")||!teamFor(actual.id))
       throw routeError("pilot_not_enabled",403);
     return {owner:actual.id,session:claims.session_id};
   }
@@ -115,17 +120,20 @@ export function slackConnection({env, transport=globalThis.fetch, now=Date.now})
     const pending=await claim(state,"state",null,"DELETE");
     if(!pending)return page("This Slack connection request has expired. Return to EazN.",400);
     const ctx={owner:pending.owner,session:pending.session};
+    if(!await workspaceAllowed(base,serviceKey,ctx.owner,transport))return page("This EazN account is not approved for workspace access.",403);
+    const expectedTeam=teamFor(ctx.owner);
+    if(!expectedTeam)return page("This EazN account is not enabled for Slack.",403);
     const result=await slack("oauth.v2.access",null,{code,client_id:clientId,client_secret:clientSecret,redirect_uri:callback},"form");
     const user=result.authed_user,token=clean(user?.access_token),workspace=result.team;
-    if(result.is_enterprise_install===true||workspace?.id!==team||!userId.test(user?.id||"")||
+    if(result.is_enterprise_install===true||workspace?.id!==expectedTeam||!userId.test(user?.id||"")||
       !/^xox(?:p|e\.xoxp)-[A-Za-z0-9-]{1,1000}$/.test(token)||
       !scopes.every(scope=>user.scope?.split(/[, ]+/).includes(scope)))return page("This app is limited to EazN’s designated Slack test workspace. Return to EazN.",403);
     const check=await slack("auth.test",token,{},"form");
-    if(check.team_id!==team||check.user_id!==user.id)return page("Slack identity could not be verified. Return to EazN.",403);
+    if(check.team_id!==expectedTeam||check.user_id!==user.id)return page("Slack identity could not be verified. Return to EazN.",403);
     const until=now()+Math.min(3600,Number(user.expires_in)||3600)*1000;
     if(until<now()+60000)return page("Slack connection expired. Return to EazN.",400);
     const row={...ctx,key:pending.key,kind:"complete",expires_at:date(now()+5*60000)};
-    row.sealed=await seal(row,{token,team,workspace:clean(workspace.name).slice(0,100),userId:user.id,until});
+    row.sealed=await seal(row,{token,team:expectedTeam,workspace:clean(workspace.name).slice(0,100),userId:user.id,until});
     await table({},"POST",row);
     return page("Slack approved. Return to your original EazN tab and click Check connection.");
   }
@@ -161,20 +169,21 @@ export function slackConnection({env, transport=globalThis.fetch, now=Date.now})
       throw routeError("slack_not_configured",503);
     }
     const ctx=await authenticate(req);
+    const expectedTeam=teamFor(ctx.owner);
     if(body.action==="status"&&!body.pass)return json({configured:true,connected:false});
     if(body.action==="start"){
       // A fresh attempt cancels this session's prior pending handshakes.
       await table({owner:"eq."+ctx.owner,session:"eq."+ctx.session,kind:"in.(state,complete)"},"DELETE");
       const ticket=await issue(ctx,"state",5*60000,null);
       const url=new URL("https://slack.com/oauth/v2/authorize");
-      url.search=new URLSearchParams({client_id:clientId,user_scope:scopes.join(","),scope:"",redirect_uri:callback,state:ticket,team});
+      url.search=new URLSearchParams({client_id:clientId,user_scope:scopes.join(","),scope:"",redirect_uri:callback,state:ticket,team:expectedTeam});
       return json({url:url.toString(),ticket});
     }
     if(body.action==="complete"){
       const row=await claim(body.ticket,"complete",ctx,"DELETE");
       if(!row)return json({pending:true});
       const grant=await unseal(row);
-      if(grant.until<=now())throw routeError("expired",401);
+      if(grant.until<=now()||grant.team!==expectedTeam)throw routeError("expired",401);
       await table({owner:"eq."+ctx.owner,session:"eq."+ctx.session,kind:"in.(grant,approve)"},"DELETE");
       const pass=await issue(ctx,"grant",grant.until-now(),grant);
       return json({pass,until:grant.until,workspace:grant.workspace,userId:grant.userId});
@@ -185,7 +194,7 @@ export function slackConnection({env, transport=globalThis.fetch, now=Date.now})
       throw routeError("reconnect",401);
     }
     const grant=await unseal(row);
-    if(grant.until<=now()||grant.team!==team)throw routeError("reconnect",401);
+    if(grant.until<=now()||grant.team!==expectedTeam)throw routeError("reconnect",401);
     if(body.action==="status")return json({configured:true,connected:true,workspace:grant.workspace,userId:grant.userId,until:grant.until});
     if(body.action==="disconnect"){
       await table({owner:"eq."+ctx.owner,session:"eq."+ctx.session},"DELETE");

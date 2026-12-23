@@ -111,8 +111,7 @@ const outlookView=(()=>{
     for(const e of shown){
       const when=e.allDay?"All day · "+new Date(e.start.dateTime).toLocaleDateString():scheduleView.meetingTime(e.start.dateTime,e.end.dateTime);
       const row=resultsWorkspace.row(e.title,when,"Outlook Calendar");
-      const join=typeof safeCallLink==="function"?safeCallLink(e.joinUrl):"";
-      resultsWorkspace.action(row,join?"Join meeting":"Open Outlook Calendar",join||"https://outlook.live.com/calendar/");
+      if(!resultsWorkspace.joinCall(row,e.joinUrl,e.title))resultsWorkspace.action(row,"Open Outlook Calendar","https://outlook.live.com/calendar/");
       list.append(row);
     }
     root.append(list);
@@ -140,5 +139,5 @@ const outlookView=(()=>{
       el("outlookLink").removeAttribute("href");el("outlookItems").replaceChildren();el("outlookKeep").disabled=false;});
     el("outlookBrowse").onclick=()=>open(scheduleView.range("upcoming"));
   }
-  return {route,clear,init,open};
+  return {route,clear,init,open,currentQuery:()=>plan?{plan,selection,conflicts}:null};
 })();

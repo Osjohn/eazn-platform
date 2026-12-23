@@ -1,5 +1,12 @@
 # Changelog
 
+## Hosted release 148 source sync
+
+- Quick Actions and Chat, full-page views and settings tiles, language choices, refresh-safe navigation, calendar and email actions, private multi-recipient sends, and activity history.
+- Invite-only company onboarding, bulk invitations, role-scoped audit history and dedicated organization queue pages for Pending, Approved, Declined and All Statuses.
+- Google OAuth review gates and owner-controlled AI drafting with real-message AI processing still disabled.
+- Synced portable frontend, production function sources, and migrations with sandbox placeholders instead of live credentials or account records.
+
 ## Hosted release 98 source sync
 
 - Updated the signed-in workspace and sign-in page, including the right-side work tools, glass styling and adaptive oval notification tiles.

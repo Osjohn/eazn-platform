@@ -1,0 +1,6 @@
+.localePicker{display:flex!important;flex-direction:row!important;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);font-size:.86rem}
+.localePicker select{width:auto;min-width:114px;min-height:40px;font-size:.9rem}
+.gate>.localePicker{margin:0 0 10px}
+.localeSettings{padding:10px 0;border-top:1px solid var(--line)}
+.localeSettings p{font-size:.82rem;color:var(--muted);margin:5px 0}
+@media(max-width:480px){html:not([lang=en]) #workspaceModeSwitch button{font-size:.7rem;padding-inline:6px}}

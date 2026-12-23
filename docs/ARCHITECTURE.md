@@ -1,5 +1,9 @@
 # EazN architecture
 
+## Current hosted chat (release 149+)
+
+The hosted frontend inserts a pending user turn into Supabase. A database trigger dispatches the dedicated Edge Function through pg_net; a minute-level recovery job checks for eligible leases. The function calls Gemini directly, validates the structured answer and preference proposals, and saves through restricted RPCs using the matching lease. No new chats require n8n. The worker has no Gmail or calendar action tools. See [release 150](HOSTED-RELEASE-150.md) for configuration and safety boundaries. The sections below describe the historical n8n prototypes.
+
 ## 01 · Private editor development
 
 The n8n Chat Trigger forwards chatInput to the Gemini-backed AI Agent. Postgres Chat Memory uses the connected trigger's session ID and the private conversations table. A new session gets separate history. Twenty interactions is the context window, not a deletion policy. This workflow has no verified app identity. Keep it private.

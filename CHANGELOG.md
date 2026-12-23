@@ -1,5 +1,11 @@
 # Changelog
 
+## Hosted releases 149–150 source sync
+
+- Replaced n8n-dependent authenticated chat with a dedicated Supabase Edge Function calling Gemini directly; bounded thread context, token-authenticated worker, leases, retries and scheduled recovery.
+- Improved chat response guidance and built-in Gmail/Outlook reply suggestions for multi-part requests, proposed meeting changes, deadlines, complaints and acknowledgements.
+- Kept real-email Gemini processing disabled and Google OAuth scopes unchanged; updated privacy disclosures and added synthetic regression tests.
+
 ## Hosted release 148 source sync
 
 - Quick Actions and Chat, full-page views and settings tiles, language choices, refresh-safe navigation, calendar and email actions, private multi-recipient sends, and activity history.

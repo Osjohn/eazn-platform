@@ -22,9 +22,9 @@
   function cleanPhrase(value) {
     let phrase=String(value||"").trim()
       .replace(/^(?:(?:of|the|my|our|your|this|these|a|an|new|attached)\s+)+/i,"")
-      .split(/\s+(?:and|but|because|which|that|is|are|was|were|has|have|needs?|requires?|you|I|we|yesterday|today|tomorrow|for (?:your |a )?(?:review|approval|checking)|by|before|please)\b/i)[0]
+      .split(/\s+(?:and|but|because|unless|if|which|that|is|are|was|were|has|have|needs?|requires?|you|I|we|yesterday|today|tomorrow|for (?:your |a )?(?:review|approval|checking)|by|before|please)\b/i)[0]
       .replace(/[,:;.!?]+$/,"").trim();
-    if(/^(?:once|when|whenever|whether|that|if|after|before|while|until)\b/i.test(phrase)||phrase.length>75||phrase.split(/\s+/).length>8||
+    if(/^(?:once|when|whenever|whether|what|which|who|where|why|how|that|if|after|before|while|until)\b/i.test(phrase)||phrase.length>75||phrase.split(/\s+/).length>8||
        !/^[\p{L}\p{M}\d][\p{L}\p{M}\d '’&/-]*$/u.test(phrase)||
        /^(?:it|this|that|these|those|them|you|me|your message|the details|information|something|anything|best|regards|thanks|thank you)$/i.test(phrase))return "";
     return phrase[0].toLocaleLowerCase()+phrase.slice(1);
@@ -75,13 +75,14 @@
     // Capture both question-mark sentences and common requests without a '?'.
     // Keep the sender's wording as an editing prompt rather than inventing an answer.
     const clauses=text.replace(/\b(?:Mr|Mrs|Ms|Dr|Prof)\./gi,m=>m.slice(0,-1))
-      .split(/(?<=[!?…]|\.(?!\.))\s+|\n+|;\s*|,\s*(?=(?:and )?(?:please|can you|could you|would you|let me know)\b)|\s+(?=and\s+(?:when|where|what|how|why|which|who|can you|could you|would you|please|confirm(?!\s+(?:once|after)\b))\b)/i);
+      .split(/(?<=[!?…]|\.(?!\.))\s+|\n+|;\s*|,\s*(?=(?:and )?(?:please|can you|could you|would you|let me know)\b)|\s+(?=and\s+(?:when|where|what|how|why|which|who|can you|could you|would you|please|confirm(?!\s+(?:once|after)\b)|(?:send|share|review|check|update|prepare|forward|submit|attach|provide)(?=\s+(?:the|a|an|your|our|my|this|these|those)))\b)/i);
     const pending=[];
     for(const raw of clauses){
-      const line=raw.trim().replace(/^\s*[-•]\s*/,"").replace(/^and\s+(?=(?:confirm|let me know)\b)/i,"");
-      const found=/^confirm\s+|(?:^|\b)(?:(?:please|kindly)\s+(?:let|send|share|confirm|check|review|approve|provide|submit|advise|tell|book|attach|include|explain|upload|sign|return|complete|pay|reschedule|reply|respond|update|forward|prepare|collect|gather)|(?:can|could|would|will) (?:you|we|i)\b|(?:let (?:me|us) know|tell me|i(?:'d|’d| would) like to know)\b|(?:when|where|what|how|why|which|who)\s+(?:can|could|will|would|should|is|are|do|does|did|have|has|time|much|many)\b)/i.exec(line);
+      const line=raw.trim().replace(/^\s*[-•]\s*/,"").replace(/^and\s+(?=(?:confirm|let me know|please|can you|could you|would you)\b)/i,"").replace(/^and\s+(?=(?:send|share|review|check|update|prepare|forward|submit|attach|provide)\b)/i,"Please ");
+      const found=/^confirm\s+|(?:^|\b)(?:(?:please|kindly)\s+(?:let|send|share|confirm|check|review|approve|provide|submit|advise|tell|book|attach|include|explain|upload|sign|return|complete|pay|reschedule|reply|respond|update|forward|prepare|collect|gather|acknowledge|cancel|move|arrange|clarify|investigate|correct)|(?:can|could|would|will) (?:you|we|i)\b|(?:let (?:me|us) know|tell me|i(?:'d|’d| would) like to know)\b|(?:when|where|what|how|why|which|who)\s+(?:can|could|will|would|should|is|are|do|does|did|have|has|time|much|many)\b)/i.exec(line);
       if(!found&&!line.includes("?"))continue;
-      const ask=line.slice(found?.index??0).trim().replace(/\s+/g," ");
+      const ask=line.slice(found?.index??0).trim().replace(/\s+/g," ")
+        .replace(/^would you mind\s+(sending|sharing|reviewing|checking|updating|preparing|forwarding|submitting|attaching|providing)\b/i,(_,v)=>"Could you "+({sending:"send",sharing:"share",reviewing:"review",checking:"check",updating:"update",preparing:"prepare",forwarding:"forward",submitting:"submit",attaching:"attach",providing:"provide"}[v.toLowerCase()]));
       if(!ask||/^let (?:me|us) know[.?!… ]*$/i.test(ask)&&pending.length)continue;
       if(!pending.includes(ask))pending.push(ask);
     }
@@ -124,6 +125,41 @@
     for(const ask of asks){
       let matched=false;
       const add=(pattern,step)=>{if(pattern.test(ask)){steps.add(step);matched=true;}};
+      // Never treat the sender's proposed meeting time or requested completion as a confirmed fact.
+      if(/\b(?:reschedule|move|push back|bring forward|change the (?:time|date))\b/i.test(ask)&&/\b(?:meeting|call|appointment|session|interview)\b/i.test(ask)){
+        const proposed=ask.match(/\b(?:to|on)\s+((?:next\s+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|tomorrow|today)(?:\s+at\s+\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)?)?)(?=[\s.,!?;]|$)/i)?.[1];
+        steps.add(proposed?"I’ll check whether "+proposed+" works for rescheduling and confirm before we change the meeting.":"I’ll check my calendar and confirm a suitable new time before we reschedule.");
+        continue;
+      }
+      if(/\bcancel\b/i.test(ask)&&/\b(?:meeting|call|appointment|session|interview)\b/i.test(ask)){
+        steps.add("Thanks for the heads-up. I’ll check the meeting details and confirm the cancellation before making any changes.");
+        continue;
+      }
+      if(/\b(?:confirm|acknowledge)\s+(?:that you (?:have )?received (?:this |the )?(?:email|message)|receipt of (?:this |the )?(?:email|message)|receipt[.!? ]*$)/i.test(ask)){
+        steps.add("Thanks for your message. I’ve received it.");
+        continue;
+      }
+      if(/\b(?:confirm|check|verify|advise|let (?:me|us) know)\b/i.test(ask)&&/\b(?:whether|if)\b.{0,80}\b(?:complete|completed|finished|ready|done|received|submitted)\b/i.test(ask)){
+        steps.add("I’ll verify the current status before confirming whether everything is ready.");
+        matched=true;
+      }
+      const timed=ask.match(/^(?:(?:please|kindly)\s+|(?:can|could|would) you\s+(?:please\s+)?)(send|share|forward|review|check|update|prepare|submit|provide|complete)\s+([^!?;,\n]{1,90}?)\s+((?:by|before)\s+(?:(?:next\s+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)|tomorrow|today|end of day)(?:\s+at\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?)?)(?=[.!?,;\s]|$)/i);
+      if(timed&&!/\b(?:if|unless|approval|permission|authoriz|confidential|sensitive|password|passcode|secret|bank|salary|payroll|legal|refund|payment|invoice|medical|customer data)\b/i.test(ask)){
+        const item=cleanPhrase(timed[2]);
+        if(item&&/\b(?:documents?|files?|reports?|decks?|presentations?|slides?|briefs?|meeting notes?|agendas?|summaries|summary|checklists?|spreadsheets?|drafts?|forms?|templates?|plans?|proposals?)\b/i.test(item)){
+          const verb=/^(?:send|share|forward|provide)$/i.test(timed[1])?"share":timed[1].toLowerCase();
+          steps.add("I’ll check whether I can "+verb+" the "+item+" "+timed[3]+" and confirm the timing.");
+          continue;
+        }
+      }
+      if(/\b(?:deadline|due date|by (?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|tomorrow|today|end of day)|before (?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|tomorrow|today))\b/i.test(ask)){
+        steps.add("I’ll check whether the requested deadline is achievable and confirm the timing.");
+      }
+      if(/\b(?:password|passcode|otp|verification code|secret key|api key|login credentials)\b/i.test(ask)){
+        steps.add("I’ll look into the access issue, but I can’t share passwords or verification codes by email.");
+        continue;
+      }
+
       if(uploadingInvoice&&/^\s*(?:please\s+|and\s+)?(?:confirm|let (?:me|us) know)\b.{0,30}\b(?:once|after|when)\b.{0,32}\buploaded[.?! ]*$/i.test(ask))continue;
       if(uploadingInvoice&&/\b(?:upload|submit)\b.{0,100}\binvoice\b/i.test(ask)){
         const name=ask.match(/\b(?:signed )?invoice\s+for\s+((?:the\s+)?[\p{L}\p{M}\d][\p{L}\p{M}\d'’ -]{0,65}?)(?=\s+(?:and\b|once\b|when\b|by\b|before\b|to\b)|[.?!,;]|$)/iu)?.[1]?.trim();
@@ -154,7 +190,7 @@
       if(!matched)add(/\b(?:attach|upload|signed copy|document|file|paperwork)\b/i,"I’ll check the document and follow up with the correct version.");
       add(/\b(?:lead time|turnaround|how long.{0,25}processing)\b/i,"I’ll check the expected turnaround and confirm it once I have the details.");
       add(/\b(?:delivery|shipping) (?:address|location)\b/i,"I’ll verify the delivery address before confirming it.");
-      add(/\b(?:delivery|shipping|estimated arrival) (?:date|time|window)|\bwhen\b.{0,35}\b(?:arrive|ship|deliver)/i,"I’ll check the delivery timing and let you know what I can confirm.");
+      add(/\b(?:delivery|shipping|estimated arrival) (?:date|time|timing|window)|\bwhen\b.{0,35}\b(?:arrive|ship|deliver)/i,"I’ll check the delivery timing and let you know what I can confirm.");
       add(/\b(?:set[ -]?up|installation|configuration)\b.{0,28}\b(?:includ|cover|cost)|\b(?:includ|cover)\w*\b.{0,28}\b(?:set[ -]?up|installation|configuration)\b/i,"I’ll also confirm whether setup is included.");
       add(/\b(?:price|pricing|quote|quotation|fees?|cost)\b/i,"I’ll check the pricing and get back to you with the confirmed figures.");
       add(/\b(?:availability|(?:free|available) times?|time slots?|when are you (?:free|available)|what days? work|what time|can we meet|schedule (?:a|the|our) meeting)\b/i,"I’ll check my calendar and send you a couple of options.");
@@ -164,7 +200,12 @@
       add(/\b(?:permission|access|log ?in|sign ?in|account)\b/i,"I’ll look into the access issue and let you know what I find.");
       add(/\b(?:approve|sign off|sign-off)\b/i,"I’ll review the details before making a decision and get back to you.");
       add(/\b(?:payment|balance|billing)\b/i,"I’ll check the payment details before confirming anything.");
-      if(!matched)steps.add("I’ll look into what you’ve asked and get back to you when I can give you a clear answer.");
+      if(!matched){
+        const subject=topicOf(ask);
+        steps.add(subject&&!/\b(?:if|unless|approval|permission|authoriz)\b/i.test(ask)&&!/\b(?:password|secret|credential|bank|personal|confidential|sensitive|salary|medical|approval|permission)\b/i.test(subject)
+          ?"I’ll check the details of the "+subject+" and follow up with a clear answer."
+          :"I’ll look into what you’ve asked and get back to you when I can give you a clear answer.");
+      }
     }
     return Array.from(steps);
   }
@@ -206,9 +247,10 @@
       const next=hasOrder?(remedy?"I’ll check the available replacement or refund options and get back to you.":"I’ll review the details and check what we can do to resolve this."):
         "Could you share your order number so I can "+(remedy?"check the available replacement or refund options?":"review the details and see what we can do to resolve this?");
       const damagedPhoto=damaged&&/\b(?:photos?|pictures?|images?)\b/i.test(current);
+      const photoProvided=/\b(?:i(?:['’]ve| have)|we(?:['’]ve| have))\s+(?:already\s+)?(?:attached|included|sent|uploaded)\b.{0,65}\b(?:photos?|pictures?|images?)\b|\b(?:photos?|pictures?|images?)\b.{0,30}\b(?:are attached|attached below|already sent)\b/i.test(current);
       const returnAsk=/\breturns?\b/i.test(current);
       const resolved=returnAsk?next.replace("replacement or refund","return and refund"):next;
-      const extra=damagedPhoto?" Could you also send a photo of the damage?":"";
+      const extra=damagedPhoto?(photoProvided?" Thank you for sending the photos.":" Could you also send a photo of the damage?"):"";
       return build("Customer complaint",[apology+" "+resolved+extra],ask=>{
         const remaining=ask.replace(/\b(?:can|could|would|will) (?:you|i|we)\b/gi,"");
         if(/\b(?:address|delivery|date|cost|setup|time|when|where|how (?:much|long)|tracking|status)\b/i.test(remaining))return false;
@@ -226,6 +268,13 @@
       return build(asks.length?"Question or request detected":null,paragraphs,meetAgain);
     }
     if(!asks.length&&!optional)return null;
+    if(!asks.length&&/\b(?:thank you|thanks)\b.{0,70}\b(?:your help|your support|your time|your assistance|helping|quick response|prompt response)\b/i.test(current))
+      return build(null,["You’re very welcome. I’m glad I could help."]);
+    if(/\b(?:sorry|apolog(?:ize|ise|y))\b.{0,65}\b(?:delay|late reply|late response|taking so long)\b/i.test(current))
+      return build(asks.length?"Follow-up":null,["Thanks for getting back to me. I appreciate the update."]);
+    if(/\b(?:congratulations|congrats|well done)\b/i.test(current)&&!asks.length)
+      return build(null,["Thank you so much for your kind words. I really appreciate them."]);
+
     if(/\b(?:price|pricing|quotation|quote|cost)\b/i.test(current))
       return build(asks.length?"Pricing inquiry":null,["Thanks for asking about pricing."]);
     if(/\b(?:availability|time slot|schedule (?:a|the|our)|arrange (?:a|the) meeting)\b/i.test(current))
@@ -237,7 +286,7 @@
       return build(asks.length?"Review requested":null,["Thanks for reaching out about"+subject+". I’ll review it and get back to you with an update."],
         ask=>/^(?:please\s+|(?:can|could|would) you\s+)review (?:it|(?:the |this )?(?:purchase|procurement) order(?: for (?:the )?office laptops?)?)[?.! ]*$/i.test(ask));
     }
-    if(asks.length)return build(review?"Review requested":"Question or request detected",topic&&!asks.some(ask=>routineReply(ask,current))&&!/\b(?:upload|submit)\b.{0,100}\binvoice\b/i.test(current)?["Thanks for reaching out about the "+topic+"."]:[]);
+    if(asks.length)return build(review?"Review requested":"Question or request detected",topic&&!asks.some(ask=>routineReply(ask,current))&&!/\b(?:upload|submit)\b.{0,100}\binvoice\b|\b(?:confirm|acknowledge)\s+(?:receipt|that you (?:have )?received)\b|\b(?:by|before)\s+(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|tomorrow|today)\b/i.test(current)?["Thanks for reaching out about the "+topic+"."]:[]);
     const shared=cleanPhrase(current.match(/\b(?:sharing|sending|forwarding|i(?:’m|'m| am) (?:sending|sharing)|here(?:’s|'s| is)) (?:you )?([^.!?,;\n]{2,70})/iu)?.[1]);
     return build(null,shared?["Thanks for sharing the "+shared+"."]:[casual?"Good to hear from you. Thanks for sending this over.":"Thanks for getting in touch. I appreciate the update."]);
   }

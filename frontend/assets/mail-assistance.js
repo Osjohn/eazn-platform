@@ -292,7 +292,7 @@ const mailAssistance = (() => {
   function recipientLabel(value) {
     return headerName(value)||address(value)||"the sender";
   }
-  function decorate(item, message) {
+  function decorate(item, message, {reader=false}={}) {
     if(typeof bookingHandoff==="undefined")return replyActions(item,message);
     const actions=document.createElement("div");
     const redraw=()=>{
@@ -305,8 +305,8 @@ const mailAssistance = (() => {
         if(message.replyState)replyActions(actions,message);
         return;
       }
-      bookingHandoff.decorate(actions,message);
-      replyActions(actions,message);
+      if(reader){replyActions(actions,message);bookingHandoff.decorate(actions,message,{showAll:true});}
+      else {bookingHandoff.decorate(actions,message);replyActions(actions,message);}
     };
     item.append(actions);
     if(!bookingHandoff.handled(message))bookingHandoff.onHandled(message,redraw);
@@ -462,6 +462,13 @@ const mailAssistance = (() => {
       finally{if(current())button.disabled=false;}
     };
   }
-  return {classify,queueIntent,replyNextSteps,hasUnanswered,requestsAction,decorate,duePanel,awaitingPanel,geminiReview};
+  function outlookDraft(message){
+    const recipient=replyRecipient(message),title=String(message.title||"");
+    const subject=/^re:/i.test(title)?title:"Re: "+title;
+    if(!recipient||!title||subject.length>160)return null;
+    const suggestion=makeDraft(message,{optional:true});
+    return {provider:"office",to:recipient,subject,body:suggestion?.body||""};
+  }
+  return {classify,queueIntent,replyNextSteps,hasUnanswered,requestsAction,decorate,duePanel,awaitingPanel,geminiReview,outlookDraft};
 
 })();

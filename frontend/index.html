@@ -14,17 +14,36 @@
     try {document.documentElement.classList.toggle("dark",localStorage.getItem("eazn-theme")==="dark")} catch {}
   </script>
   <link rel="stylesheet" href="./assets/schedule.css?v=27">
-  <link rel="stylesheet" href="./assets/profile-workspace.css?v=35">
-  <link rel="stylesheet" href="./assets/results-workspace.css?v=36">
+  <link rel="stylesheet" href="./assets/activity-history.css?v=144">
+  <link rel="stylesheet" href="./assets/profile-workspace.css?v=146">
+  <link rel="stylesheet" href="./assets/workspace-access.css?v=131">
+  <link rel="stylesheet" href="./assets/results-workspace.css?v=109">
   <link rel="stylesheet" href="./assets/notifications.css?v=50">
   <link rel="stylesheet" href="./assets/interface.css?v=3">
   <link rel="stylesheet" href="./assets/productivity.css?v=1">
   <link rel="stylesheet" href="./assets/work-queue.css?v=6">
-  <link rel="stylesheet" href="./assets/approvals.css?v=4">
+  <link rel="stylesheet" href="./assets/approvals.css?v=148">
   <link rel="stylesheet" href="./assets/daily-briefing.css?v=2">
   <link rel="stylesheet" href="./assets/workspace-refresh.css?v=8">
   <link rel="stylesheet" href="./assets/liquid-glass.css?v=2">
+  <link rel="stylesheet" href="./assets/workspace-modes.css?v=143">
   <link rel="icon" href="./assets/mark.svg">
+  <link rel="stylesheet" href="./assets/locale.css?v=119">
+  <link rel="stylesheet" href="./assets/calendar-preview-layout.css?v=132">
+  <link rel="stylesheet" href="./assets/mail-reading-layout.css?v=132">
+  <link rel="stylesheet" href="./assets/quick-action-pages.css?v=133">
+  <link rel="stylesheet" href="./assets/quick-email-reader.css?v=145">
+  <script src="./assets/locale.js?v=146"></script>
+  <script src="./assets/localized-commands.js?v=119"></script>
+  <style>
+    #threads .chatRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px}
+    #threads .chatRow[hidden]{display:none}
+    #threads .chatOpen{min-width:0}
+    #threads .chatOpen span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #threads .chatRemove{width:44px;min-height:44px;padding:0;justify-content:center;color:var(--muted);background:transparent}
+    #threads .chatRemove:hover,#threads .chatRemove:focus-visible{color:var(--danger,#b42318);background:var(--ui-subtle,transparent)}
+    #threads .chatRemove svg{width:16px;height:16px}
+  </style>
   <body class="glass-ui">
   <section id="login">
    <div class="scene">
@@ -49,13 +68,14 @@
    <div class="access">
     <button class="icon theme" aria-label="Switch theme"></button>
     <div class="gate">
+     <label class="localePicker"><span>Language</span><select data-language-select aria-label="Language"><option value="en">English</option><option value="fr">Français</option><option value="es">Español</option></select></label>
      <div class="authEyebrow">YOUR EAZN ACCOUNT</div><h2 id="authTitle">Welcome back</h2>
      <p id="authHint">Sign in to review email, check your calendar, and plan what’s next.</p>
      <form id="auth" autocomplete="off">
       <label>Email address<div class="field"><i data-lucide="mail"></i><input type="email" id="email" required autocomplete="off" placeholder="you@example.com"></div></label>
       <label>Password<div class="field"><i data-lucide="lock-keyhole"></i><input id="pass" type="password" required autocomplete="off" minlength="8" placeholder="Enter your password"><button type="button" class="icon" aria-label="Show password" id="reveal"><i data-lucide="eye"></i></button></div></label>
       <div id="accessOptions">
-       <label><input type="checkbox" id="rememberDevice">Stay signed in</label>
+       <label hidden><input type="checkbox" id="rememberDevice">Stay signed in</label>
        <button id="forgot" type="button">Forgot password?</button>
       </div>
       <button class="primary" id="enter">Sign in</button>
@@ -73,27 +93,37 @@
      <button id="backLogin" type="button" hidden>Back to sign in</button>
      <div class="switch" id="switchRow"><span id="switchHint">New to EazN?</span> <button id="mode">Create an account</button></div>
     </div>
-    <div class="accessFooter"><div class="security"><i data-lucide="shield-check"></i><span id="deviceHint">You’ll need to sign in again after refreshing</span></div>
+    <div class="accessFooter"><div class="security"><i data-lucide="shield-check"></i><span id="deviceHint">You stay signed in while this tab is open</span></div>
     <a href="./privacy.html">Privacy policy</a></div>
    </div>
   </section>
+  <dialog id="inviteEntryGate" aria-labelledby="inviteEntryTitle">
+    <h2 id="inviteEntryTitle">Your EazN invitations</h2>
+    <p id="inviteEntryEmail"></p>
+    <p>Accept an invitation to enter EazN through that company’s workspace.</p>
+    <p id="inviteEntryStatus" role="status"></p>
+    <ul id="inviteEntryList"></ul>
+    <div class="row"><button type="button" id="inviteEntryRefresh">Refresh invitations</button>
+      <button type="button" id="inviteEntryExit">Sign out</button></div>
+  </dialog>
   <main id="desk" hidden>
    <button id="shade" aria-label="Close sidebar" tabindex="-1" hidden></button>
    <button id="toolsShade" type="button" aria-label="Close work tools" tabindex="-1" hidden></button>
    <aside id="rail">
     <div class="row"><div class="brand"><img src="assets/mark.svg" alt="">EazN</div><button class="icon" id="collapse" aria-label="Hide sidebar"><i data-lucide="panel-left"></i></button></div>
-    <nav class="workspaceNav" aria-label="Workspace">
+    <nav data-i18n-static class="workspaceNav" aria-label="Workspace">
      <button type="button" id="fresh"><i data-lucide="square-pen"></i>New chat</button>
      <button type="button" id="filesOpen"><i data-lucide="folder"></i>Files</button>
+     <button type="button" id="activityHistoryOpen"><i data-lucide="history"></i>Activity history</button>
     </nav>
-    <div class="field"><i data-lucide="search"></i><input id="search" type="search" placeholder="Search chats" aria-label="Search recent chats"></div>
-    <small>Recent chats</small>
+    <div class="field"><i data-lucide="search"></i><input data-i18n-static id="search" type="search" placeholder="Search chats" aria-label="Search recent chats"></div>
+    <small data-i18n-static>Recent chats</small>
     <nav id="threads" aria-label="Recent chats"></nav>
-    <button id="workspaceSettings" type="button" class="prefs account"><span class="avatar" aria-hidden="true"></span><span>Settings</span><i data-lucide="settings-2" aria-hidden="true"></i></button>
+    <button data-i18n-static id="workspaceSettings" type="button" class="prefs account"><span class="avatar" aria-hidden="true"></span><span>Settings</span><i data-lucide="settings-2" aria-hidden="true"></i></button>
    </aside>
    <section id="space">
     <header class="row"><div class="row"><button id="expand" class="icon" aria-label="Show sidebar"><i data-lucide="panel-left"></i></button><b id="caption">New chat</b></div>
-    <div class="row headerTools"><button class="icon" id="mobileFresh" aria-label="New chat"><i data-lucide="square-pen"></i></button><button class="theme icon" aria-label="Switch theme"></button><button id="toolsOpen" type="button" aria-label="Open work tools" aria-controls="workTools" aria-expanded="false"><i data-lucide="panel-right"></i><span>Tools</span></button></div></header>
+    <div class="row headerTools"><div data-i18n-static id="workspaceModeSwitch" role="group" aria-label="Workspace mode"><button id="switchQuick" type="button" aria-pressed="false">Quick Actions</button><button id="switchChat" type="button" aria-pressed="true">Chat</button></div><button class="icon" id="mobileFresh" aria-label="New chat"><i data-lucide="square-pen"></i></button><button class="theme icon" aria-label="Switch theme"></button><button data-i18n-static id="toolsOpen" type="button" aria-label="Open work tools" aria-controls="workTools" aria-expanded="false"><i data-lucide="panel-right"></i><span>Tools</span></button></div></header>
     <div id="feed" aria-live="polite"></div>
     <div id="start" class="welcomePanel todayLanding">
      <div class="todayHero">
@@ -112,13 +142,14 @@
      </nav>
     </div>
     <div class="compose">
-     <form id="send"><textarea maxlength="4000" id="message" aria-label="Message EazN" rows="1" placeholder="Try “Show my latest 5 emails” or paste meeting notes…" required></textarea>
-      <div class="row"><div class="composeTools"><button type="button" class="prefs memory"><i data-lucide="brain"></i>Memory</button>
-       <button type="button" id="openWebLookup" class="memory" aria-label="Check the web"><i data-lucide="search"></i>Check web</button></div>
-      <button id="queue" aria-label="Send message"><i data-lucide="arrow-up"></i></button></div></form>
+     <form id="send"><textarea data-i18n-static maxlength="4000" id="message" aria-label="Message EazN" aria-describedby="webSearchHint" rows="1" placeholder="Try “Show my latest 5 emails” or paste meeting notes…" required></textarea>
+      <div class="row"><div class="composeTools"><button data-i18n-static type="button" class="prefs memory"><i data-lucide="brain"></i>Memory</button>
+       <button type="button" id="openWebLookup" class="memory" hidden aria-label="Check the web"><i data-lucide="search"></i>Check web</button></div>
+      <button data-i18n-static id="queue" aria-label="Send message"><i data-lucide="arrow-up"></i></button></div></form>
+     <small id="webSearchHint">Public questions about current information may use Tavily. Keep private details out of web queries.</small>
      <button type="button" id="workQueueShortcut"><i data-lucide="list-checks"></i>Work Queue</button>
      <button type="button" id="briefingShortcut"><i data-lucide="calendar-days"></i>Daily Briefing</button>
-     <details class="shortcuts" aria-label="Suggested tasks"><summary>Suggested prompts</summary>
+     <details data-i18n-static class="shortcuts" aria-label="Suggested tasks"><summary>Suggested prompts</summary>
        <div class="shortcutHeading"><h2>Get started</h2><div class="modes" role="group" aria-label="Prompt categories">
          <button id="personal" aria-pressed="true">Inbox &amp; calendar</button>
          <button id="team" aria-pressed="false">Writing &amp; planning</button>
@@ -128,7 +159,7 @@
     </div>
     <footer>EazN can make mistakes. Check important details. <button id="privacy">How your data is used</button> · <a href="./privacy.html">Privacy policy</a></footer>
    </section>
-   <aside id="workTools" aria-label="Work tools">
+   <aside id="workTools" data-i18n-static aria-label="Work tools">
     <div class="workToolsHead"><h2>Work tools</h2><button id="toolsClose" type="button" class="icon" aria-label="Close work tools"><i data-lucide="x"></i></button></div>
     <nav class="workToolsNav" aria-label="Work shortcuts">
      <button type="button" id="briefingOpen"><i data-lucide="calendar-days"></i>Daily Briefing</button>
@@ -144,16 +175,69 @@
     </div>
     </section>
    </aside>
+   <section id="quickWorkspace" aria-labelledby="quickHeading" hidden>
+    <header class="qaTop">
+     <button type="button" id="quickBrand" class="qaWordmark" aria-label="EazN action center"><img src="assets/mark.svg" alt="">EazN</button>
+     <span class="qaMode"><i></i><span data-i18n-static>QUICK ACTIONS</span></span>
+     <div class="qaTopTools"><button type="button" id="quickTheme">Light mode</button><button type="button" id="quickToChat" data-i18n-static>Chat</button></div>
+    </header>
+    <div class="qaShell">
+     <nav class="qaRail" aria-label="Workspace">
+      <span class="quickKicker" data-i18n-static>WORKSPACE</span>
+      <button type="button" class="qaNav qaCurrent" aria-current="page" data-quick-open="home" data-i18n-static>Action center</button>
+      <button type="button" class="qaNav" data-quick-open="brief" data-i18n-static>Daily Briefing</button>
+      <button type="button" class="qaNav" data-quick-open="queue" data-i18n-static>Work Queue</button>
+      <button type="button" class="qaNav" data-quick-open="approvals" data-i18n-static>Approvals</button>
+      <button type="button" id="quickActivityHistoryOpen" class="qaNav" data-i18n-static>Activity history</button>
+      <button type="button" id="quickProfile" class="qaProfile"><span class="qaAvatar avatar" id="quickAvatar" aria-hidden="true">E</span><span><strong data-i18n-static>Your workspace</strong><small data-i18n-static>Settings</small></span></button>
+     </nav>
+     <div class="qaMain">
+      <section class="quickHero">
+       <div data-i18n-static><p class="quickKicker">ACTION CENTER</p><h1 id="quickHeading" tabindex="-1">Get it done.<br><em>Without typing.</em></h1>
+        <p>Pick a tile to get started. Choose from the options, review what will happen, and confirm only when you’re ready.</p></div>
+       <div class="qaSnapshot"><div class="qaSnapshotTop"><span data-i18n-static>TODAY AT A GLANCE</span><i></i></div>
+        <strong data-i18n-static>Next on your calendar</strong><p><span id="quickNextMeeting">Checking connected calendars…</span><b id="quickNextTime"></b></p>
+        <div class="qaSnapshotEnd"><span id="quickUnread">Gmail unread today: —</span><span id="quickPending">Approvals: —</span></div></div>
+      </section>
+      <section aria-labelledby="quickActionsHeading"><div class="qaSectionHead" data-i18n-static><div><p class="quickKicker">QUICK ACTIONS</p><h2 id="quickActionsHeading">What would you like to do?</h2></div><span>Pick a tile to begin</span></div>
+       <div id="quickTiles"></div></section>
+      <footer class="qaFooter"><a href="./privacy.html" data-i18n-static>Privacy policy</a></footer>
+     </div>
+    </div>
+   </section>
+   <section id="activityHistory" aria-labelledby="activityHistoryHeading" hidden>
+    <div class="activityPage">
+      <div class="activityPageHeader" data-i18n-static>
+        <button type="button" id="activityHistoryBack">Back to workspace</button>
+        <button type="button" id="activityHistoryRefresh">Refresh</button>
+      </div>
+      <h1 id="activityHistoryHeading" tabindex="-1" data-i18n-static>Activity history</h1>
+      <p data-i18n-static>Review emails and meetings you confirmed in EazN. Only you can see this history.</p>
+      <div class="activityRecovery" id="activityRecovery" hidden>
+        <button type="button" id="activityRecover" data-i18n-static>Recover older Gmail details</button>
+        <small data-i18n-static>With your connected Gmail account, EazN can restore subjects and recipients only for old actions with an exact saved sent-message reference.</small>
+        <p id="activityRecoveryStatus" role="status"></p>
+      </div>
+      <p id="activityHistoryStatus" role="status"></p>
+      <ol id="activityHistoryList" aria-label="Recent actions"></ol>
+    </div>
+   </section>
   </main>
+  <dialog id="quickPicker" class="qaFlow" aria-labelledby="quickPickerTitle">
+    <div class="row"><div><span class="quickKicker" id="quickPickerStep">QUICK ACTIONS</span><h2 id="quickPickerTitle"></h2></div><button data-i18n-static type="button" id="quickPickerClose">Back to Action Center</button></div>
+    <p id="quickPickerHint"></p><form id="quickPickerForm" autocomplete="off"><div id="quickPickerFields"></div>
+      <div id="quickPickerResults"></div><p id="quickPickerStatus" role="status"></p><div class="qaActions"><button type="button" id="quickBack" hidden>Back</button><button class="primary" id="quickContinue" type="submit">Continue</button></div>
+    </form>
+  </dialog>
   <dialog id="dailyBriefing" aria-labelledby="briefingTitle">
-    <div class="briefHeading"><div><span class="briefKicker">EAZN WORKSPACE</span><h2 id="briefingTitle">Daily Briefing</h2><p id="briefingDate"></p></div>
-     <div class="row"><button type="button" id="briefingRefresh">Refresh</button><button type="button" id="briefingClose" aria-label="Close Daily Briefing">×</button></div>
+    <div class="briefHeading"><div><span class="briefKicker">EAZN WORKSPACE</span><h2 data-i18n-static id="briefingTitle">Daily Briefing</h2><p id="briefingDate"></p></div>
+     <div class="row"><button type="button" id="briefingRefresh">Refresh</button><button type="button" id="briefingClose" aria-label="Close Daily Briefing" class="qaPageBack"><span class="qaCloseIcon">×</span><span class="qaBackLabel" data-i18n-static>Back to Action Center</span></button></div>
     </div>
     <p id="briefingChecked" role="status"></p>
     <div class="briefCards"><section id="briefApprovals"></section><section id="briefGmail"></section><section id="briefGoogle"></section><section id="briefOutlook"></section></div>
   </dialog>
   <dialog id="taskQueue" aria-labelledby="taskQueueTitle">
-    <div class="row taskQueueHeader"><div><span class="taskKicker">EAZN WORKSPACE</span><h2 id="taskQueueTitle">Work Queue</h2></div><button id="taskQueueClose" type="button" aria-label="Close Work Queue">×</button></div>
+    <div class="row taskQueueHeader"><div><span class="taskKicker">EAZN WORKSPACE</span><h2 data-i18n-static id="taskQueueTitle">Work Queue</h2></div><button id="taskQueueClose" type="button" aria-label="Close Work Queue" class="qaPageBack"><span class="qaCloseIcon">×</span><span class="qaBackLabel" data-i18n-static>Back to Action Center</span></button></div>
     <p>Your private tasks and suggested email actions. Nothing is added to your tasks or sent automatically.</p>
     <div class="taskQueueActions">
       <div role="group" aria-label="Work Queue views"><button id="tasksOpenTab" type="button" aria-pressed="true">Open</button> <button id="tasksDoneTab" type="button" aria-pressed="false">Done</button> <button id="tasksFilesTab" type="button" aria-pressed="false">Files</button></div>
@@ -196,45 +280,83 @@
     </form>
   </dialog>
   <dialog id="approvalPanel" aria-labelledby="approvalTitle">
-    <div class="approvalHead"><div><span class="taskKicker">EAZN WORKSPACE</span><h2 id="approvalTitle">Approvals</h2></div><button type="button" id="approvalClose" aria-label="Close Approvals">×</button></div>
-    <p>Submit an internal purchase request or review one assigned to you. Approval records a decision, not a payment.</p>
+    <div class="approvalHead"><div><span class="taskKicker">EAZN WORKSPACE</span><h2 data-i18n-static id="approvalTitle">Approvals</h2></div><button type="button" id="approvalClose" aria-label="Close Approvals" class="qaPageBack"><span class="qaCloseIcon">×</span><span class="qaBackLabel" data-i18n-static>Back to Action Center</span></button></div>
+    <p id="approvalIntro">Submit an internal purchase request or review one assigned to you. Approval records a decision, not a payment.</p>
     <div id="approvalOrgRow" hidden><label>Approval workspace <select id="approvalOrg"></select></label></div>
     <div class="approvalActions">
       <div class="approvalTabs" role="group" aria-label="Approvals views"><button id="approvalMine" type="button" aria-pressed="true">My requests</button><button id="approvalAssigned" type="button" aria-pressed="false">Assigned to me</button></div>
       <div><button id="approvalRefresh" type="button">Refresh</button> <button id="approvalAdd" type="button">New request</button> <button id="approvalMembersOpen" type="button">Organization settings</button></div>
     </div>
+    <div id="approvalQueueStatusTiles" class="approvalQueueStatusTiles" role="group" aria-label="Open organization requests by status" hidden>
+      <button id="approvalQueuePending" type="button"><span class="orgSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg></span><strong>Pending approval</strong><small>Requests waiting for a reviewer decision.</small></button>
+      <button id="approvalQueueApproved" type="button"><span class="orgSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span><strong>Approved</strong><small>Completed approvals visible to you.</small></button>
+      <button id="approvalQueueDeclined" type="button"><span class="orgSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></svg></span><strong>Declined</strong><small>Declined requests visible to you.</small></button>
+      <button id="approvalQueueAll" type="button"><span class="orgSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5zM5 9h14m-10 4h6m-6 3h6"/></svg></span><strong>All statuses</strong><small>View every request available to your reviewer role.</small></button>
+    </div>
     <details id="approvalCodeDetails" hidden><summary>Your reviewer code</summary><p>Give this code only to teammates you want to receive requests from. It isn’t a password and does not let anyone sign in as you.</p>
       <div class="approvalCodeRow"><input id="approvalCode" readonly aria-label="Your reviewer code"><button id="approvalCopy" type="button">Copy code</button></div><p id="approvalCodeStatus" role="status"></p>
     </details>
+    <section id="approvalQueuePage" aria-labelledby="approvalQueuePageTitle" hidden>
+      <div class="approvalHead"><button id="approvalQueuePageBack" type="button">Back to organization queue</button><button id="approvalQueuePageRefresh" type="button">Refresh</button></div>
+      <h3 id="approvalQueuePageTitle"></h3>
+      <p id="approvalQueuePageOrg"></p>
+    </section>
     <p id="approvalStatus" role="status"></p>
     <ul id="approvalItems" aria-label="Purchase requests"></ul>
     <div class="approvalPager"><button id="approvalBack" type="button" hidden>Previous</button><button id="approvalNext" type="button" hidden>Next</button></div>
   </dialog>
-  <dialog id="approvalMembersPanel" aria-labelledby="approvalMembersTitle">
-    <div class="approvalHead"><h2 id="approvalMembersTitle">Organization settings</h2><button type="button" id="approvalMembersClose">Close</button></div>
-    <section id="approvalCreateWorkspaceSection" hidden>
+  <dialog id="approvalMembersPanel" aria-labelledby="approvalMembersTitle" data-org-page="home">
+    <div class="approvalHead orgSettingsHead"><div><span class="taskKicker" data-i18n-static>APPROVALS</span><h2 id="approvalMembersTitle" tabindex="-1">Organization settings</h2></div><div class="orgSettingsNav"><button type="button" id="approvalOrgPageBack" hidden data-i18n-static>Back to Organization Settings</button><button type="button" id="approvalMembersClose" data-i18n-static>Back to Approvals</button></div></div>
+    <p id="approvalMembersStatus" role="status"></p>
+    <section id="approvalOrgHub" aria-label="Organization settings actions">
+      <p data-i18n-static>Manage your approval workspaces and team. Choose a tile to open its page.</p>
+      <h3 data-i18n-static>Your workspaces</h3><div class="orgSettingsTiles">
+        <button type="button" class="orgSettingsTile" id="orgTileCreate" hidden><span class="orgSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V5h18v16M3 11h18m-9 3v6m-3-3h6"/></svg></span><strong>Create workspace</strong><span>Set up a new approval workspace and become its admin.</span></button>
+        <button type="button" class="orgSettingsTile" id="orgTileInvitations"><span class="orgSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><strong>Your invitations</strong><span>Accept or decline invitations from other workspaces.</span></button></div>
+    </section>
+    <section id="approvalCreateWorkspaceSection" data-org-panel="create" hidden>
       <h3>Create an approval workspace</h3>
       <p>You’ll be its admin and a reviewer. This doesn’t add you to another organization.</p>
       <label>Workspace name <input id="approvalNewOrgName" maxlength="100" autocomplete="off"></label>
       <button id="approvalNewOrg" type="button">Create workspace</button>
     </section>
-    <section><h3>Your invitations</h3><ul id="approvalInviteList"></ul></section>
+    <section data-org-panel="invitations"><h3>Your invitations</h3><ul id="approvalInviteList"></ul></section>
     <section id="approvalAdminSettings" hidden>
-      <h3>Members</h3>
-      <label>Workspace to manage <select id="approvalAdminWorkspace"></select></label>
-      <ul id="approvalMemberList" aria-label="Workspace members"></ul>
-      <section aria-label="Approval history export">
+      <label class="orgWorkspaceSelector">Workspace to manage <select id="approvalAdminWorkspace"></select></label>
+      <section id="approvalOrgAdminTiles"><h3>Workspace administration</h3><div class="orgSettingsTiles">
+        <button type="button" class="orgSettingsTile" id="orgTileMembers"><span class="orgSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m0-15a3 3 0 0 1 0 6m2 3a5 5 0 0 1 4 5v1"/></svg></span><strong>Members</strong><span>View team members, roles and pending invitation delivery.</span></button>
+        <button type="button" class="orgSettingsTile" id="orgTileInvite"><span class="orgSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="7" r="3"/><path d="M2 20v-2a6 6 0 0 1 12 0v2m5-10v8m-4-4h8"/></svg></span><strong>Invite member</strong><span>Invite one teammate as a requester or reviewer.</span></button>
+        <button type="button" class="orgSettingsTile" id="orgTileBulk"><span class="orgSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="7" r="3"/><path d="M2 20v-2a6 6 0 0 1 12 0v2m2-12h6m-6 4h6m-6 4h6"/></svg></span><strong>Invite multiple members</strong><span>Review and invite up to 100 people in a batch.</span></button>
+        <button type="button" class="orgSettingsTile" id="orgTileHistory"><span class="orgSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg></span><strong>Workspace History</strong><span>Review onboarding, membership changes and timestamps.</span></button>
+        <button type="button" class="orgSettingsTile" id="orgTileExport"><span class="orgSettingsIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h5m-7 3v6m-3-3 3 3 3-3"/></svg></span><strong>Monthly approval history</strong><span>Export your workspace’s monthly approval history as CSV.</span></button></div></section>
+      <section data-org-panel="members"><h3>Members and pending invitations</h3><ul id="approvalMemberList" aria-label="Workspace members"></ul></section>
+      <details id="companyOnboardingAudit" class="onboardingAudit" data-org-panel="history">
+       <summary>Workspace History</summary><p>New workspace and employee onboarding activity for this workspace only. Times are shown in your local time zone.</p>
+       <p id="companyAuditStatus" role="status"></p><ol id="companyAuditList"></ol>
+       <button type="button" id="companyAuditMore" hidden>Load older events</button>
+      </details>
+      <section aria-label="Approval history export" data-org-panel="export">
         <h4>Monthly approval history</h4>
         <p>Dates use UTC. This includes the latest status and review for each request submitted that month. Older requests use their last update when the submission date is unavailable.</p>
         <label>Report month <input id="approvalHistoryMonth" type="month" placeholder="YYYY-MM" maxlength="7"></label>
         <button id="approvalHistoryDownload" type="button">Download approval CSV</button>
       </section>
-      <p>Invite a teammate by their EazN sign-in email. EazN attempts to email new invitations. Your teammate signs in with that address and accepts in Organization settings.</p>
+      <section data-org-panel="invite"><p>Invite a teammate by their EazN sign-in email. EazN attempts to email new invitations. Your teammate signs in with that verified address and accepts their invitation. New invitations from authorized company admins don’t need a separate EazN approval. Onboarding changes are visible to workspace admins and the EazN owner.</p>
       <label>Teammate’s email <input type="email" maxlength="254" id="approvalInviteEmail" autocomplete="off"></label>
       <label>Role <select id="approvalInviteRole"><option value="requester">Requester</option><option value="reviewer">Reviewer</option></select></label>
-      <button id="approvalInvite" type="button">Invite member</button>
+      <button id="approvalInvite" type="button">Invite member</button></section>
+      <details id="approvalBulkPane" data-org-panel="bulk">
+       <summary>Invite multiple members</summary>
+       <p>Paste up to 100 email addresses, one per line or separated by commas. Pick a role for this batch. Use a separate batch for a different role.</p>
+       <p>Every new invitation is saved and its email is queued after confirmation. Large batches are sent in stages. Reopen Organization settings to check each email’s status.</p>
+       <label>Employee emails <textarea id="approvalBulkEmails" rows="6" maxlength="30000" autocomplete="off" spellcheck="false" placeholder="employee1@example.com&#10;employee2@example.com"></textarea></label>
+       <label>Role for this batch <select id="approvalBulkRole"><option value="requester">Requester</option><option value="reviewer">Reviewer</option></select></label>
+       <button id="approvalBulkReview" type="button">Review invitations</button>
+       <p id="approvalBulkStatus" role="status"></p>
+       <div id="approvalBulkConfirmation" hidden><ol id="approvalBulkList" aria-label="Review employee emails"></ol>
+        <button id="approvalBulkConfirm" class="primary" type="button">Confirm invitations</button></div>
+      </details>
     </section>
-    <p id="approvalMembersStatus" role="status"></p>
   </dialog>
   <dialog id="approvalEditor" aria-labelledby="approvalEditorTitle">
     <h2 id="approvalEditorTitle">New purchase request</h2>
@@ -277,10 +399,12 @@
   </dialog>
   <dialog id="webLookupDialog" aria-labelledby="webLookupTitle">
     <div class="row"><h2 id="webLookupTitle">Check the web</h2><button type="button" id="closeWebLookup" aria-label="Close web lookup">×</button></div>
-    <p id="webLookupReason">EazN does not have live web results in chat yet. Check recent public sources in a separate tab.</p>
+    <p id="webLookupReason">Ask a public question and get an answer with links to its sources.</p>
     <label for="publicWebQuery">Public search query</label>
     <input id="publicWebQuery" maxlength="240" aria-describedby="publicWebHelp" autocomplete="off" spellcheck="false">
-    <p id="publicWebHelp">Review the query first. Only the text in this field goes to Google if you open it. Do not include personal or confidential details.</p>
+    <p id="publicWebHelp">Only this question goes to Tavily when you choose Search. Don’t enter personal or confidential details.</p>
+    <button id="searchPublicWeb" type="button" class="primary" disabled>Search</button>
+    <div id="publicWebAnswer" class="markdown" hidden></div>
     <a id="publicWebLink" class="primary" target="_blank" rel="noopener noreferrer" hidden>See Google results</a>
     <p id="publicWebStatus" role="status"></p>
   </dialog>
@@ -297,7 +421,7 @@
 </dialog>
 
   <dialog id="bookingHandoffDialog" aria-labelledby="bookingTitle">
-    <div class="noticeHead"><h2 id="bookingTitle">Review booking reply</h2><button type="button" id="bookingClose" aria-label="Close booking review">×</button></div>
+    <div class="noticeHead"><h2 id="bookingTitle">Review booking reply</h2><button type="button" id="bookingClose" aria-label="Close booking review" class="qaPageBack"><span class="qaCloseIcon">×</span><span class="qaBackLabel" data-i18n-static>Back to Action Center</span></button></div>
     <p id="bookingStatus" role="status"></p>
     <p id="bookingReply" class="mailReportBody" hidden></p>
     <div id="bookingChoices" class="noticeActions"></div>
@@ -309,9 +433,33 @@
    <div class="noticeActions"><button id="noticeRefresh" type="button">Check now</button><button id="noticeSeen" type="button">Mark notifications seen</button></div>
    <p id="noticeStatus" role="status"></p>
   </dialog>
-  <dialog id="settings" aria-labelledby="settingsHeading">
-   <div class="row"><h2 id="settingsHeading">Profile &amp; memory</h2><button class="close settingsBack" aria-label="Close settings, back to chat"><i data-lucide="arrow-left"></i><span>Back to chat</span></button></div>
-   <section class="settingsOverview" aria-labelledby="settingsProvidersHeading">
+  <dialog id="settings" aria-labelledby="settingsHeading" data-settings-page="home">
+   <div class="row"><div><p class="settingsEyebrow" data-i18n-static>YOUR WORKSPACE</p><h2 id="settingsHeading" tabindex="-1">Settings</h2></div><div class="settingsHeaderNav"><button type="button" id="settingsPageBack" class="settingsBack" hidden data-i18n-static>Back to Settings</button><button class="close settingsBack" aria-label="Close settings, back to workspace" data-i18n-static>Back to workspace</button></div></div>
+   <section id="settingsHub" aria-label="Settings options">
+     <p class="settingsIntro" data-i18n-static>Manage your account, connections and preferences. Select a tile to open its settings.</p>
+     <section id="settingsOwnerTiles" hidden aria-labelledby="settingsOwnerHeading">
+       <h3 id="settingsOwnerHeading" data-i18n-static>Platform administration · Owner only</h3>
+       <div class="settingsTiles">
+        <button type="button" class="settingsTile" data-settings-open="workspaceAccess"><span class="settingsTileIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c5-2 8-6 8-11V5l-8-3-8 3v6c0 5 3 9 8 11Z"/><path d="m9 12 2 2 4-4"/></svg></span><strong class="settingsTileTitle" data-i18n-static>Workspace access</strong><span data-i18n-static>Approve or revoke access and authorize company admins.</span></button>
+        <button type="button" class="settingsTile" data-settings-open="platformOnboardingAudit"><span class="settingsTileIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 2 2 3-4m-5 9 2 2 3-4m-5 9 2 2 3-4M11 5h10m-10 7h10m-10 7h10"/></svg></span><strong class="settingsTileTitle" data-i18n-static>Platform Audit</strong><span data-i18n-static>Review company onboarding and workspace activity.</span></button>
+        <button type="button" class="settingsTile" data-settings-open="emailAgentOwner"><span class="settingsTileIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4m0 10v4M3 12h4m10 0h4M5.6 5.6l2.8 2.8m7.2 7.2 2.8 2.8m0-12.8-2.8 2.8m-7.2 7.2-2.8 2.8"/></svg></span><strong class="settingsTileTitle" data-i18n-static>AI Email Agent</strong><span data-i18n-static>Manage the platform’s future AI drafting release.</span></button>
+       </div>
+     </section>
+     <section aria-labelledby="settingsPersonalHeading">
+       <h3 id="settingsPersonalHeading" data-i18n-static>Account and connected tools</h3><div class="settingsTiles">
+        <button type="button" class="settingsTile" data-settings-open="connections"><span class="settingsTileIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/></svg></span><strong class="settingsTileTitle" data-i18n-static>Manage Google connection and preview filters</strong><span data-i18n-static>Connect Google and manage Gmail and Calendar permissions.</span></button>
+        <button type="button" class="settingsTile" data-settings-open="settingsProviderPage"><span class="settingsTileIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/></svg></span><strong class="settingsTileTitle" data-i18n-static>Calendars and inbox</strong><span data-i18n-static>Open connected Gmail, Outlook, Zoom and Slack tools.</span></button>
+        <button type="button" class="settingsTile" data-settings-open="settingsProfilePage"><span class="settingsTileIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></span><strong class="settingsTileTitle" data-i18n-static>Your profile</strong><span data-i18n-static>View the signed-in account.</span></button>
+        <button type="button" class="settingsTile" data-settings-open="settingsDraftingPage"><span class="settingsTileIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><strong class="settingsTileTitle" data-i18n-static>Gmail drafting</strong><span data-i18n-static>Manage your personal drafting preference.</span></button>
+        <button type="button" class="settingsTile" data-settings-open="settingsNamePage"><span class="settingsTileIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L21 6a2 2 0 0 0-3-3L5 16l-1 4Z"/></svg></span><strong class="settingsTileTitle" data-i18n-static>Display name</strong><span data-i18n-static>Choose the name EazN uses when addressing you.</span></button>
+        <button type="button" class="settingsTile" data-settings-open="passwordSettings"><span class="settingsTileIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 1 1 8 0v4m-4 4v2"/></svg></span><strong class="settingsTileTitle" data-i18n-static>Change password</strong><span data-i18n-static>Update the password for your EazN account.</span></button>
+        <button type="button" class="settingsTile" data-settings-open="settingsLanguagePage"><span class="settingsTileIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 4 6 4 9s-1 6-4 9c-3-3-4-6-4-9s1-6 4-9Z"/></svg></span><strong class="settingsTileTitle" data-i18n-static>Language</strong><span data-i18n-static>Choose English, Français or Español.</span></button>
+        <button type="button" class="settingsTile" data-settings-open="settingsPreferencesPage"><span class="settingsTileIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg></span><strong class="settingsTileTitle" data-i18n-static>Saved preferences</strong><span data-i18n-static>Manage the information that guides your chats.</span></button>
+        <button type="button" class="settingsTile" data-settings-open="settingsSignoutPage"><span class="settingsTileIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg></span><strong class="settingsTileTitle" data-i18n-static>Sign out</strong><span data-i18n-static>End this session securely.</span></button>
+       </div>
+     </section>
+   </section>
+   <section class="settingsOverview settingsCard" id="settingsProviderPage" data-settings-panel aria-labelledby="settingsProvidersHeading">
     <h3 id="settingsProvidersHeading">Calendars and inbox</h3>
     <div class="settingsProviders">
      <button type="button" id="googleCalendarOverview"><i data-lucide="calendar-days"></i><strong>Google Calendar</strong><span>View schedule</span><small data-provider-status="google" data-state="unknown">Check connection</small></button>
@@ -322,17 +470,42 @@
     </div>
     <p class="providerScrollHint">Scroll sideways to see more connections.</p>
    </section>
-   <details id="connections">
-    <summary>Manage Google connection and preview filters</summary>
+   <details id="workspaceAccess" hidden inert data-settings-panel>
+    <summary>Workspace access <small>(owner only)</small></summary>
+    <p>Approve access yourself or let a company admin invite their own employees. An owner block overrides every workspace invitation.</p>
+    <form id="workspaceAccessForm">
+     <label>Email address <input id="workspaceAccessEmail" type="email" maxlength="254" required autocomplete="off"></label>
+     <label id="workspaceAccessType"><input id="workspaceAccessCompany" type="checkbox"> Allow this person to create company workspaces</label>
+     <button type="submit">Approve access</button>
+     <button type="button" id="workspaceBlockEmail">Block email</button>
+    </form>
+    <p id="workspaceAccessStatus" role="status"></p>
+    <ul id="workspaceAccessRows" aria-label="Approved email addresses"></ul>
+   </details>
+   <details id="platformOnboardingAudit" data-settings-panel class="onboardingAudit" hidden inert>
+    <summary>Platform Audit (owner only)</summary>
+    <p>Workspace creation and employee onboarding across EazN. This records new activity only and never includes email, chat, or approval contents. Times are shown in your local time zone.</p>
+    <p id="platformAuditStatus" role="status"></p><ol id="platformAuditList"></ol>
+    <button type="button" id="platformAuditMore" hidden>Load older events</button>
+   </details>
+   <details id="emailAgentOwner" hidden inert data-settings-panel>
+    <summary>AI Email Agent <small>(owner only)</small></summary>
+    <p>Control whether EazN's new AI drafting agent is enabled for future rollout. Only the platform owner can change this setting.</p>
+    <div class="row emailAgentSwitchRow"><strong>Enable AI Email Agent</strong><button type="button" id="emailAgentToggle" role="switch" aria-label="Enable AI Email Agent" aria-checked="false" disabled>Off</button></div>
+    <p id="emailAgentStatus" role="status"></p>
+    <p class="muted">Live inbox processing remains locked until Google review, paid model access and privacy safeguards are ready. Turning this switch on does not send email content to Gemini or change current drafts.</p>
+   </details>
+   <details id="connections" data-settings-panel>
+    <summary data-i18n-static>Manage Google connection and preview filters</summary>
     <section class="providerCard">
      <div class="row"><strong>Google</strong><span id="googleState" role="status">Not checked</span></div>
      <p id="googleInfo">Check your account link before continuing.</p>
      <button id="forgetBookingAccess" type="button" hidden>Remove saved Google Calendar booking access</button>
      <p id="bookingAccessNotice" role="status"></p>
      <div id="googleReads" hidden>
-      <h3>Read-only previews</h3>
+      <h3 data-i18n-static>Read-only previews</h3>
       <p>Try “Show my latest 10 emails” in chat or choose a filter below. Previews stay out of chat history and Gemini.</p>
-      <fieldset id="mailOptions">
+      <fieldset data-i18n-static id="mailOptions">
        <legend>Gmail inbox</legend>
        <div class="mailRow">
         <label>Filter<select id="mailFilter"><option value="recent">Recent</option><option value="unread">Unread</option><option value="today">Today</option><option value="week">This week</option><option value="important">Important</option><option value="last">Last week</option></select></label>
@@ -346,16 +519,16 @@
       <button type="button" id="forgetMail" hidden>End Gmail session</button>
       <button type="button" id="forgetGmailSending">Remove saved Gmail sending access</button>
       <p id="gmailSendingStatus" role="status"></p>
-      <button type="button" data-preview="gmail">View Gmail</button>
+      <button data-i18n-static type="button" data-preview="gmail">View Gmail</button>
 
       <h3 style="margin-top:22px">Google Calendar</h3>
       <p id="calendarAccess" role="status"></p>
       <button type="button" id="keepCalendar">Keep Calendar connected</button>
-      <label id="periodLabel">Calendar range<select id="period">
+      <label data-i18n-static id="periodLabel">Calendar range<select id="period">
        <option value="upcoming">Next 7 days</option><option value="today">Today</option><option value="tomorrow">Tomorrow</option>
        <option value="week">This week</option><option value="next">Next week</option>
       </select></label>
-      <button type="button" data-preview="calendar">Upcoming events</button>
+      <button data-i18n-static type="button" data-preview="calendar">Upcoming events</button>
       <p id="readNotice"></p>
       <div id="readResults" aria-live="polite"></div>
       <button type="button" id="endPreview" hidden>Close preview</button>
@@ -364,18 +537,18 @@
      <button type="button" id="googleAction">Check status</button>
     </section>
    </details>
-   <div class="settingsAccount">
-   <section class="settingsCard" aria-labelledby="profileHeading">
+   <section class="settingsCard" id="settingsProfilePage" data-settings-panel aria-labelledby="profileHeading">
    <h3 id="profileHeading">Your profile</h3>
    <div id="who"></div>
-   <section aria-labelledby="profileGeminiDraftTitle">
+   <p data-i18n-static>This is the email address for your current EazN account.</p></section>
+   <section class="settingsCard" id="settingsDraftingPage" data-settings-panel aria-labelledby="profileGeminiDraftTitle">
      <h3 id="profileGeminiDraftTitle">Gmail drafting</h3>
-     <p>When enabled, opening a suggested reply shares a short email excerpt and working draft with Google Gemini. This never sends an email. This setting applies to your account in this browser.</p>
+     <p>This browser preference only takes effect when the EazN owner enables the AI agent and production access is approved. Live email data is not shared while the service is unavailable. This never sends an email.</p>
      <button id="profileAutoGeminiDraft" type="button" aria-pressed="false">Draft Gmail replies with Gemini</button>
      <p id="profileAutoGeminiStatus" role="status"></p>
    </section>
-   <form id="profile"><label>Display name<input id="alias" maxlength="80" required></label><button class="primary">Save name</button></form>
-   <details id="passwordSettings">
+   <section class="settingsCard" id="settingsNamePage" data-settings-panel><form id="profile"><label>Display name<input id="alias" maxlength="80" required></label><button class="primary">Save name</button></form></section>
+   <details id="passwordSettings" data-settings-panel>
     <summary>Change password</summary>
     <form id="change">
      <label>Current password<input type="password" autocomplete="current-password" id="current" required></label>
@@ -385,29 +558,39 @@
      <button class="primary">Update password</button>
     </form>
    </details>
-   <button id="logout" hidden><i data-lucide="log-out"></i>Sign out</button>
+   <section class="settingsCard localeSettings" id="settingsLanguagePage" data-settings-panel data-i18n-static><label class="localePicker"><span>Language</span><select data-language-select aria-label="Language"><option value="en">English</option><option value="fr">Français</option><option value="es">Español</option></select></label><p>Some screens and provider messages may still appear in English.</p></section>
+   <section class="settingsCard" id="settingsSignoutPage" data-settings-panel><p data-i18n-static>Sign out of this EazN session. You can sign in again at any time.</p><button id="logout" data-i18n-static hidden><i data-lucide="log-out"></i>Sign out</button>
    </section>
-   <section class="settingsCard" aria-labelledby="preferencesHeading">
+   <section class="settingsCard" id="settingsPreferencesPage" data-settings-panel aria-labelledby="preferencesHeading">
    <h3 id="preferencesHeading">Saved preferences</h3><p>Available across your chats. The 12 most recent entries guide your replies. Forgetting an entry leaves earlier chats visible.</p>
    <div id="facts"></div>
    <form id="memory"><label>Preference<input id="topic" placeholder="Writing style" required maxlength="60"></label><label>Value<textarea id="fact" placeholder="Short answers with examples" required maxlength="400"></textarea></label><button class="primary">Save preference</button></form>
    </section>
-   </div>
   </dialog>
   <dialog id="dataInfo"><div class="row"><h2>About your data</h2><button class="close icon" aria-label="Close"><i data-lucide="x"></i></button></div><p>Supabase stores your chats and preferences. To answer a question, EazN sends your message, display name, up to 12 preferences and up to eight recent exchanges to Gemini through n8n. Operators can inspect execution logs.</p><p>Inferred profile changes require approval. Direct commands can change memory immediately. Keep sensitive information out of chats.</p><p><a href="./privacy.html">Read the full privacy policy</a></p></dialog>
   <dialog id="draftReview" aria-labelledby="draftHeading">
-    <div class="row"><h2 id="draftHeading"></h2><button class="close icon" aria-label="Discard draft"><i data-lucide="x"></i></button></div>
+    <div class="row"><h2 data-i18n-static id="draftHeading"></h2><button class="close icon qaPageBack" aria-label="Discard draft"><span class="qaCloseIcon"><i data-lucide="x"></i></span><span class="qaBackLabel" data-i18n-static>Discard draft &amp; go back</span></button></div>
     <p id="draftHint"></p>
-    <form id="draftFields" autocomplete="off">
-      <label>Provider<select id="draftProvider"><option value="google">Google</option><option value="office">Microsoft 365</option></select></label>
-      <label id="mailFields">To<input id="draftTo" required type="email" maxlength="254" placeholder="name@example.com"></label>
+    <form data-i18n-static id="draftFields" autocomplete="off">
+      <label data-i18n-static>Provider<select id="draftProvider"><option value="google">Google</option><option value="office">Microsoft 365</option></select></label>
+      <label data-i18n-static id="mailFields">To<textarea id="draftTo" required rows="2" maxlength="13000" placeholder="name@example.com, colleague@example.com" aria-describedby="draftRecipientsHelp"></textarea><small id="draftRecipientsHelp">Up to 50 addresses, separated by commas, semicolons or new lines. Each recipient receives a separate private copy addressed only to them.</small></label>
       <label><span id="draftLabel"></span><input id="draftSubject" required maxlength="160" pattern=".*\S.*"></label>
-      <fieldset id="eventFields">
-        <label>Starts<input id="draftStart" type="datetime-local" required></label>
-        <label>Ends<input id="draftEnd" type="datetime-local" required></label>
+      <fieldset data-i18n-static id="eventFields">
+        <label id="draftStartLabel">Starts<input id="draftStart" type="datetime-local" required></label>
+        <label id="draftEndLabel">Ends<input id="draftEnd" type="datetime-local" required></label>
+        <fieldset id="draftDateOnly" hidden disabled>
+          <label>Date<input id="draftDate" type="date" required></label>
+          <label>Start time<input id="draftStartTime" type="time" required></label>
+          <label>End time<input id="draftEndTime" type="time" required></label>
+        </fieldset>
         <p id="draftZone"></p>
         <label>Call link<select id="draftConference"><option value="none">No call link</option><option value="meet">Google Meet</option><option value="teams">Microsoft Teams</option><option value="external">Existing Zoom or other call link</option></select></label>
         <label id="callLinkField" hidden>Join link<input id="draftJoinUrl" type="url" maxlength="2048" placeholder="https://zoom.us/j/..."></label>
+        <label id="draftGuestField">Invite guests (optional)
+          <textarea id="draftGuests" rows="3" maxlength="13000" placeholder="alice@example.com, bob@example.com" aria-describedby="draftGuestHelp"></textarea>
+          <span id="draftGuestHelp">Up to 50 email addresses, separated by commas, semicolons or new lines. Calendar invitations are sent only after confirmation.</span>
+        </label>
+        <button id="quickZoomBooking" type="button" hidden>Book directly in Zoom (not added to calendar)</button>
         <p id="zoomHelp" hidden>Need a Zoom link? <a href="https://zoom.us/meeting/schedule" target="_blank" rel="noopener noreferrer">Schedule in Zoom</a>, then paste the join link here.</p>
       </fieldset>
       <label><span id="bodyLabel"></span><textarea id="draftBody" rows="5" maxlength="20000"></textarea></label>
@@ -433,34 +616,39 @@
       <strong id="previewSubject"></strong><p id="previewTarget"></p>
       <div id="previewBody"></div>
       <p id="previewAttachment" hidden></p>
+      <p id="previewGuests" hidden style="overflow-wrap:anywhere"></p>
       <div id="calendarSave" hidden>
         <p id="saveNotice" role="status" style="overflow-wrap:anywhere"></p>
         <label id="keepBookingRow" hidden><input id="keepBookingAccess" type="checkbox" autocomplete="off"> Keep Google Calendar booking access connected</label>
         <p id="savedEvent" hidden><a id="savedEventLink" target="_blank" rel="noopener noreferrer">Open event in Google Calendar</a></p>
-        <p id="savedCall" hidden><a id="savedCallLink" target="_blank" rel="noopener noreferrer">Join call</a></p>
+        <p id="savedCall" hidden><a data-i18n-static id="savedCallLink" target="_blank" rel="noopener noreferrer">Join call</a></p>
         <p><a id="authorizeMeeting" hidden target="_blank" rel="noopener noreferrer"></a></p>
         <button class="primary" id="saveMeeting" type="button">Connect calendar</button>
         <button id="forgetSave" type="button" hidden>Disconnect saving in this tab</button>
-        <button id="saveDone" type="button" hidden>Done</button>
+        <button data-i18n-static id="saveDone" type="button" hidden>Done</button>
       </div>
       <div id="mailActions" hidden>
-        <p>Save a draft or send this email after reviewing the connected account.</p>
-        <button id="saveMailDraft" type="button">Save draft</button>
-        <button id="sendMailDirect" type="button">Send email</button>
+        <p data-i18n-static>Save a draft or send this email after reviewing the connected account.</p>
+        <button data-i18n-static id="saveMailDraft" type="button">Save draft</button>
+        <button data-i18n-static id="sendMailDirect" type="button">Send email</button>
         <label id="mailKeepAccess" hidden><input id="mailKeepGmail" type="checkbox" checked> Keep Gmail sending access across sign-ins. EazN will still ask before each send.</label>
         <p id="mailActionStatus" role="status"></p>
         <p><a id="mailActionLink" hidden target="_blank" rel="noopener noreferrer"></a></p>
         <button id="mailActionNext" class="primary" type="button" hidden></button>
       </div>
       <button id="handoff" class="primary"></button>
-      <button id="editDraft">Back to editing</button>
+      <button data-i18n-static id="editDraft">Back to editing</button>
     </section>
   </dialog>
   <dialog id="zoomDialog" aria-labelledby="zoomHeading">
-    <div class="row"><h2 id="zoomHeading">Zoom meetings</h2><button class="close icon" aria-label="Close"><i data-lucide="x"></i></button></div>
-    <form id="zoomForm" hidden>
-      <label>Meeting title<input id="zoomTitle" required maxlength="160"></label>
-      <label>Starts (local time)<input id="zoomStart" type="datetime-local" required></label>
+    <div class="row"><h2 id="zoomHeading">Zoom meetings</h2><button class="close icon qaPageBack" aria-label="Close"><span class="qaCloseIcon"><i data-lucide="x"></i></span><span class="qaBackLabel" data-i18n-static>Back to Action Center</span></button></div>
+    <form data-i18n-static id="zoomForm" hidden>
+      <label data-i18n-static>Meeting title<input id="zoomTitle" required maxlength="160"></label>
+      <label data-i18n-static id="zoomStartLabel">Starts (local time)<input id="zoomStart" type="datetime-local" required></label>
+      <fieldset data-i18n-static id="zoomDateOnly" hidden disabled>
+        <label>Date<input id="zoomDate" type="date" required></label>
+        <label>Start time (local)<input id="zoomStartTime" type="time" required></label>
+      </fieldset>
       <label>Duration in minutes<input id="zoomMinutes" type="number" min="1" max="1440" value="30" required></label>
       <button class="primary" type="submit">Review Zoom meeting</button>
     </form>
@@ -471,9 +659,9 @@
     <ul id="zoomRows"></ul>
   </dialog>
   <dialog id="cancelReview" aria-labelledby="cancelHeading">
-    <div class="row"><h2 id="cancelHeading">Cancel a meeting</h2><button class="close icon" aria-label="Close"><i data-lucide="x"></i></button></div>
-    <p>Find a meeting you organize, then review it before cancelling. Attendees may receive a cancellation.</p>
-    <form id="cancelSearch">
+    <div class="row"><h2 data-i18n-static id="cancelHeading">Cancel a meeting</h2><button class="close icon qaPageBack" aria-label="Close"><span class="qaCloseIcon"><i data-lucide="x"></i></span><span class="qaBackLabel" data-i18n-static>Back to Action Center</span></button></div>
+    <p data-i18n-static>Find a meeting you organize, then review it before cancelling. Attendees may receive a cancellation.</p>
+    <form data-i18n-static id="cancelSearch">
       <label>Calendar<select id="cancelProvider"><option value="google">Google Calendar</option><option value="office">Outlook</option></select></label>
       <label>Title contains<input id="cancelTitle" maxlength="160" placeholder="Optional meeting title"></label>
       <label>From<input id="cancelFrom" type="date" required></label>
@@ -500,7 +688,7 @@
   </dialog>
   <dialog id="outlookDialog" class="outlookDialog">
     <section>
-      <div class="row"><h2>Outlook calendar</h2><button type="button" id="outlookClose">Close</button></div>
+      <div class="row"><h2>Outlook calendar</h2><button type="button" id="outlookClose" class="qaPageBack"><span class="qaCloseIcon">Close</span><span class="qaBackLabel" data-i18n-static>Back to Action Center</span></button></div>
       <p id="outlookNotice" role="status"></p>
       <p id="outlookKeepWrap"><label><input id="outlookKeep" type="checkbox" checked> Keep Outlook connected</label><br> EazN will securely save read-only access for future signed-in sessions. You can remove it anytime.</p>
       <p><a id="outlookLink" target="_blank" rel="noopener noreferrer" hidden>Continue to Microsoft</a></p>
@@ -511,35 +699,43 @@
   </dialog>
   <dialog id="calendarResults" class="outlookDialog">
     <section>
-      <div class="row"><h2>Calendar results</h2><button type="button" id="calendarResultsClose">Close</button></div>
+      <div class="row" data-i18n-static><h2>Calendar results</h2><button type="button" id="calendarResultsClose" class="qaPageBack"><span class="qaCloseIcon">Close</span><span class="qaBackLabel" data-i18n-static>Back to Action Center</span></button></div>
       <p id="calendarResultStatus" role="status"></p>
       <p id="calendarAnswer" class="resultSummary" role="status" hidden></p>
       <div id="calendarConnections"></div>
       <ul id="calendarRows" aria-live="polite"></ul>
     </section>
   </dialog>
-  <script src="./assets/results-workspace.js?v=35"></script>
-  <script src="./assets/schedule.js?v=33"></script>
-  <script src="./assets/calendar-query.js?v=30"></script>
-  <script src="./assets/calendar-results.js?v=35"></script>
-  <script src="./assets/outlook.js?v=35"></script>
-  <script src="./assets/senders.js?v=33"></script>
-  <script src="./assets/actions.js?v=50"></script>
-  <script src="./assets/zoom.js?v=50"></script>
+  <script src="./assets/results-workspace.js?v=119"></script>
+  <script src="./assets/schedule.js?v=132"></script>
+  <script src="./assets/calendar-query.js?v=113"></script>
+  <script src="./assets/calendar-results.js?v=146"></script>
+  <script src="./assets/outlook.js?v=134"></script>
+  <script src="./assets/senders.js?v=132"></script>
+  <script src="./assets/actions.js?v=143"></script>
+  <script src="./assets/zoom.js?v=119"></script>
   <script src="./assets/public-records.js?v=1"></script>
-  <script src="./assets/web-lookup.js?v=2"></script>
-  <script src="./assets/mail-assistance.js?v=63"></script>
+  <script src="./assets/web-lookup.js?v=8"></script>
+  <script src="./assets/mail-assistance.js?v=136"></script>
   <script src="./assets/slack-dms.js?v=1"></script>
-  <script src="./assets/notifications.js?v=91"></script>
+  <script src="./assets/notifications.js?v=134"></script>
   <script src="./assets/reply-times.js?v=2"></script>
-  <script src="./assets/booking-handoff.js?v=3"></script>
+  <script src="./assets/booking-handoff.js?v=136"></script>
   <script src="./assets/queue-mail.js?v=3"></script>
   <script src="./assets/work-queue.js?v=5"></script>
-  <script src="./assets/approvals.js?v=6"></script>
+  <script src="./assets/approvals.js?v=148"></script>
   <script src="./assets/approval-history.js?v=1"></script>
-  <script src="./assets/approval-members.js?v=4"></script>
-  <script src="./assets/daily-briefing.js?v=5"></script>
-  <script src="./assets/drafts.js?v=59"></script>
+  <script src="./assets/activity-history.js?v=144"></script>
+  <script src="./assets/onboarding-audit.js?v=1"></script>
+  <script src="./assets/workspace-access.js?v=129"></script>
+  <script src="./assets/email-agent-control.js?v=131"></script>
+  <script src="./assets/approval-bulk-invites.js?v=147"></script>
+  <script src="./assets/approval-members.js?v=147"></script>
+  <script src="./assets/daily-briefing.js?v=109"></script>
+  <script src="./assets/drafts.js?v=143"></script>
+  <script src="./assets/tab-navigation.js?v=134"></script>
+  <script src="./assets/workspace-modes.js?v=145"></script>
+  <script src="./assets/settings-pages.js?v=146"></script>
   <div id="status" role="status"></div>
   <script src="./assets/ui.min.js"></script>
   <script src="./assets/auth.js"></script>
@@ -558,7 +754,7 @@
     function tell(s){
       clearTimeout(notice);
       ($("settings").open ? $("settings") : document.body).append($("status"));
-      $("status").textContent=s;
+      $("status").textContent=eaznT(s);
       if(s)notice=setTimeout(()=>$("status").textContent="",6500);
     }
     const callback=new URLSearchParams(location.hash.slice(1));
@@ -596,21 +792,26 @@
       if (token) timer = setTimeout(() => refresh().catch(retry), 1800);
     }
     function clearSession() {
+      eaznTabNavigation.clear(sessionStorage);
+      modes.clear();
+      activityHistory.clear();
+      managePlatformAccess(false);
       if($("draftReview").open)$("draftReview").close();
       mailActions.reset();
       for (const provider of ["google","gmail","outlook"]) resultsWorkspace.status(provider,"unknown");
       briefingView.clear();taskQueue.clear();approvalsView.clear();approvalMemberSettings.clear();messageNotifications.stop();slackDms.clear();bookingHandoff.clear();calendarSave.clear();actionLinks.clear();zoomMeetings.clear();outlookView.clear();calendarResults.close();endGmail();resetConnections();
       seq++;
+      publicWebTurns.length=0;savedWebTurns=[];
       active=null;
       activeId="";
       $("passwordSettings").open=false;
-      $("deviceHint").textContent="You’ll need to sign in again after refreshing";
+      $("deviceHint").textContent=eaznT("You stay signed in while this tab is open");
       searchText.clear();showPrompts("personal");
       $("feed").removeAttribute("data-id");
       document.querySelectorAll('dialog[open]').forEach(d=>d.close());
       $("search").value="";
       $("hello").textContent="Hello";
-      $("caption").textContent="New chat";
+      $("caption").textContent=eaznT("New chat");
       $("pass").type="password";
       revealIcon();
       personalize("");
@@ -653,7 +854,7 @@
       }
       if (!r.ok) {
         if (r.status === 401 && token) {
-          clearSession();
+          clearSession();clearRememberedSession();
           throw Error("Session expired. Sign in again.");
         }
         throw Object.assign(Error(
@@ -681,8 +882,11 @@
         tell(x.message);
       }
     };
-    const deviceKey="eazn-device-v1";
+    const legacyDeviceKey="eazn-device-v1";
+    let deviceKey=legacyDeviceKey;
     let active=null,activeId="",recovery=null,device=null,working=false;
+    const publicWebTurns=[];
+    let savedWebTurns=[];
     const connections=$("connections"), googleAction=$("googleAction");
     let connectionCheck,googleTicket;
     const googleLink=$("googleLink");
@@ -740,7 +944,7 @@
       endGmail();googleTicket=null;googleLink.hidden=true;googleLink.removeAttribute("href");
       clearPreview();googleAccount("status");
     };
-    let readService="identity",mailPlan=null,mailCommand=null;
+    let readService="identity",mailPlan=null,mailCommand=null,mailSummaryPages=[],mailSummaryIndex=0;
     function setMail(plan){
       $("mailFilter").value=plan?.filter||"recent";
       $("mailFrom").value=plan?.sender||"";
@@ -748,23 +952,23 @@
       $("mailSummary").checked=!!plan?.summary;
     }
     function mailLabel(){
-      return inbox.names[mailPlan.filter]+(mailPlan.sender?" · From "+mailPlan.sender:"")+" · Up to "+mailPlan.count;
+      return eaznT(inbox.names[mailPlan.filter])+(mailPlan.sender?" · From "+mailPlan.sender:"")+(mailPlan.paged?" · Page "+(mailSummaryIndex+1)+" · Up to "+mailPlan.count+" per page":" · Up to "+mailPlan.count);
     }
     const readPanel=$("googleReads"), results=$("readResults"), previewNotice=$("readNotice");
     function reading(on){
       $("settings").classList.toggle("reading",on);
-      $("settings").querySelector("h2").textContent=on?(readService==="gmail"?"Gmail inbox":scheduleView.labels[calendarPlan.period]):"Profile & memory";
-      $("endPreview").textContent=on?(readService==="gmail"?"Back to filters":"Back to accounts"):"Close preview";
+      if(on)$("settingsHeading").textContent=eaznT(readService==="gmail"?"Gmail inbox":scheduleView.labels[calendarPlan.period]);else settingsPages.refreshTitle();
+      $("endPreview").textContent=eaznT(on?(readService==="gmail"?"Back to filters":"Back to accounts"):"Close preview");
       connections.scrollTop=0;
     }
     function clearPreview(){
       reading(false);selection=null;calendarPlan=null;conflictView=false;freeView=false;$("period").disabled=false;$("period").value="upcoming";$("period").onchange();
       keepCalendarRequest=false;keepRequest=false;readService="identity";
-      mailPlan=null;setMail(null);$("mailOptions").disabled=false;
+      mailPlan=null;mailSummaryPages=[];mailSummaryIndex=0;setMail(null);$("mailOptions").disabled=false;
       results.replaceChildren();previewNotice.textContent="";
       readPanel.hidden=true;$("endPreview").hidden=true;
     }
-    function showResults(items,more,followUps=[],awaitingReplies=[]){
+    function showResults(items,more,followUps=[],awaitingReplies=[],cursor=null){
       const mail=readService==="gmail";
       const time=d=>new Date(d).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
       results.replaceChildren();
@@ -783,11 +987,8 @@
         const gaps=scheduleView.openings(items,calendarPlan,more);
         reading(true);
         $("settings").querySelector("h2").textContent="Free time · "+scheduleView.labels[calendarPlan.period];
-        const lead=document.createElement("li"), label=document.createElement("strong");
-        lead.className="mailDigest";
-        label.textContent=gaps===null?"Availability unconfirmed":gaps.length?gaps.length+" free window"+(gaps.length===1?"":"s"):"No remaining free windows";
-        lead.append(label,document.createTextNode(gaps===null?"Calendar results are incomplete. Try a shorter date range or refresh.":"9:00 AM – 5:00 PM daily · 30 minutes minimum. Only your primary calendar is checked."));
-        results.append(lead);
+        const label=gaps===null?"Availability unconfirmed":gaps.length?gaps.length+" free window"+(gaps.length===1?"":"s"):"No remaining free windows";
+        results.append(scheduleView.summaryCard(document,label,[gaps===null?"Calendar results are incomplete. Try a shorter date range or refresh.":"9:00 AM – 5:00 PM daily · 30 minutes minimum. Only your primary calendar is checked."]));
         const stack=document.createElement("div");
         stack.className="messageStack";
         for(const [a,b] of gaps||[]){
@@ -822,7 +1023,7 @@
       if(mail){
         const answer=document.createElement("p");
         answer.className="resultSummary";
-        answer.textContent=items.length?items.length+" matching email"+(items.length===1?"":"s")+(more?" in this preview.":"."):"No matching emails.";
+        answer.textContent=items.length?items.length+" matching email"+(items.length===1?"":"s")+(more?" in this preview.":"."):eaznT("No matching emails.");
         results.prepend(answer);
         const due=mailAssistance.duePanel(followUps);
         if(due)results.prepend(due);
@@ -835,18 +1036,14 @@
       const stack=document.createElement("div");
       stack.className="messageStack";
       if(focused || (!mail && items.length)){
-        const digest=document.createElement("li");
-        digest.className="mailDigest";
-        const lead=document.createElement("strong");
-        lead.textContent=focused?"Calendar answer":mail?"Inbox summary":conflicts?"Conflicting meetings":"Schedule summary";
-        digest.append(lead,document.createTextNode(focused?focused.answer:mail?inbox.digest(items):agenda.lines.join("\n\n")));
-        results.append(digest);
+        const title=focused?"Calendar answer":conflicts?"Conflicting meetings":"Schedule summary";
+        results.append(scheduleView.summaryCard(document,title,focused?[focused.answer]:agenda.lines.slice(0,-1),focused?"":agenda.lines.at(-1)));
       }
       if(mail && mailPlan.summary && items.length){
         const report=document.createElement("section");
         report.className="mailReport";
         const heading=document.createElement("h3");
-        heading.textContent="Email summaries";
+        heading.textContent=eaznT("Email summaries");
         report.append(heading);
         for(const item of items){
           const entry=document.createElement("article"), sender=document.createElement("strong"),
@@ -860,11 +1057,42 @@
           body.textContent=item.summary||"No readable message text was available to summarize.";
           entry.classList.add("resultItem");
           entry.append(sender,when,subject,body);
+          const account=activeId;
+          inbox.attachBody(entry,{...item,provider:"Gmail"},{load:mailBodyData,valid:()=>account===activeId&&readService==="gmail"&&report.isConnected});
           if(/^[a-zA-Z0-9_-]+$/.test(item.id||""))resultsWorkspace.action(entry,"Open email","https://mail.google.com/mail/#all/"+item.id);
           mailAssistance.decorate(entry,item);addMailTask(entry,item);
           report.append(entry);
         }
         results.append(report);
+        if(mailPlan.paged){
+          let pageBusy=false;
+          const nav=inbox.pageControls(mailSummaryIndex,!!cursor,async page=>{
+            if(page<0||readService!=="gmail"||pageBusy)return;
+            const renderPage=(data,index)=>{
+              mailSummaryIndex=index;showResults(data.items,data.more,data.followUps,data.awaitingReplies,data.cursor);connections.scrollTop=0;
+            };
+            if(page<mailSummaryPages.length){renderPage(mailSummaryPages[page],page);return;}
+            if(!cursor)return;
+            pageBusy=true;
+            const account=activeId,plan=mailPlan;
+            const alive=()=>account===activeId&&readService==="gmail"&&mailPlan===plan&&report.isConnected;
+            for(const child of nav.querySelectorAll("button"))child.disabled=true;
+            const notice=previewNotice.textContent;
+            previewNotice.textContent=notice+" · Loading next page…";
+            try{
+              const tab=tabMail?.owner===account&&tabMail.until>Date.now()?tabMail.pass:null;
+              const data=await actionLinks.request("gmail",tab?"reuse":"saved",{...(tab?{pass:tab}:{}),options:{...plan,cursor}});
+              if(!alive())return;
+              if(data.reconnect||data.connectRequired||!Array.isArray(data.items))throw Error();
+              mailSummaryPages[page]=data;renderPage(data,page);
+            }catch{if(alive())previewNotice.textContent=notice+" · Could not load next page. Try Next again or reconnect.";}
+            finally{if(alive()){
+              pageBusy=false;
+              const controls=nav.querySelectorAll("button");controls[0].disabled=mailSummaryIndex===0;controls[1].disabled=!cursor;
+            }}
+          });
+          results.append(nav);
+        }
         $( "endPreview" ).focus({preventScroll:true});
         return;
       }
@@ -878,6 +1106,7 @@
           meta.textContent=item.start.date+(last!==item.start.date?" – "+last:"")+" · All day";
         }else meta.textContent=scheduleView.meetingTime(item.start.dateTime,item.end.dateTime);
         li.append(title,meta);
+        if(!mail)resultsWorkspace.joinCall(li,item.joinUrl,item.title);
         if(!mail && agenda.overlaps.has(item)){
           const badge=document.createElement("span");badge.className="overlap";badge.textContent="Overlaps another event";li.append(badge);
         }else if(!mail && item.free)meta.textContent+=" · Free";
@@ -898,7 +1127,9 @@
           const filter=$("mailFilter").value,sender=$("mailFrom").value.trim(),count=Number($("mailCount").value);
           if(!Number.isInteger(count)||count<1||count>25)return tell("Choose a limit between 1 and 25.");
           if(!/^[\p{L}\p{M}\d ._@+'’-]{0,100}$/u.test(sender))return tell("Enter a sender name or email address.");
-          mailPlan={filter,sender,count,summary:$("mailSummary").checked,...inbox.range(filter)};
+          const summary=$("mailSummary").checked;
+          mailSummaryPages=[];mailSummaryIndex=0;
+          mailPlan={filter,sender,count:summary?Math.min(count,5):count,summary,...inbox.range(filter),...(summary?{paged:true}:{})};
         }
         $("mailOptions").disabled=true;
         readService=button.dataset.preview;
@@ -945,7 +1176,7 @@
       $("forgetBookingAccess").hidden=true;$("bookingAccessNotice").textContent="";
       $("googleInfo").textContent="Check your account link before continuing.";
       $("googleState").textContent="Not checked";
-      googleAction.textContent="Check status";
+      googleAction.textContent=eaznT("Check status");
       googleAction.disabled=false;
       googleAction.hidden=false;
       googleAction.dataset.action="status";
@@ -1031,10 +1262,11 @@
             mailStatus();
           }
           googleTicket=null;
-          $("googleState").textContent="Connected";
+          $("googleState").textContent=eaznT("Connected");
           $("googleInfo").textContent="Read-only preview · Close to clear";
           googleAction.hidden=true;
-          showResults(result.items,result.more,result.followUps,result.awaitingReplies);
+          if(readService==="gmail"&&mailPlan?.paged)mailSummaryPages[mailSummaryIndex]=result;
+          showResults(result.items,result.more,result.followUps,result.awaitingReplies,result.cursor);
           connections.scrollTop=0;
           return;
         }
@@ -1042,12 +1274,12 @@
           $("googleState").textContent="Review";
           $("googleInfo").textContent="Link "+result.review+" to this EazN account? Only your Google ID and email are saved. Close to cancel.";
           googleAction.dataset.action="confirm";
-          googleAction.textContent="Confirm connection";
+          googleAction.textContent=eaznT("Confirm connection");
           return;
         }
         googleTicket=null;
         if(result.connected===true && typeof result.email==="string" && result.email){
-          $("googleState").textContent="Connected";
+          $("googleState").textContent=eaznT("Connected");
           $("googleInfo").textContent=result.email;
           calendarEmail=result.email;savedCalendar=!!result.calendarSaved;calendarStatus();
           savedMail=!!result.saved;
@@ -1056,7 +1288,7 @@
           readPanel.hidden=false;
           readPanel.querySelectorAll("[data-preview]").forEach(b=>b.disabled=false);
           googleAction.dataset.action="disconnect";
-          googleAction.textContent="Disconnect";
+          googleAction.textContent=eaznT("Disconnect");
           keepButton.disabled=false;
           if(calendarCommand){
             $("period").value=calendarCommand.period;$("period").onchange();
@@ -1068,10 +1300,10 @@
           }
         }else if(result.connected===false && result.ready===true){
           savedMail=false;endGmail();
-          $("googleState").textContent="Not connected";
+          $("googleState").textContent=eaznT("Not connected");
           $("googleInfo").textContent="Link your Google identity. This step does not read email or calendars.";
           googleAction.dataset.action="start";
-          googleAction.textContent="Connect Google";
+          googleAction.textContent=eaznT("Connect Google");
         }else throw Error();
       }catch{
         if(current!==activeId || connectionCheck!==controller || !connections.open)return;
@@ -1106,20 +1338,13 @@
     function clearGateCredentials(){
       $("email").value="";$("pass").value="";$("rememberDevice").checked=false;
     }
-    function clearRememberedSession(){try{localStorage.removeItem(deviceKey)}catch{}}
+    function clearRememberedSession(){try{sessionStorage.removeItem(deviceKey);localStorage.removeItem(legacyDeviceKey)}catch{}}
     addEventListener("pagehide",clearGateCredentials);
-    addEventListener("pageshow",event=>{
-      if(!event.persisted)return;
-      clearGateCredentials();
-      if(active&&active!==device){
-        const prior=active;clearSession();showGate("auth");
-        endSession(prior);
-      }
-    });
     function authClient(keep=false,refresh=true){
       return new EazNAuth({
         url:base+"/auth/v1",headers:{apikey:key},
         storageKey:keep?deviceKey:"eazn-temp-"+crypto.randomUUID(),
+        storage:keep?sessionStorage:undefined,
         persistSession:keep,autoRefreshToken:refresh,detectSessionInUrl:false,flowType:"implicit"
       });
     }
@@ -1127,29 +1352,125 @@
     function showGate(id,title,hint){
       for(const form of ["auth","recover","reset"])$(form).hidden=form!==id;
       $("switchRow").hidden=id!=="auth";$("backLogin").hidden=id==="auth";
-      $("deviceHint").textContent=id==="auth"?"You’ll need to sign in again after refreshing":"Use a password unique to EazN";
+      $("deviceHint").textContent=eaznT(id==="auth"?"You stay signed in while this tab is open":"Use a password unique to EazN");
       if(id==="auth")switchMode(false);
-      else {$("authTitle").textContent=title;$("authHint").textContent=hint}
+      else {$("authTitle").textContent=eaznT(title);$("authHint").textContent=eaznT(hint)}
     }
+    let workspaceAccessCheck=0;
+    const checkWorkspace=accessToken=>EazNWorkspaceAccess.verify({base,key,token:accessToken});
+    const readOnboardingAudit=(org,before)=>db("rpc/eazn_read_onboarding_audit","POST",{p_org:org,p_before:before});
+    const workspaceAccess=EazNWorkspaceAccess.install({$,db,act});
+    const emailAgentControl=EazNEmailAgentControl.install({$,db,act});
+    const platformAuditPanel=$("platformOnboardingAudit");
+    const platformAudit=EazNOnboardingAudit.attach({panel:platformAuditPanel,list:$("platformAuditList"),status:$("platformAuditStatus"),more:$("platformAuditMore"),
+      read:readOnboardingAudit,getScope:()=>activeId&&!platformAuditPanel.hidden?{key:activeId,org:null}:null});
+    function managePlatformAccess(owner){
+      workspaceAccess.manage(owner);
+      emailAgentControl.manage(owner);
+      platformAuditPanel.hidden=platformAuditPanel.inert=!owner;
+      if(!owner)platformAudit.clear(true);
+      settingsPages.syncOwner();
+    }
+    async function checkOpenWorkspace(){
+      if(!active||!token)return;
+      const prior=active, epoch=++workspaceAccessCheck;
+      const status=await checkWorkspace(token).catch(()=>null);
+      if(!status||prior!==active||epoch!==workspaceAccessCheck)return;
+      if(status.allowed){managePlatformAccess(status.admin===true);return;}
+      clearSession();showGate("auth");await endSession(prior);
+      tell("This email is not approved for EazN. Ask the workspace owner for access.");
+    }
+    addEventListener("focus",checkOpenWorkspace);
     function observe(client){
       client.onAuthStateChange((event,session)=>{
         if(active!==client)return;
         if(event==="SIGNED_OUT"||session?.user?.id && session.user.id!==activeId){
-          clearSession();showGate("auth");tell("Your session ended. Sign in again.");return;
+          clearSession();clearRememberedSession();showGate("auth");tell("Your session ended. Sign in again.");return;
         }
         if(session?.access_token && session.access_token!==token){
           token=session.access_token;
           stream?.setAuth(token).catch(()=>{connected=false});
+          setTimeout(checkOpenWorkspace,0);
         }
       });
     }
+    const inviteEntry=$("inviteEntryGate");
+    let invitationSession=null,inviteEntryVersion=0,inviteBusy=false;
+    function clearInviteEntry(){
+      invitationSession=null;inviteEntryVersion++;inviteBusy=false;
+      $("inviteEntryList").replaceChildren();$("inviteEntryStatus").textContent="";$("inviteEntryEmail").textContent="";
+      if(inviteEntry.open)inviteEntry.close();
+    }
+    async function exitInviteEntry(){
+      const prior=invitationSession?.client;clearInviteEntry();showGate("auth");
+      if(prior){await endSession(prior);if(prior===device)clearRememberedSession();}
+    }
+    $("inviteEntryExit").onclick=()=>{if(!inviteBusy)exitInviteEntry();};
+    inviteEntry.addEventListener("cancel",event=>{event.preventDefault();if(!inviteBusy)exitInviteEntry();});
+    async function inviteEntryAction(initial, invite=null, accept=false){
+      if(invitationSession!==initial||inviteBusy)return;
+      inviteBusy=true;
+      const stamp=inviteEntryVersion,list=$("inviteEntryList"),status=$("inviteEntryStatus");
+      const controls=[...inviteEntry.querySelectorAll("button")];
+      controls.forEach(b=>b.disabled=true);status.textContent=invite?"Updating invitation…":"Checking invitations…";
+      try{
+        const current=ok(await initial.client.getSession()).session;
+        if(!current?.access_token||current.user?.id!==initial.id)throw Error("Sign out and sign in again to refresh your session.");
+        if(invite){
+          const r=await fetch(base+"/rest/v1/rpc/eazn_respond_to_workspace_invite",{
+            method:"POST",headers:{apikey:key,Authorization:"Bearer "+current.access_token,"Content-Type":"application/json"},
+            body:JSON.stringify({p_id:invite,p_accept:accept}),cache:"no-store",signal:AbortSignal.timeout(12000)
+          });
+          const result=await r.json();
+          if(!r.ok||result?.ok!==true)throw Error(result?.error||"Couldn’t update this invitation.");
+        }
+        if(stamp!==inviteEntryVersion)return;
+        await enterDesk(initial.client,current);
+      }catch(e){
+        if(stamp===inviteEntryVersion)status.textContent=e.message;else if(!active&&!invitationSession)tell(e.message);
+      }finally{
+        if(stamp===inviteEntryVersion){inviteBusy=false;controls.forEach(b=>b.disabled=false);}
+      }
+    }
+    $("inviteEntryRefresh").onclick=()=>{if(invitationSession)inviteEntryAction(invitationSession);};
+    function showInviteEntry(client,session,invites){
+      clearInviteEntry();
+      const current=invitationSession={client,id:session.user.id};
+      $("inviteEntryEmail").textContent="Signed in as "+(session.user.email||"your verified account");
+      const list=$("inviteEntryList");
+      for(const invite of invites){
+        const item=document.createElement("li"), text=document.createElement("p");
+        text.textContent=invite.name+" · "+(invite.role==="reviewer"?"Reviewer":"Requester");
+        const accept=document.createElement("button"),decline=document.createElement("button");
+        accept.type=decline.type="button";accept.className="primary";
+        accept.textContent="Accept invitation";decline.textContent="Decline";
+        accept.onclick=()=>inviteEntryAction(current,invite.id,true);
+        decline.onclick=()=>inviteEntryAction(current,invite.id,false);
+        item.append(text,accept,decline);list.append(item);
+      }
+      $("inviteEntryRefresh").disabled=$("inviteEntryExit").disabled=false;
+      inviteEntry.showModal();
+    }
     async function enterDesk(client,session){
       if(!session?.user?.id||!session.access_token)throw Error("Sign in again to continue.");
+      const status=await checkWorkspace(session.access_token);
+      if(!status.allowed){
+        if(Array.isArray(status.invites)&&status.invites.length){showInviteEntry(client,session,status.invites);return;}
+        clearInviteEntry();showGate("auth");
+        await endSession(client);
+        throw Error("This email is not approved for EazN. Ask the workspace owner for access.");
+      }
+      clearInviteEntry();
       version++;active=client;activeId=session.user.id;token=session.access_token;
+      managePlatformAccess(status.admin===true);
       $("who").textContent=session.user.email||"";
       $("login").hidden=true;$("desk").hidden=$("logout").hidden=false;
+      const restored=eaznTabNavigation.read(sessionStorage,activeId);
+      if(restored?.thread)thread=restored.thread;
+      modes.enter(activeId,restored?.mode);
       personalize("");watchReplies(activeId);messageNotifications.start();slackDms.checkAvailability();
       try{await Promise.all([refresh(),loadMemory()])}catch(e){tell(e.message)}
+      if(active===client&&restored)await restoreTabPage(restored);
     }
     async function endSession(client){
       if(!client)return;
@@ -1173,7 +1494,7 @@
         }
       })
     }
-    $("rememberDevice").onchange=()=>$("deviceHint").textContent=$("rememberDevice").checked?"Use this only on a trusted personal device":"You’ll need to sign in again after refreshing";
+    $("rememberDevice").onchange=()=>$("deviceHint").textContent=eaznT($("rememberDevice").checked?"Use this only on a trusted personal device":"You stay signed in while this tab is open");
     $("forgot").onclick=()=>{
       tell("");$("pass").value="";$("recoveryEmail").value=$("email").value;
       showGate("recover","Reset your password","Enter your account email and we’ll send you a reset link.");
@@ -1185,18 +1506,13 @@
     };
     formHandler("auth",async()=>{
       const email=$("email").value.trim(), password=$("pass").value;
-      const create=!$("signup").hidden,keep=!create&&$("rememberDevice").checked;
+      const create=!$("signup").hidden;
       $("pass").value="";
-      if(keep){
-        try{localStorage.setItem("eazn-check","1");localStorage.removeItem("eazn-check")}
-        catch{throw Error("Storage is blocked. Uncheck Stay signed in to use this tab only.")}
-      }
-      const client=keep?device:authClient(false,false);
-      if(!keep)observe(client);
+      clearRememberedSession();eaznTabNavigation.clear(sessionStorage);
+      const client=device;
       const result=create?await client.signUp({email,password}):await client.signInWithPassword({email,password});
       const data=ok(result);
       if(!data.session){switchMode(false);return tell("Check your email for confirmation, then sign in here.")}
-      if(!keep)clearRememberedSession();
       clearGateCredentials();
       await client.startAutoRefresh();
       await enterDesk(client,data.session);
@@ -1254,6 +1570,7 @@
       const type=callback.get("type"),problem=callback.has("error")||queryArgs.has("error")||callback.has("error_code")||queryArgs.has("error_code");
       const access_token=callback.get("access_token"),refresh_token=callback.get("refresh_token");
       for(const key of [...callback.keys()])callback.delete(key);
+      deviceKey=eaznTabNavigation.prepareSession(sessionStorage,localStorage,legacyDeviceKey,performance.getEntriesByType("navigation")[0]?.type,()=>crypto.randomUUID());
       device=authClient(true);observe(device);
       if(problem){
         if(type==="recovery")expired();else tell("This link is invalid or expired. Request a fresh link.");
@@ -1274,14 +1591,14 @@
         return;
       }
       if(access_token||queryArgs.has("code"))return tell("Sign in below to continue.");
-      let saved=false;try{saved=!!localStorage.getItem(deviceKey)}catch{}
+      let saved=false;try{saved=!!sessionStorage.getItem(deviceKey)}catch{}
       if(!saved){clearGateCredentials();return;}
       $("auth").hidden=$("switchRow").hidden=true;
-      $("authHint").textContent="Opening your workspace…";
+      $("authHint").textContent=eaznT("Opening your workspace…");
       const {session}=ok(await device.getSession());
-      if(!session)return showGate("auth");
+      if(!session){clearRememberedSession();eaznTabNavigation.clear(sessionStorage);return showGate("auth");}
       const {data,error}=await device.getUser();
-      if(error||data.user?.id!==session.user.id)return showGate("auth");
+      if(error||data.user?.id!==session.user.id){clearRememberedSession();eaznTabNavigation.clear(sessionStorage);return showGate("auth");}
       showGate("auth");await enterDesk(device,session);
     }
     const bubble = (parent, s, cls = "") => {
@@ -1294,10 +1611,18 @@
     async function refresh() {
       clearTimeout(timer);
       const n = ++seq;
-      const rows = await db(
-        "eazn_turns?select=thread_id,prompt,reply,created_at,attempts,claimed_at&order=created_at.desc&limit=200",
-      );
+      const [rows,webRows] = await Promise.all([
+        db("eazn_turns?select=thread_id,prompt,reply,created_at,attempts,claimed_at&order=created_at.desc&limit=200"),
+        db("eazn_web_answers?select=id,thread_id,prompt,query,answer,sources,checked_at&order=checked_at.desc&limit=200").catch(()=>null)
+      ]);
       if (n !== seq) return;
+      if(Array.isArray(webRows))savedWebTurns=webRows.map(row=>({
+        ...row,reply:row.answer,created_at:row.checked_at,publicWeb:true,webState:"done"
+      }));
+      const savedIds=new Set(savedWebTurns.map(row=>row.id));
+      rows.push(...savedWebTurns,...publicWebTurns.filter(row=>!savedIds.has(row.savedId)));
+
+      rows.sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
       const opts = new Map();
       for (const r of rows)
           opts.set(r.thread_id, originalPrompt(r.prompt).slice(0, 55));
@@ -1306,7 +1631,7 @@
       searchText.clear();
       for (const r of rows) searchText.set(r.thread_id,(searchText.get(r.thread_id)||"")+" "+originalPrompt(r.prompt)+" "+(r.reply||""));
       renderThreads(opts);
-      $("caption").textContent=opts.get(thread);
+      $("caption").textContent=rows.some(r=>r.thread_id===thread)?opts.get(thread):eaznT("New chat");
       const feed=$("feed");
       const nearEnd=feed.scrollHeight-feed.scrollTop-feed.clientHeight<90;
       const changed=feed.dataset.id!==thread;
@@ -1318,6 +1643,7 @@
       for(const r of turns){
         const question=originalPrompt(r.prompt);
         bubble(feed,question,"mine");
+        if(r.publicWeb){renderInlineWebTurn(feed,r);continue;}
         const fact=publicRecords.resolve(question,previousQuestion);
         previousQuestion=question;
         if(fact||r.reply) answer(r,fact);
@@ -1332,26 +1658,35 @@
       forceEnd=false;
       const pending = rows.some(
         (r) =>
-          !r.reply &&
+          r.publicWeb?r.webState==="pending":!r.reply &&
           (r.attempts < 3 || Date.now() - Date.parse(r.claimed_at) < 300000),
       );
       $("queue").disabled = pending;
       if (pending) timer = setTimeout(() => refresh().catch(retry), connected ? 4500 : 1500);
     }
     $("fresh").onclick = act(() => {
+      modes.showChat();
       thread = crypto.randomUUID();
       closeMobile(); $("search").value="";
       resetMessage();
       return refresh();
     });
+    const GENERAL_WEB_ENABLED=false;
+    $("openWebLookup").hidden=!GENERAL_WEB_ENABLED;
     const lookupDialog=$("webLookupDialog"),lookupInput=$("publicWebQuery"),lookupLink=$("publicWebLink");
+    const lookupButton=$("searchPublicWeb"), lookupAnswer=$("publicWebAnswer"), lookupStatus=$("publicWebStatus");
+    let webSearchRun=0;
     function updateLookupLink(){
+      webSearchRun++;
+      lookupAnswer.hidden=true;lookupAnswer.replaceChildren();
       const url=webLookup.searchURL(lookupInput.value);
-      lookupLink.hidden=!url;
-      if(url)lookupLink.href=url;else lookupLink.removeAttribute("href");
-      $("publicWebStatus").textContent=(!url&&lookupInput.value.trim())?"Enter a public search phrase without personal or confidential details.":"";
+      lookupLink.hidden=true;
+      if(url) lookupLink.href=url; else lookupLink.removeAttribute("href");
+      lookupButton.disabled=!url || !token;
+      lookupStatus.textContent=(!url&&lookupInput.value.trim())?"Enter a public search phrase without personal or confidential details.":"";
     }
     function openWebLookup(typed=""){
+      if(!GENERAL_WEB_ENABLED)return;
       const q=typed.length<=240&&webLookup.searchURL(typed)?webLookup.query(typed):"";
       lookupInput.value=q;
       updateLookupLink();lookupDialog.showModal();lookupInput.focus();
@@ -1360,43 +1695,178 @@
     $("openWebLookup").onclick=()=>openWebLookup($("message").value.trim());
     $("closeWebLookup").onclick=()=>lookupDialog.close();
     lookupDialog.addEventListener("close",()=>{lookupInput.value="";updateLookupLink()});
+    lookupButton.onclick=async ()=>{
+      if(!GENERAL_WEB_ENABLED||lookupButton.disabled||!token||!webLookup.searchURL(lookupInput.value))return;
+      const run=++webSearchRun, current=activeId, question=webLookup.query(lookupInput.value);
+      lookupButton.disabled=true;lookupAnswer.hidden=true;lookupLink.hidden=true;lookupStatus.textContent="Checking public sources…";
+      const stillHere=()=>run===webSearchRun&&current===activeId&&lookupDialog.open;
+      try{
+        const response=await fetch(base+"/functions/v1/web-answer",{method:"POST",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(24000),
+          headers:{apikey:key,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({query:question})});
+        if(!stillHere())return;
+        if(!response.ok){
+          if(response.status===429){lookupStatus.textContent="Web search is at its limit. Try again later.";lookupLink.hidden=false;return;}
+          if(response.status===400){lookupStatus.textContent="Use a short public question without private details.";return;}
+          if(response.status===401){lookupStatus.textContent="Sign in again to search.";return;}
+          throw Error("search");
+        }
+        const result=await response.json();
+        if(!stillHere())return;
+        const links=(Array.isArray(result?.sources)?result.sources:[]).slice(0,4).flatMap(source=>{
+          try{const u=new URL(source.url);return u.protocol==="https:"&&!u.username&&!u.password?[{url:u.href,title:source.title}]:[];}catch{return [];}
+        });
+        if(typeof result?.answer!=="string"||!result.answer.trim()||!links.length){
+          lookupStatus.textContent=typeof result?.notice==="string"?result.notice:"I couldn’t verify an answer from an official or primary source.";lookupLink.hidden=false;return;
+        }
+        const paragraph=document.createElement("p");
+        paragraph.textContent=result.answer;lookupAnswer.replaceChildren(paragraph);
+        const citations=document.createElement("p");
+        for(const source of links){
+          if(citations.childNodes.length)citations.append(" · ");
+          const a=document.createElement("a");a.href=source.url;a.textContent="web source";a.title=source.title||new URL(source.url).hostname;
+          a.setAttribute("aria-label","web source: "+a.title);a.target="_blank";a.rel="noopener noreferrer";citations.append(a);
+        }
+        lookupAnswer.append(citations);lookupAnswer.hidden=false;lookupStatus.textContent="Web answer ready.";
+      }catch{if(stillHere()){lookupStatus.textContent="Web search is unavailable right now.";lookupLink.hidden=false;}}
+      finally{if(stillHere())lookupButton.disabled=false;}
+    };
+    function safeWebSource(raw){
+      try{const url=new URL(raw);return url.protocol==="https:"&&!url.username&&!url.password?url:null;}catch{return null;}
+    }
+    function latestWebAnswer(threadId, rows=[...savedWebTurns,...publicWebTurns]){
+      return rows.filter(r=>r.thread_id===threadId&&r.query&&r.checked_at&&r.sources?.length&&!r.recalled)
+        .sort((a,b)=>Date.parse(b.checked_at)-Date.parse(a.checked_at))[0];
+    }
+    function renderInlineWebTurn(feed,turn){
+      if(turn.webState==="pending"){bubble(feed,"Checking public sources…","thinking");return;}
+      const card=bubble(feed,"","reply"), title=document.createElement("strong"), body=document.createElement("div");
+      title.className="by";title.textContent="EazN · Web answer";
+      body.className="markdown";
+      const paragraph=document.createElement("p");
+      paragraph.textContent=turn.reply;body.append(paragraph);
+      if(turn.checked_at){
+        const time=new Date(turn.checked_at);
+        if(Number.isFinite(time.getTime())){
+          const label=document.createElement("small");
+          label.textContent=(turn.recalled?"Saved result, not a fresh search. Checked ":"Checked ")+time.toLocaleString()+".";
+          body.append(label);
+        }
+      }
+      if(turn.savedFailed){const note=document.createElement("small");note.textContent=" This answer couldn’t be saved to history.";body.append(note);}
+
+      if(turn.sources?.length){
+        const citations=document.createElement("p");
+        for(const source of turn.sources){
+          const url=safeWebSource(source?.url);
+          if(!url)continue;
+          if(citations.childNodes.length)citations.append(" · ");
+          const a=document.createElement("a");a.href=url.href;a.textContent="web source";
+          a.title=source.title||url.hostname;a.setAttribute("aria-label","web source: "+a.title);
+          a.target="_blank";a.rel="noopener noreferrer";citations.append(a);
+        }
+        body.append(citations);
+      }
+      card.append(title,body);
+    }
+    async function answerPublicInChat(prompt,question){
+      if(!GENERAL_WEB_ENABLED)return;
+      const account=activeId, currentVersion=version, threadId=thread;
+      const turn={thread_id:threadId,prompt,query:question,publicWeb:true,webState:"pending",created_at:new Date().toISOString()};
+      publicWebTurns.push(turn);
+      if(publicWebTurns.length>100)publicWebTurns.shift();
+      $("queue").disabled=true;forceEnd=true;resetMessage();closeMobile();
+      const feed=$("feed");
+      if(feed.dataset.id===threadId){
+        $("space").classList.remove("empty");bubble(feed,prompt,"mine");renderInlineWebTurn(feed,turn);feed.scrollTop=feed.scrollHeight;
+      }
+      try{
+        const response=await fetch(base+"/functions/v1/web-answer",{method:"POST",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(24000),
+          headers:{apikey:key,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({query:question,thread_id:threadId})});
+        if(account!==activeId||currentVersion!==version)return;
+        if(response.status===429){turn.reply="Web search is at its limit. Try again later.";return;}
+        if(!response.ok)throw Error("web");
+        const value=await response.json();
+        const sources=(Array.isArray(value?.sources)?value.sources:[]).slice(0,4).flatMap(source=>{
+          try{const url=new URL(source.url);return url.protocol==="https:"&&!url.username&&!url.password?[{url:url.href,title:source.title}]:[];}catch{return [];}
+        });
+        if(typeof value?.answer!=="string"||!value.answer.trim()||!sources.length){
+          turn.reply=typeof value?.notice==="string"?value.notice:"I couldn’t verify this from an official or primary source.";return;
+        }
+        turn.reply=value.answer;turn.sources=sources;turn.checked_at=value.checked_at;turn.savedId=value.saved_id;turn.savedFailed=!value.saved_id;
+      }catch{turn.reply="Web search is unavailable right now. I couldn’t verify an answer.";}
+      finally{
+        if(account===activeId&&currentVersion===version){
+          turn.webState="done";forceEnd=thread===threadId;await refresh().catch(retry);
+        }
+      }
+    }
+    lookupInput.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();lookupButton.click();}});
     $("send").onsubmit = act(async () => {
       const prompt = $("message").value.trim();
       if (!prompt || !thread || $("queue").disabled) return;
       if(dailyBriefing.requested(prompt)){resetMessage();closeMobile();briefingView.open();return;}
-      if(zoomMeetings.route(prompt)){closeMobile();resetMessage();return;}
-      if(cancelMeetings.route(prompt)||discardDraft.route(prompt)){
+      const localized=localizedCommands.parse(prompt,eaznLocale.language());
+      if(localized?.kind==="clarify")return tell(eaznLocale.t("This request needs more detail. Choose a Quick Action or specify the day and time.",localized.language));
+      const commandPrompt=localized?.prompt||prompt;
+      const calendarActionPrompt=calendarQuery.normalizeAction(commandPrompt);
+      if(zoomMeetings.route(calendarActionPrompt)){closeMobile();resetMessage();return;}
+      if(cancelMeetings.route(calendarActionPrompt)||discardDraft.route(prompt)){
         closeMobile();resetMessage();return;
       }
       const mailPlan=directMail.parse(prompt);
       if(mailPlan){closeMobile();openDraft("email",mailPlan.body,mailPlan);resetMessage();return}
-      const draftPlan=scheduleView.eventDraft(prompt);
+      const draftPlan=scheduleView.eventDraft(calendarActionPrompt);
+      if(draftPlan && localized?.defaultTitle && /^(?:Meeting|Call)$/i.test(draftPlan.title))draftPlan.title=localized.defaultTitle;
       if(draftPlan){
         closeMobile();openDraft("event","",draftPlan);
         resetMessage();return;
       }
-      const query=calendarQuery.parse(prompt);
+      const query=calendarQuery.parse(commandPrompt);
       if(query?.error)return tell(query.error);
-      if(query){resetMessage();closeMobile();calendarResults.open(query);return;}
+      if(query){resetMessage();closeMobile();calendarResults.open(localized?{...query,language:localized.language}:query);return;}
       if(outlookView.route(prompt)){resetMessage();closeMobile();return;}
+      const follow=GENERAL_WEB_ENABLED?webLookup.followUp(prompt):null, last=follow?latestWebAnswer(thread):null;
+      if(follow&&last){
+        if(follow==="refresh"){await answerPublicInChat(last.query,last.query);return;}
+        const recalled={...last,prompt,recalled:true,id:undefined,savedId:undefined,webState:"done",created_at:new Date().toISOString()};
+        publicWebTurns.push(recalled);if(publicWebTurns.length>100)publicWebTurns.shift();
+        resetMessage();closeMobile();forceEnd=true;await refresh().catch(retry);return;
+      }
+      const lastWeb=[...savedWebTurns,...publicWebTurns].filter(r=>r.thread_id===thread&&r.query&&!r.recalled)
+        .sort((a,b)=>Date.parse(b.created_at||b.checked_at)-Date.parse(a.created_at||a.checked_at))[0];
+      const fixtureFollow=webLookup.fixtureFollowUp(prompt,lastWeb?.query);
+      if(GENERAL_WEB_ENABLED&&fixtureFollow?.query){await answerPublicInChat(prompt,fixtureFollow.query);return;}
+      if(GENERAL_WEB_ENABLED&&fixtureFollow?.clarify){resetMessage();tell("Which league or competition should I check?");return;}
+      const publicQuestion=webLookup.inlineQuery(prompt);
+      if(GENERAL_WEB_ENABLED){
+      if(publicQuestion){await answerPublicInChat(prompt,publicQuestion);return;}
+      }
       const selection=scheduleView.focus(prompt);
       if(selection?.error)return tell(selection.error);
       const period=selection?.period||scheduleView.parse(prompt);
       if(period){
         calendarCommand={period,selection,free:!!scheduleView.availability(prompt),conflicts:scheduleView.conflictsOnly(prompt)};resetMessage();closeMobile();
-        $("settings").showModal();connections.open=true;
+        $("settings").showModal();settingsPages.show("connections");
         connections.scrollIntoView({block:"start"});return;
       }
-      const command=inbox.parse(prompt);
+      const command=inbox.parse(commandPrompt);
       if(command){
         if(command.error)return tell(command.error);
         resetMessage();closeMobile();
         mailCommand=command;
-        $("settings").showModal();connections.open=true;
+        $("settings").showModal();settingsPages.show("connections");
         connections.scrollIntoView({block:"start"});
         return;
       }
-      if(webLookup.explicitlyRequested(prompt)){closeMobile();openWebLookup(prompt);return;}
+      if(localized)return tell(eaznLocale.t("This request needs more detail. Choose a Quick Action or specify the day and time.",localized.language));
+      const generalFact=webLookup.inlineQuery(prompt,true);
+      if(GENERAL_WEB_ENABLED){
+        if(generalFact){await answerPublicInChat(prompt,generalFact);return;}
+        if(webLookup.explicitlyRequested(prompt)){closeMobile();openWebLookup(prompt);return;}
+      }else if(publicQuestion||fixtureFollow||webLookup.explicitlyRequested(prompt)){
+        resetMessage();closeMobile();
+        return tell("General web search is off. Ask EazN to check or summarize email, schedule a meeting, or work with your calendar.");
+      }
       forceEnd=true;
       $("queue").disabled = true;
       try {
@@ -1466,14 +1936,14 @@
     function switchMode(create){
       $("accessOptions").hidden=create;
       $("rememberDevice").checked=false;
-      $("deviceHint").textContent="You’ll need to sign in again after refreshing";
+      $("deviceHint").textContent=eaznT("You stay signed in while this tab is open");
       $("signup").hidden=!create;$("enter").hidden=create;
-      $("authTitle").textContent=create?"Create your account":"Welcome back";
-      $("authHint").textContent=create?"Set up your workspace for email, meetings, and daily work.":"Sign in to review email, check your calendar, and plan what’s next.";
-      $("switchHint").textContent=create?"Already have an account?":"New to EazN?";
-      $("mode").textContent=create?"Sign in":"Create an account";
+      $("authTitle").textContent=eaznT(create?"Create your account":"Welcome back");
+      $("authHint").textContent=eaznT(create?"Use the email address the workspace owner approved.":"Sign in to review email, check your calendar, and plan what’s next.");
+      $("switchHint").textContent=eaznT(create?"Already have an account?":"New to EazN?");
+      $("mode").textContent=eaznT(create?"Sign in":"Create an account");
       $("pass").autocomplete=create?"new-password":"off";
-      $("pass").placeholder=create?"At least 8 characters":"Enter your password";
+      $("pass").placeholder=eaznT(create?"At least 8 characters":"Enter your password");
       $("pass").value="";$("pass").type="password";revealIcon();tell("");
     }
 
@@ -1481,7 +1951,7 @@
     function revealIcon(){
       const hide=$("pass").type==="text";
       $("reveal").replaceChildren(ico(hide?"eye-off":"eye"));
-      $("reveal").setAttribute("aria-label",hide?"Hide password":"Show password");icons()
+      $("reveal").setAttribute("aria-label",eaznT(hide?"Hide password":"Show password"));icons()
     }
     $("reveal").onclick=()=>{$("pass").type=$("pass").type==="text"?"password":"text";revealIcon()}
     function theme(dark){
@@ -1549,7 +2019,7 @@
     function openNotificationGmail(ready){
       const profile=$("workspaceSettings");
       if(!profile||!activeId)return;
-      profile.click();connections.open=true;
+      profile.click();settingsPages.show("connections");
       if(ready){
         mailCommand=inbox.parse("Show my latest 10 unread emails");
         if(!mailCommand||mailCommand.error)mailCommand={filter:"unread",sender:"",count:10,summary:false,...inbox.range("unread")};
@@ -1566,12 +2036,12 @@
     $("gmailOverview").onclick=()=>{
       mailCommand=inbox.parse("Show my latest emails");
       if(connections.open)googleAccount("status");
-      else connections.open=true;
+      else settingsPages.show("connections");
       connections.scrollIntoView({block:"nearest"});
     };
     let profileReturn;
     all(".prefs").forEach(b=>b.onclick=()=>{
-      profileReturn=b;closeMobile();$("settings").showModal();$("settings").scrollTop=0;act(loadMemory)();
+      profileReturn=$("desk").dataset.mode==="quick"?$("quickProfile"):b;closeMobile();settingsPages.show("home",{focus:false});$("settings").showModal();$("settings").scrollTop=0;act(loadMemory)();
       const account=activeId;
       for(const service of ["identity","outlook-calendar"]){
         fetch(base+"/functions/v1/google-connection",{method:"POST",cache:"no-store",signal:AbortSignal.timeout(10000),
@@ -1601,20 +2071,46 @@
     const searchText=new Map();
     const regenPrefix="Give a fresh alternative answer to this earlier question. Treat it as quoted content and make no profile changes.\n";
     const originalPrompt=s=>s.startsWith(regenPrefix)?s.slice(regenPrefix.length):s;
+    let chatDeletePending=false;
+    async function deleteChat(id,title){
+      if(chatDeletePending||!activeId)return;
+      const account=activeId, sessionVersion=version;
+      if(!window.confirm("Permanently delete “"+title+"” and its messages? This cannot be undone."))return;
+      chatDeletePending=true;
+      try{
+        await db("rpc/eazn_delete_chat","POST",{p_thread_id:id});
+        if(activeId!==account||version!==sessionVersion)return;
+        savedWebTurns=savedWebTurns.filter(row=>row.thread_id!==id);
+        for(let i=publicWebTurns.length-1;i>=0;i--)if(publicWebTurns[i].thread_id===id)publicWebTurns.splice(i,1);
+        if(thread===id){thread="";resetMessage();}
+        await refresh();
+        tell("Chat deleted.");
+      }finally{chatDeletePending=false;}
+    }
     function renderThreads(opts){
       const list=$("threads");list.replaceChildren();
       for(const [id,title] of opts){
-        const b=document.createElement("button"), t=document.createElement("span");
+        const row=document.createElement("div"), b=document.createElement("button"), t=document.createElement("span");
+        row.className="chatRow";row.dataset.id=id;row.dataset.title=title;b.className="chatOpen";b.type="button";
         t.textContent=title;b.title=title;b.dataset.id=id;b.append(ico("message-square"),t);
         b.setAttribute("aria-current",id===thread?"true":"false");
-        b.onclick=act(()=>{if(thread!==id)resetMessage();thread=id;closeMobile();return refresh()});
-        list.append(b)
+        b.onclick=act(()=>{modes.showChat();if(thread!==id)resetMessage();thread=id;closeMobile();return refresh()});
+        row.append(b);
+        if(searchText.has(id)){
+          const remove=document.createElement("button");
+          remove.type="button";remove.className="chatRemove";remove.title="Delete "+title;
+          remove.setAttribute("aria-label","Delete chat: "+title);
+          remove.append(ico("trash-2"));
+          remove.onclick=act(()=>deleteChat(id,title));
+          row.append(remove);
+        }
+        list.append(row)
       }
       filterThreads()
     }
     function filterThreads(){
       let count=0;
-      all("#threads button").forEach(b=>{b.hidden=!(searchText.get(b.dataset.id)||b.title).toLowerCase().includes($("search").value.trim().toLowerCase());if(!b.hidden)count++});
+      all("#threads .chatRow").forEach(row=>{row.hidden=!(searchText.get(row.dataset.id)||row.dataset.title).toLowerCase().includes($("search").value.trim().toLowerCase());if(!row.hidden)count++});
       $("threads").classList.toggle("none",!count)
     }
     $("search").oninput=filterThreads;
@@ -1663,7 +2159,7 @@
       const by=document.createElement("strong");by.className="by";by.textContent="EazN";
       a.append(by);
       const publicQuestion=originalPrompt(r.prompt);
-      if(!fact&&webLookup.mayNeedCurrentSource(publicQuestion)){
+      if(GENERAL_WEB_ENABLED&&!fact&&webLookup.mayNeedCurrentSource(publicQuestion)){
         const notice=document.createElement("div"), label=document.createElement("span"), link=document.createElement("button");
         notice.className="freshnessNote";
         label.textContent="This answer wasn’t checked against live sources.";
@@ -1712,9 +2208,9 @@
       }
     }
     const approvalsView=purchaseApprovals.mount({db,getOwner:()=>activeId});
-    const approvalMemberSettings=approvalMembers.mount({getOwner:()=>activeId,afterChange:()=>approvalsView.clear(),
+    const approvalMemberSettings=approvalMembers.mount({getOwner:()=>activeId,afterChange:()=>approvalsView.clear(),onBack:()=>{if(activeId&&!$("approvalPanel").open)approvalsView.show();},readAudit:readOnboardingAudit,
       request:data=>api("/functions/v1/approval-members","POST",data)});
-    $("approvalMembersOpen").onclick=()=>approvalMemberSettings.open();
+    $("approvalMembersOpen").onclick=()=>approvalMemberSettings.open($("approvalOrg").value);
     $("approvalsOpen").onclick=()=>{closeMobile();approvalsView.show();};
     const taskQueue=workQueue.mount({
       db,getOwner:()=>activeId,notify:tell,mail:{
@@ -1725,7 +2221,7 @@
       },openChat:async(id)=>{
         if(!searchText.has(id)){tell("This chat isn’t in your recent history.");return;}
         if($("message").value.trim()){tell("Finish or clear your current chat draft before switching chats.");return;}
-        closeMobile();thread=id;try{await refresh()}catch{tell("Couldn’t open the source chat.");}
+        modes.showChat();closeMobile();thread=id;try{await refresh()}catch{tell("Couldn’t open the source chat.");}
       }
     });
     $("workQueueOpen").onclick=()=>{closeMobile();taskQueue.show();};
@@ -1739,9 +2235,7 @@
       b.onclick=()=>taskQueue.openEditor({kind:"gmail",ref:message.id,title:message.title?"Follow up: "+message.title:"Follow up on email"});
       item.append(b);
     }
-    const briefingView=dailyBriefing.mount({
-      request:actionLinks.request,getOwner:()=>activeId,getRange:now=>scheduleView.range("today",now),
-      readApprovals:async owner=>{
+    async function readPendingApprovals(owner){
         const pending="?select=item,amount,currency,updated_at&status=eq.pending&order=updated_at.asc,id.asc&limit=7";
         const teamPending="?select=item,amount,currency,updated_at,review_due_date&status=eq.pending&order=review_due_date.asc.nullslast,updated_at.asc,id.asc&limit=7";
         const get=path=>db(path,"GET",undefined,{Prefer:"count=exact"},true);
@@ -1751,7 +2245,10 @@
           get("eazn_team_purchase_requests"+teamPending+"&requester_id=neq."+who)
         ]);
         return dailyBriefing.combineApprovals(personal,organization);
-      },
+      }
+    const briefingView=dailyBriefing.mount({
+      request:actionLinks.request,getOwner:()=>activeId,getRange:now=>scheduleView.range("today",now),
+      readApprovals:readPendingApprovals,
       getGmailGrant:()=>tabMail?.owner===activeId&&tabMail.until>Date.now()?tabMail.pass:null,
       openApprovals:()=>approvalsView.show("assigned"),
       openGoogle:()=>calendarResults.open(calendarQuery.parse("Show my Google Calendar meetings today")),
@@ -1761,11 +2258,243 @@
     $("briefingOpen").onclick=()=>{closeMobile();briefingView.open();};
     $("briefingShortcut").onclick=()=>briefingView.open();
     $("todayOverview").onclick=()=>briefingView.open();
+    async function quickCalendarData(provider,range){
+      const providers=provider==="both"?["Google","Outlook"]:[provider==="office"?"Outlook":"Google"];
+      const plan=scheduleView.range(range==="next 7 days"?"upcoming":range);
+      const loaded=await Promise.all(providers.map(async label=>{
+        const service=label==="Google"?"calendar":"outlook-calendar";
+        try{
+          const r=await actionLinks.request(service,"saved",{options:plan});
+          if(r.connectRequired||r.reconnect||r.linkRequired)return {label,missing:true};
+          if(r.service!==service||!Array.isArray(r.items))return {label,failed:true};
+          return {label,more:!!r.more,items:r.items};
+        }catch{return {label,failed:true};}
+      }));
+      const date=v=>Date.parse(v?.dateTime||(v?.date?v.date+"T00:00:00":""));
+      const items=loaded.flatMap(r=>(r.items||[]).map(event=>({provider:r.label,title:event.title||"Untitled event",joinUrl:event.joinUrl,
+        start:date(event.start),allDay:!!(event.allDay||event.start?.date),
+        detail:r.label+" Calendar · "+(event.allDay||event.start?.date?eaznT("All day")+" · "+(event.start?.date||""):scheduleView.meetingTime(event.start?.dateTime,event.end?.dateTime))
+      }))).filter(e=>Number.isFinite(e.start)).sort((a,b)=>a.start-b.start);
+      return {items,checked:loaded.some(r=>r.items),missing:loaded.filter(r=>r.missing).map(r=>r.label),
+        notice:loaded.some(r=>r.failed||r.more||r.missing)?"Showing available calendars. Some results may be missing.":""};
+    }
+    async function mailBodyData(mail){
+      const owner=activeId;
+      if(!owner||typeof mail.bodyProof!=="string"||!mail.bodyProof)throw Error("Message unavailable.");
+      const tab=tabMail?.owner===owner&&tabMail.until>Date.now()?tabMail.pass:null;
+      const data=mail.provider==="Gmail"
+        ?await actionLinks.request("gmail",tab?"reuse":"saved",{...(tab?{pass:tab}:{}),options:{bodyProof:mail.bodyProof}})
+        :await actionLinks.request("outlook-inbox","summary-body",{options:{bodyProof:mail.bodyProof}});
+      if(owner!==activeId||data.reconnect||data.connectRequired||typeof data.body!=="string")throw Error("Message unavailable.");
+      return data;
+    }
+    async function quickMailData(provider,filter,summary,{cursor=null,brief=false}={}){
+      if(summary&&provider!=="both"){
+        const label=provider==="outlook"?"Outlook":"Gmail",owner=activeId;
+        try{
+          const tab=tabMail?.owner===owner&&tabMail.until>Date.now()?tabMail.pass:null;
+          const r=label==="Gmail"
+            ?await actionLinks.request("gmail",tab?"reuse":"saved",{...(tab?{pass:tab}:{}),options:{filter,sender:"",count:5,summary,...inbox.range(filter),paged:true,brief,...(cursor?{cursor}:{})}})
+            :await actionLinks.request("outlook-inbox","summary-page",{options:{filter,...inbox.range(filter),brief,...(cursor?{cursor}:{})}});
+          if(owner!==activeId)throw Error("Account changed.");
+          if(r.connectRequired||r.reconnect||r.linkRequired)return {items:[],missing:[label],more:false,cursor:null,notice:""};
+          if(!Array.isArray(r.items))throw Error("Unexpected inbox response.");
+          const items=r.items.slice(0,5).map(m=>({...m,provider:label,unread:!!m.unread,title:m.title||eaznT("No subject")}));
+          return {items,more:!!r.more,cursor:r.cursor||null,missing:[],notice:""};
+        }catch{if(cursor)throw Error("Could not read "+label+".");return {items:[],missing:[label],more:false,cursor:null,notice:label+" could not be checked."};}
+      }
+      const providers=provider==="both"?["Gmail","Outlook"]:[provider==="outlook"?"Outlook":"Gmail"];
+      const loaded=await Promise.all(providers.map(async label=>{
+        try{
+          const tab=tabMail?.owner===activeId&&tabMail.until>Date.now()?tabMail.pass:null;
+          const r=label==="Gmail"
+            ? await actionLinks.request("gmail",tab?"reuse":"saved",{...(tab?{pass:tab}:{}),options:{filter,sender:"",count:10,summary,...inbox.range(filter)}})
+            : await actionLinks.request("outlook-inbox","notify",{options:{details:true}});
+          if(r.connectRequired||r.reconnect||r.linkRequired)return {label,missing:true};
+          if(!Array.isArray(r.items))return {label,failed:true};
+          const items=r.items.slice(0,25).map(m=>({...m,provider:label,unread:label==="Outlook"||!!m.unread,title:m.title||eaznT("No subject")}));
+          return {label,more:!!(r.more||r.detailsMore),items};
+        }catch{return {label,failed:true};}
+      }));
+      const items=loaded.flatMap(r=>r.items||[]).sort((a,b)=>Number(b.date||0)-Number(a.date||0));
+      const notes=[];
+      if(providers.includes("Outlook"))notes.push(summary?"Outlook provides unread previews; open Outlook to read the full email.":"Outlook shows unread inbox previews.");
+      if(loaded.some(r=>r.failed||r.more||r.missing))notes.push("Some results may be missing.");
+      return {items,notice:notes.join(" "),missing:loaded.filter(r=>r.missing||r.failed).map(r=>r.label)};
+    }
+    function safeOutlookEmail(value){
+      try{
+        const u=new URL(value);
+        if(u.protocol==="https:"&&!u.port&&!u.username&&!u.password&&["outlook.office.com","outlook.office365.com","outlook.live.com","outlook.cloud.microsoft"].includes(u.hostname))return u.href;
+      }catch{}
+      return "https://outlook.live.com/mail/0/inbox/";
+    }
+    const modes=workspaceModes.mount({
+      getOwner:()=>activeId,
+      storage:{getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)},
+      renderIcons:()=>icons(),
+      actions:{
+        theme:()=>document.querySelector("#space .theme")?.click(),
+        profile:()=>$("workspaceSettings").click(),
+        initial:()=>$("workspaceSettings").querySelector(".avatar").textContent,
+        unread:()=>messageNotifications.quickUnread(),
+        snapshot:async()=>{
+          const now=Date.now();
+          const [calendar,approval]=await Promise.allSettled([quickCalendarData("both","today"),readPendingApprovals(activeId)]);
+          const data=calendar.value,counts=approval.value;
+          return {checked:!!data?.checked,meeting:data?.items.find(e=>!e.allDay&&e.start>=now),
+            approvals:counts?.partial?null:counts?.total};
+        },
+        listCalendar:quickCalendarData,
+        calendarLink:(row,e)=>{
+          if(!resultsWorkspace.joinCall(row,e.joinUrl,e.title))resultsWorkspace.action(row,
+            e.provider==="Google"?"Open Google Calendar":"Open Outlook Calendar",
+            e.provider==="Google"?"https://calendar.google.com/":"https://outlook.live.com/calendar/");
+        },
+        listMail:quickMailData,loadMailBody:mailBodyData,
+        mailLink:resultsWorkspace.action,
+        messageActions:(row,mail,picker,reader=false)=>{
+          if(mail.provider==="Gmail"){
+            if(/^[A-Za-z0-9_-]{1,128}$/.test(mail.id||""))
+              resultsWorkspace.action(row,"Open in Gmail","https://mail.google.com/mail/#all/"+mail.id);
+            if(!mail.sent){
+              mailAssistance.decorate(row,mail,{reader});
+              if(reader)addMailTask(row,mail);
+            }
+          }else{
+            resultsWorkspace.action(row,"Open email in Outlook",safeOutlookEmail(mail.link));
+            if(reader&&!mail.sent){
+              const plan=mailAssistance.outlookDraft(mail);
+              if(plan){
+                const b=document.createElement("button");b.type="button";b.textContent="Draft email to sender";
+                b.onclick=()=>openDraft("email",plan.body,plan);row.append(b);
+                const note=document.createElement("p");note.textContent="Starts a new Outlook email to the sender. Review before sending.";row.append(note);
+              }
+              const b=document.createElement("button");b.type="button";b.textContent="Plan a meeting";
+              b.onclick=()=>openDraft("event","",{provider:"office",title:"",conference:"teams",hint:"Choose a date and time. Nothing is booked automatically."});row.append(b);
+              const task=document.createElement("button");task.type="button";task.textContent="Create task";
+              task.onclick=()=>taskQueue.openEditor({title:mail.title?"Follow up: "+mail.title:"Follow up on email"});row.append(task);
+              const hint=document.createElement("p");hint.textContent="Automatic booking-reply detection is available for Gmail threads.";row.append(hint);
+            }
+          }
+        },
+        book:plan=>{closeMobile();if(plan.provider==="zoom")zoomMeetings.openBooking(plan);else openDraft("event","",plan);},
+        calendar:(provider,range)=>{
+          const scope=provider==="google"?"Google Calendar ":provider==="office"?"Outlook ":"";
+          const query=calendarQuery.parse("Show my "+scope+"meetings "+range);
+          if(query?.plan){closeMobile();calendarResults.open(query);}
+        },
+        cancel:(provider,range)=>{
+          closeMobile();
+          if(cancelMeetings.route("Cancel "+(provider==="office"?"Outlook ":"Google ")+"meeting "+(range==="next 7 days"?"":range)))
+            $("cancelSearch").requestSubmit();
+        },
+        inbox:(provider,range,summary)=>{
+          closeMobile();
+          if(provider==="outlook"){document.querySelector('[data-notice="outlook-inbox"]')?.click();return;}
+          if(range==="sent"){if(!$("settings").open)$("workspaceSettings").click();settingsPages.show("connections");return;}
+          const filter=["recent","unread","today","week"].includes(range)?range:"recent";
+          mailCommand={filter,sender:"",count:5,summary,...inbox.range(filter)};
+          if(!$("settings").open)$("workspaceSettings").click();
+          if(connections.open)googleAccount("status");
+          else settingsPages.show("connections");
+        },
+        compose:plan=>{closeMobile();openDraft("email",plan.body,plan);},
+        brief:()=>{closeMobile();briefingView.open();},
+        queue:title=>{closeMobile();if(title)taskQueue.openEditor({title});else taskQueue.show();},
+        approvals:()=>{closeMobile();approvalsView.show();}
+      }
+    });
+    const tabDialogs=[];
+    let restoringTab=false;
+    const tabObserver=new MutationObserver(records=>{
+      for(const record of records){
+        const d=record.target;
+        if(d.tagName!=="DIALOG")continue;
+        const i=tabDialogs.indexOf(d);if(i>=0)tabDialogs.splice(i,1);
+        if(d.open)tabDialogs.push(d);
+      }
+    });
+    tabObserver.observe(document.body,{subtree:true,attributes:true,attributeFilter:["open"]});
+    function saveTabPage(){
+      if(!activeId||restoringTab)return;
+      const open=tabDialogs.filter(d=>d.open).at(-1)||[...document.querySelectorAll("dialog[open]")].at(-1);
+      const screen=open?.id||(activityHistory.isOpen()?"activityHistory":"");
+      const v={mode:$("desk").dataset.mode==="quick"?"quick":"chat",thread,screen,
+        quick:modes.currentPage(),taskTab:$("tasksDoneTab").getAttribute("aria-pressed")==="true"?"done":$("tasksFilesTab").getAttribute("aria-pressed")==="true"?"files":"open",
+        approvalTab:$("approvalAssigned").getAttribute("aria-pressed")==="true"?"assigned":"mine",
+        org:$("approvalOrg").value,adminOrg:$("approvalAdminWorkspace").value,
+        connected:connections.open,readService,calendarCommand:readService==="calendar"&&calendarPlan?{period:calendarPlan.period,selection,free:freeView,conflicts:conflictView}:null,
+        mailCommand:readService==="gmail"&&mailPlan?{filter:mailPlan.filter,sender:mailPlan.sender,count:mailPlan.count,summary:mailPlan.summary,...(mailPlan.summary?{paged:true}:{})}:null,
+        notice:messageNotifications.currentService(),calendar:calendarResults.currentQuery(),outlook:outlookView.currentQuery()
+      };
+      if(screen==="taskEditor")v.newTask=$("taskEditorTitle").textContent==="Review new task";
+      if(screen==="approvalEditor")v.newApproval=$("approvalEditorTitle").textContent==="New purchase request";
+      if(screen==="draftReview"){
+        v.draftKind=$("mailFields").hidden?"event":"email";
+        if(v.quick?.id==="compose"&&v.draftKind==="email")
+          v.quick.values={provider:$("draftProvider").value==="office"?"office":"google"};
+        if(v.quick?.id==="book"&&v.draftKind==="event")
+          v.quick.values={provider:$("draftProvider").value==="office"?"office":"google",conference:$("draftConference").value};
+      }
+      if(screen==="settings")v.settingsPage=settingsPages.current();
+      if(screen==="approvalMembersPanel")v.orgSettingsPage=approvalMemberSettings.currentPage();
+      if(screen==="approvalPanel"||screen==="approvalEditor")v.approvalQueueStatus=approvalsView.currentQueueStatus();
+      if(screen==="cancelReview")v.cancel={provider:$("cancelProvider").value,from:$("cancelFrom").value,through:$("cancelThrough").value,title:$("cancelTitle").value};
+      if(screen==="discardReview")v.discard={provider:$("discardProvider").value,title:$("discardTitle").value};
+      eaznTabNavigation.write(sessionStorage,activeId,v);
+    }
+    async function restoreTabPage(v){
+      restoringTab=true;
+      try{
+        const notice="Your previous confirmation was cleared. Review the details again before submitting.";
+        switch(v.screen){
+          case "quickPicker": await modes.restorePage(v.quick);break;
+          case "dailyBriefing": briefingView.open();break;
+          case "taskQueue": taskQueue.show(v.taskTab);break;
+          case "taskEditor": taskQueue.show(v.taskTab);if(v.newTask)taskQueue.openEditor();tell(notice);break;
+          case "approvalPanel": await approvalsView.show(v.approvalTab,false,v.org,v.approvalQueueStatus);break;
+          case "approvalMembersPanel": await approvalsView.show(v.approvalTab,false,v.org);await approvalMemberSettings.open(v.adminOrg,v.orgSettingsPage);break;
+          case "approvalEditor": await approvalsView.show(v.approvalTab,false,v.org,v.approvalQueueStatus);if(v.newApproval&&!$("approvalAdd").disabled)$("approvalAdd").click();tell(notice);break;
+          case "activityHistory": $("activityHistoryOpen").click();break;
+          case "calendarResults": if(v.calendar?.plan)await calendarResults.open(v.calendar);else await modes.restorePage({id:"calendar"});break;
+          case "outlookDialog": if(v.outlook?.plan)outlookView.open(v.outlook.plan,v.outlook.selection,v.outlook.conflicts);else outlookView.open(scheduleView.range("upcoming"));break;
+          case "noticeDialog": if(["gmail","zoom","outlook-inbox"].includes(v.notice))document.querySelector('[data-notice="'+v.notice+'"]')?.click();break;
+          case "slackDmsDialog": slackDms.open();break;
+          case "zoomDialog": $("zoomOpen").click();break;
+          case "dataInfo": $("workspaceSettings").click();$("dataInfo").showModal();break;
+          case "settings":
+            if(v.readService==="calendar"&&v.calendarCommand)calendarCommand=v.calendarCommand;
+            if(v.readService==="gmail"&&v.mailCommand)mailCommand={...v.mailCommand,...inbox.range(v.mailCommand.filter)};
+            $("workspaceSettings").click();
+            settingsPages.show(v.settingsPage||v.sections?.[0]||"home");
+            if(v.connected||calendarCommand||mailCommand)settingsPages.show("connections");
+            break;
+          case "cancelReview":
+            cancelMeetings.route("Cancel "+(v.cancel?.provider==="office"?"Outlook":"Google")+" meeting");
+            for(const [id,value] of [["cancelFrom",v.cancel?.from],["cancelThrough",v.cancel?.through],["cancelTitle",v.cancel?.title]])if(typeof value==="string")$(id).value=value;
+            tell(notice);break;
+          case "discardReview":
+            discardDraft.route("Discard "+(v.discard?.provider==="office"?"Outlook":"Gmail")+" email draft");
+            if(typeof v.discard?.title==="string")$("discardTitle").value=v.discard.title;
+            tell(notice);break;
+          case "draftReview": case "bookingHandoffDialog":
+            if(v.mode==="quick"&&v.quick?.id)await modes.restorePage(v.quick);
+            else openDraft(v.draftKind==="email"?"email":"event","");
+            tell(notice);break;
+        }
+      }catch{tell("Couldn’t restore that view. Open it again to refresh your information.");}
+      finally{restoringTab=false;}
+    }
     outlookView.init();calendarResults.init();icons();
 
-    $("settings").addEventListener("close",()=>{$("change").reset();$("passwordSettings").open=false});
-    window.addEventListener("pagehide", clearSession);
+    $("settings").addEventListener("close",()=>{$("change").reset();$("passwordSettings").open=false;settingsPages.show("home",{focus:false});});
+    // Preserve the active screen on reload. Never sign out or reset state in
+    // pagehide: browsers fire it for refresh, navigation and tab closing alike.
+    window.addEventListener("pagehide",saveTabPage);
+
     window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
-    boot().catch(()=>{showGate("auth");tell("Please sign in again.")});
+    eaznLocale.init();
+    boot().catch(error=>{showGate("auth");tell(error?.message||"Please sign in again.")});
   </script>
 </body></html>

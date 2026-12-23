@@ -5,10 +5,12 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.zoom-oauth-callback]
+entrypoint = "./functions/zoom-oauth-callback/index.js"
 # The handler validates EazN sessions on POST and checks one-time OAuth state on GET.
 verify_jwt = false
 
 [functions.gmail-gemini-review]
+entrypoint = "./functions/gmail-gemini-review/index.js"
 # The handler validates the bearer token with Supabase Auth.
 verify_jwt = false
 
@@ -18,4 +20,13 @@ verify_jwt = false
 
 [functions.approval-members]
 # Every operation validates the bearer token through Supabase Auth before querying the database.
+verify_jwt = false
+
+[functions.approval-invite-mail-worker]
+# The worker verifies its dedicated secret.
+verify_jwt = false
+
+[functions.web-answer]
+entrypoint = "./functions/web-answer/index.js"
+# Not exposed as a general-purpose chat feature in the hosted UI.
 verify_jwt = false

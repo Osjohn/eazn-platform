@@ -84,7 +84,7 @@ const purchaseApprovals=(()=>{
     const el=id=>document.getElementById(id),panel=el("approvalPanel"),editor=el("approvalEditor"),form=el("approvalForm");
     const list=el("approvalItems"),status=el("approvalStatus"),formStatus=el("approvalFormStatus");
     const make=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
-    let view="mine",epoch=0,seq=0,scopeSeq=0,active=null,saving=false,page=0,org="",members=[],memberLoaded=false;
+    let view="mine",queueStatus=null,epoch=0,seq=0,scopeSeq=0,active=null,saving=false,page=0,org="",members=[],memberLoaded=false;
     const still=(o,e)=>!!o&&getOwner()===o&&epoch===e;
     function evidenceSelection(){
       const file=el("approvalEvidenceFile").files?.[0];
@@ -157,6 +157,19 @@ const purchaseApprovals=(()=>{
         list.append(row);
       }
     }
+    const queueTiles=[["approvalQueuePending","pending"],["approvalQueueApproved","approved"],["approvalQueueDeclined","declined"],["approvalQueueAll",""]];
+    function syncQueueTiles(){
+      const visible=memberLoaded&&!!org&&view==="assigned"&&canShowReviewerCode(members,org);
+      const onPage=visible&&queueStatus!==null;
+      el("approvalQueueStatusTiles").hidden=!visible||onPage;
+      panel.setAttribute("data-queue-page",String(onPage));
+      panel.setAttribute("data-queue-overview",String(visible&&!onPage));
+      el("approvalQueuePage").hidden=!onPage;
+      el("approvalQueuePageTitle").textContent=onPage?({pending:"Pending approval",approved:"Approved",declined:"Declined"}[queueStatus]||"All organization requests"):"";
+      el("approvalQueuePageOrg").textContent=onPage?(members.find(m=>m.organization_id===org)?.eazn_approval_organizations.name||""):"";
+      if(memberLoaded&&!visible)queueStatus=null;
+      return visible;
+    }
     async function load(offset=0){
       const owner=getOwner(),e=epoch,n=++seq,selected=view;
       if(!uuid.test(owner||"")||!panel.open)return;
@@ -166,14 +179,16 @@ const purchaseApprovals=(()=>{
         if(team&&selected==="assigned"&&!members.some(m=>m.organization_id===team&&m.role==="reviewer")){
           status.textContent="Only approved reviewers can open this queue.";return;
         }
+        if(team&&selected==="assigned"&&queueStatus===null){status.textContent="Choose a status to open the requests.";return;}
+        const filter=team&&selected==="assigned"?queueStatus:"";
         const where=team?"organization_id=eq."+team+(selected==="mine"?"&requester_id=eq."+owner:"&or=(status.eq.pending,reviewed_by.eq."+owner+")")
           :(selected==="mine"?"requester_id":"reviewer_id")+"=eq."+owner;
-        const rows=await db((team?teamTable:table)+"?select="+(team?teamFields:fields)+"&"+where+"&order=updated_at.desc,id.asc&limit=21&offset="+offset);
+        const rows=await db((team?teamTable:table)+"?select="+(team?teamFields:fields)+"&"+where+(filter?"&status=eq."+filter:"")+"&order=updated_at.desc,id.asc&limit=21&offset="+offset);
         if(!still(owner,e)||seq!==n||!panel.open)return;
         if(!Array.isArray(rows))throw new Error();
         if(!rows.length&&offset>0){load(offset-20);return;}
         page=offset;render(rows.slice(0,20));
-        status.textContent=rows.length?"":selected==="mine"?"You haven’t submitted any requests.":"No requests have been assigned to you.";
+        status.textContent=rows.length?"":selected==="mine"?"You haven’t submitted any requests.":filter==="pending"?"No requests are pending approval.":filter==="approved"?"No approved requests are visible to you in this workspace.":filter==="declined"?"No declined requests are visible to you in this workspace.":"No requests have been assigned to you.";
         el("approvalNext").hidden=rows.length<=20;el("approvalBack").hidden=offset===0;
       }catch{if(still(owner,e)&&seq===n&&panel.open)status.textContent="Couldn’t load requests. Select Refresh to try again.";}
     }
@@ -184,15 +199,15 @@ const purchaseApprovals=(()=>{
       el("approvalCode").value=visible?owner:"";
       el("approvalCodeStatus").textContent="";
     }
-    async function show(next="mine",forceRefresh=false){
+    async function show(next="mine",forceRefresh=false,restoreOrg=null,restoreQueue=null){
       const owner=getOwner(),e=epoch;
       if(!uuid.test(owner||""))return;
       view=next==="assigned"?"assigned":"mine";
       const wasOpen=panel.open;
-      if(!wasOpen)panel.showModal();
+      if(!wasOpen){queueStatus=null;panel.showModal();}
       if(!memberLoaded||!wasOpen||forceRefresh){
-        const n=++scopeSeq,previous=memberLoaded?org:null;
-        memberLoaded=false;seq++;list.replaceChildren();displayReviewerCode();
+        const n=++scopeSeq,previous=typeof restoreOrg==="string"?restoreOrg:memberLoaded?org:null;
+        memberLoaded=false;seq++;list.replaceChildren();displayReviewerCode();syncQueueTiles();
         el("approvalAssigned").hidden=true;el("approvalAdd").disabled=true;
         status.textContent="Checking approval workspaces…";
         try{
@@ -204,7 +219,9 @@ const purchaseApprovals=(()=>{
           selector.replaceChildren();
           for(const m of members){const o=make("option",m.eazn_approval_organizations.name);o.value=m.organization_id;selector.append(o);}
           const personal=make("option","Personal (direct reviewer)");personal.value="";selector.append(personal);
+          const priorOrg=org;
           org=previous===""||members.some(m=>m.organization_id===previous)?previous:members[0]?.organization_id||"";
+          if(org!==priorOrg)queueStatus=null;
           selector.value=org;el("approvalOrgRow").hidden=!members.length;memberLoaded=true;
         }catch{
           if(!still(owner,e)||scopeSeq!==n||!panel.open)return;
@@ -213,11 +230,13 @@ const purchaseApprovals=(()=>{
       }
       const canOpenAssigned=!org||canShowReviewerCode(members,org);
       if(!canOpenAssigned&&view==="assigned")view="mine";
+      if(view==="assigned"&&org&&org===restoreOrg&&canOpenAssigned&&queueTiles.some(([,value])=>value===restoreQueue))queueStatus=restoreQueue;
       el("approvalMine").setAttribute("aria-pressed",String(view==="mine"));
       el("approvalAssigned").hidden=!canOpenAssigned;
       el("approvalAssigned").setAttribute("aria-pressed",String(view==="assigned"));
       el("approvalAssigned").textContent=org?"Organization queue":"Assigned to me";
       displayReviewerCode(owner);
+      syncQueueTiles();
       load();
     }
     function openEditor(mode,row=null){
@@ -326,8 +345,18 @@ const purchaseApprovals=(()=>{
     el("approvalMine").onclick=()=>show("mine");
     el("approvalAssigned").onclick=()=>show("assigned");
     el("approvalAdd").onclick=()=>openEditor("new");
-    el("approvalOrg").onchange=()=>{if(saving||editor.open)return;org=members.some(m=>m.organization_id===el("approvalOrg").value)?el("approvalOrg").value:"";show("mine");};
+    for(const [id,value] of queueTiles)el(id).onclick=()=>{
+      if(saving||editor.open||!panel.open||!syncQueueTiles())return;
+      queueStatus=value;syncQueueTiles();el("approvalQueuePageBack").focus();return load();
+    };
+    el("approvalQueuePageBack").onclick=()=>{
+      if(!panel.open||queueStatus===null)return;
+      const backId=queueTiles.find(([,value])=>value===queueStatus)?.[0];
+      queueStatus=null;syncQueueTiles();if(backId)el(backId).focus();return load();
+    };
+    el("approvalOrg").onchange=()=>{if(saving||editor.open)return;queueStatus=null;org=members.some(m=>m.organization_id===el("approvalOrg").value)?el("approvalOrg").value:"";show("mine");};
     el("approvalRefresh").onclick=()=>show(view,true);
+    el("approvalQueuePageRefresh").onclick=()=>show(view,true);
     el("approvalNext").onclick=()=>load(page+20);
     el("approvalBack").onclick=()=>load(Math.max(0,page-20));
     el("approvalCancel").onclick=()=>{if(!saving)editor.close();};
@@ -340,11 +369,11 @@ const purchaseApprovals=(()=>{
       epoch++;seq++;active=null;saving=false;members=[];org="";memberLoaded=false;el("approvalOrgRow").hidden=true;
       if(editor.open)editor.close();if(panel.open)panel.close();
       form.reset();list.replaceChildren();status.textContent=formStatus.textContent="";
-      displayReviewerCode();el("approvalAssigned").hidden=true;
+      displayReviewerCode();el("approvalAssigned").hidden=true;queueStatus=null;syncQueueTiles();
       el("approvalReviewItem").textContent=el("approvalReviewReason").textContent=el("approvalPreviousNote").textContent="";el("approvalReviewExtras").replaceChildren();
       el("approvalSave").disabled=el("approvalCancel").disabled=el("approvalPickEvidence").disabled=el("approvalRemoveEvidence").disabled=false;
     }
-    return {show,clear};
+    return {show,clear,currentQueueStatus:()=>queueStatus};
   }
   return {requestData,decisionData,editable,canShowReviewerCode,requestExtras,reviewDueLabel,requestEvidence,downloadEvidenceData,mount};
 })();

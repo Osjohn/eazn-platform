@@ -1,10 +1,10 @@
 # EazN · Core AI, authentication and persistent memory
 
-**[Open EazN](https://eazn.com.ng/) · Hosted beta · [Release 98 source notes](docs/HOSTED-RELEASE-98.md)**
+**[Open EazN](https://eazn.com.ng/) · Hosted beta · [Release 148 source notes](docs/HOSTED-RELEASE-148.md)**
 
-The sign-in page is public. Conversations and preferences require an account. Signup links return to the HTTPS sign-in page. Workflow 02 automatically handles website questions. Workflow 01 remains a private, inactive prototype. Both exported templates are inactive.
+The sign-in page is public. EazN workspace access is invite-only in the hosted beta; approved company admins may sponsor employee onboarding. Signup links return to the HTTPS sign-in page. Workflow 02 automatically handles website questions. Workflow 01 remains a private, inactive prototype. Both exported templates are inactive.
 
-Users can request an email reset from **Forgot password?** or change their password under **Settings** using their current password. **Stay signed in** is optional and intended for trusted devices. Reset links use a temporary session.
+Users can request an email reset from **Forgot password?** or change their password under **Settings** using their current password. The hosted workspace keeps the login session in the active tab. Reset links use a temporary session.
 
 EazN helps people turn notes into tasks, draft text and ask follow-up questions. A user can save a preferred name or communication style once and start a fresh conversation without carrying over the last conversation's messages.
 
@@ -14,7 +14,7 @@ EazN helps people turn notes into tasks, draft text and ask follow-up questions.
 
 ## Workspace
 
-Switch between My day and Team tasks to draft prompts from your notes. Search recent conversations, review saved preferences, switch themes or copy formatted replies. Regeneration submits a new request.
+Quick Actions is the default workspace; Chat remains available with a saved mode preference. The Action Center has calendar and email tiles. Daily Briefing, Work Queue, Approvals, Activity History and Settings have separate views.
 
 ## What works
 
@@ -56,7 +56,7 @@ Use an empty Supabase sandbox and a private n8n project. The files here are port
 
 ## Review and testing
 
-Run `python tests/check.py` from the repository root. See [verification](docs/VERIFICATION.md) for database and browser checks. Changes go through feature branches and owner review. Keep workflows inactive until separately approved. Use synthetic inputs because execution logs may contain model context.
+Run `python tests/check.py` from the repository root. See the release 148 notes for the full offline regression command and sandbox prerequisites. See [verification](docs/VERIFICATION.md) for database and browser checks. Changes go through feature branches and owner review. Keep workflows inactive until separately approved. Use synthetic inputs because execution logs may contain model context.
 
 [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Engineering decisions](docs/DECISIONS.md) · [Changelog](CHANGELOG.md) · [Agent policy](prompts/central-agent.md)
 

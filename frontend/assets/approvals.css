@@ -31,3 +31,57 @@
 #approvalMembersPanel label{display:block}
 #approvalMembersPanel li{padding-block:.4rem}
 #approvalMembersPanel li button,#approvalMembersPanel li select{margin-right:.5rem}
+#approvalBulkPane>label{display:grid;gap:.4rem;margin:.65rem 0}
+#approvalBulkEmails{width:100%;resize:vertical}
+#approvalBulkList{max-height:13rem;overflow:auto;padding-inline-start:1.65rem;overflow-wrap:anywhere}
+#approvalBulkPane summary{font-weight:700;cursor:pointer}
+
+/* Organization settings is a full workspace page with dedicated, role-gated sections. */
+#approvalMembersPanel[open]{position:fixed;inset:0;margin:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;box-sizing:border-box;border:0;border-radius:0;padding:clamp(18px,4vw,56px);overflow:auto}
+#approvalMembersPanel .orgSettingsHead{position:sticky;top:0;z-index:2;padding:12px 0;margin-bottom:12px;background:var(--bg);border-bottom:1px solid var(--line)}
+#approvalMembersTitle{margin:6px 0;font-size:clamp(1.8rem,4vw,2.6rem)}
+#approvalMembersPanel .orgSettingsNav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#approvalMembersPanel #approvalOrgPageBack[hidden],#approvalMembersPanel #orgTileCreate[hidden]{display:none!important}
+#approvalMembersPanel[data-org-page]:not([data-org-page="home"]) #approvalOrgHub,
+#approvalMembersPanel[data-org-page]:not([data-org-page="home"]) #approvalOrgAdminTiles,
+#approvalMembersPanel[data-org-page="invitations"] #approvalAdminSettings,
+#approvalMembersPanel[data-org-page="create"] #approvalAdminSettings,
+#approvalMembersPanel[data-org-page]:not([data-org-page="create"]) [data-org-panel="create"],
+#approvalMembersPanel[data-org-page]:not([data-org-page="invitations"]) [data-org-panel="invitations"],
+#approvalMembersPanel[data-org-page]:not([data-org-page="members"]) [data-org-panel="members"],
+#approvalMembersPanel[data-org-page]:not([data-org-page="invite"]) [data-org-panel="invite"],
+#approvalMembersPanel[data-org-page]:not([data-org-page="bulk"]) [data-org-panel="bulk"],
+#approvalMembersPanel[data-org-page]:not([data-org-page="history"]) [data-org-panel="history"],
+#approvalMembersPanel[data-org-page]:not([data-org-page="export"]) [data-org-panel="export"]{display:none!important}
+#approvalMembersPanel #approvalAdminSettings[hidden],#approvalMembersPanel #approvalCreateWorkspaceSection[hidden]{display:none!important}
+#approvalMembersPanel [data-org-panel]>summary{display:none}
+#approvalMembersPanel .orgWorkspaceSelector{max-width:38rem}
+#approvalMembersPanel .orgSettingsTiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr;gap:15px}
+#approvalMembersPanel .orgSettingsTile{display:grid;align-content:start;justify-content:stretch;justify-items:start;gap:9px;min-width:0;min-height:150px;padding:19px;margin:0;text-align:left;white-space:normal;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:18px;background:var(--glass-soft,var(--surface));color:var(--ink)}
+#approvalMembersPanel .orgSettingsTile:hover,#approvalMembersPanel .orgSettingsTile:focus-visible{border-color:var(--main)}
+#approvalMembersPanel .orgSettingsTile strong{font-size:1rem;line-height:1.35}
+#approvalMembersPanel .orgSettingsTile>span:last-child{color:var(--muted);font-size:.88rem;font-weight:450;line-height:1.45}
+#approvalMembersPanel .orgSettingsIcon,#approvalPanel .orgSettingsIcon{display:grid;place-items:center;width:39px;height:39px;background:var(--soft);color:var(--main);border-radius:12px}
+#approvalMembersPanel .orgSettingsIcon svg,#approvalPanel .orgSettingsIcon svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#approvalMembersPanel [data-org-panel]{padding:clamp(15px,2vw,24px);border:1px solid var(--line);border-radius:16px;background:var(--surface);min-width:0;overflow-wrap:anywhere}
+#approvalMembersStatus:not(:empty){padding:.8rem;border:1px solid var(--line);border-radius:.75rem}
+@media(max-width:850px){#approvalMembersPanel .orgSettingsTiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:460px){#approvalMembersPanel .orgSettingsTiles{grid-template-columns:minmax(0,1fr)}#approvalMembersPanel .orgSettingsTile{min-height:128px}}
+
+/* Four equal queue destinations; a detail view fills its own page. */
+#approvalPanel[data-queue-overview="true"][open]{box-sizing:border-box;width:min(1120px,94vw);max-width:94vw}
+.approvalQueueStatusTiles:not([hidden]){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr;gap:15px;margin:1rem 0}
+#approvalPanel .approvalQueueStatusTiles button{display:grid;align-content:start;justify-content:stretch;justify-items:start;gap:10px;min-width:0;min-height:152px;padding:clamp(12px,1.5vw,18px);text-align:left;white-space:normal;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:18px;background:var(--glass-soft,var(--surface));color:var(--ink)}
+#approvalPanel .approvalQueueStatusTiles button:hover,#approvalPanel .approvalQueueStatusTiles button:focus-visible{border-color:var(--main)}
+.approvalQueueStatusTiles button strong{font-size:1.05rem}
+.approvalQueueStatusTiles button small{font-size:.85rem;font-weight:450;color:var(--muted)}
+#approvalPanel[data-queue-page="true"][open]{position:fixed;inset:0;box-sizing:border-box;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:clamp(18px,4vw,56px);overflow:auto}
+#approvalPanel[data-queue-page="true"] > :is(#approvalIntro,#approvalOrgRow,.approvalActions,#approvalCodeDetails){display:none}
+#approvalQueuePage:not([hidden]){margin:.5rem 0 1rem}
+#approvalQueuePage h3{margin:.7rem 0 .25rem;font-size:clamp(1.6rem,3vw,2.2rem)}
+#approvalQueuePage p{margin:0;color:var(--muted)}
+#approvalOrgHub .orgSettingsTiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:1200px){#approvalOrgAdminTiles .orgSettingsTiles{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:860px){.approvalQueueStatusTiles:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:460px){.approvalQueueStatusTiles:not([hidden]){grid-template-columns:1fr}#approvalPanel .approvalQueueStatusTiles button{min-height:108px}}
+@media(max-width:460px){#approvalOrgHub .orgSettingsTiles{grid-template-columns:minmax(0,1fr)}}

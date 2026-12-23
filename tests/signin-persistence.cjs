@@ -1,19 +1,34 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const html=fs.readFileSync(path.join(__dirname,'../frontend/index.html'),'utf8');
 const fields={email:{value:'example@example.invalid'},pass:{value:'test-fixture-only'},rememberDevice:{checked:true}};
-const removed=[], listeners=new Map();
+const store=()=>{const map=new Map();return {getItem:k=>map.get(k)||null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)}};
+const localStorage=store(),sessionStorage=store(),listeners=new Map();
 const fn=html.slice(html.indexOf('    function clearGateCredentials()'),html.indexOf('    const ok='));
-const c=vm.createContext({$:(id)=>fields[id],localStorage:{removeItem:k=>removed.push(k)},deviceKey:'eazn-device-v1',
+const c=vm.createContext({$:(id)=>fields[id],localStorage,sessionStorage,deviceKey:'eazn-device-v1-tab',legacyDeviceKey:'eazn-device-v1',
  addEventListener:(event,handler)=>listeners.set(event,handler),EazNAuth:class{constructor(config){this.config=config}},
  base:'https://fixture.invalid',key:'fixture',crypto:{randomUUID:()=>'test-id'},active:null,device:null});
 vm.runInContext(fn,c);
+const nav=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../frontend/assets/tab-navigation.js'),'utf8')+'\neaznTabNavigation');
 assert.match(html,/<form id="auth" autocomplete="off">/);
 listeners.get('pagehide')();
 assert.deepEqual(fields,{email:{value:''},pass:{value:''},rememberDevice:{checked:false}});
 assert.equal(vm.runInContext('authClient(false,false).config.persistSession',c),false);
 assert.equal(vm.runInContext('authClient(true).config.persistSession',c),true);
-assert.deepEqual(removed,[]);
-assert.match(html,/if\(!keep\)clearRememberedSession\(\);\s*clearGateCredentials\(\);\s*await client.startAutoRefresh/);
-assert.match(html,/if\(!saved\)\{clearGateCredentials\(\);return;\}/);
+assert.equal(vm.runInContext('authClient(true).config.storage',c),sessionStorage);
+const id='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222', owner='33333333-3333-4333-8333-333333333333';
+let key=nav.prepareSession(sessionStorage,localStorage,'test-auth','navigate',()=>id);
+sessionStorage.setItem(key,'fictional session');nav.write(sessionStorage,owner,{mode:'quick',screen:'quickPicker',quick:{id:'summary',provider:'gmail',folder:'unread',index:2},thread:id});
+assert.equal(nav.prepareSession(sessionStorage,localStorage,'test-auth','reload',()=>other),key);
+assert.equal(sessionStorage.getItem(key),'fictional session');
+assert.equal(nav.read(sessionStorage,owner).quick.index,2);
+assert.equal(nav.read(sessionStorage,other),null);
+const fresh=store();assert.notEqual(nav.prepareSession(fresh,localStorage,'test-auth','navigate',()=>other),key);assert.equal(fresh.getItem(key),null);
+assert.notEqual(nav.prepareSession(sessionStorage,localStorage,'test-auth','navigate',()=>other),key);assert.equal(sessionStorage.getItem(key),null);assert.equal(nav.read(sessionStorage,owner),null);
+localStorage.setItem('test-auth','legacy sample');
+key=nav.prepareSession(fresh,localStorage,'test-auth','reload',()=>id);assert.equal(fresh.getItem(key),'legacy sample');assert.equal(localStorage.getItem('test-auth'),null);
+nav.clear(sessionStorage);assert.equal(nav.read(sessionStorage,owner),null);
+assert.match(html,/saved=!!sessionStorage.getItem\(deviceKey\)/);
+assert.match(html,/window.addEventListener\("pagehide",saveTabPage\)/);
+assert.doesNotMatch(html,/window.addEventListener\("pagehide",\s*clearSession\)/);
 assert.match(html,/finally\{clearRememberedSession\(\)\}/);
-console.log('Temporary sessions, remembered sessions, cleared form and reload policy verified');
+console.log('Tab-isolated auth, refresh restoration, new-tab login and sign-out policy verified');

@@ -22,12 +22,22 @@ const resultsWorkspace = (() => {
     if (!href) return;
     const link = document.createElement("a");
     link.className = "resultAction";
-    link.textContent = label;
+    link.textContent = typeof eaznT==="function"?eaznT(label):label;
     link.href = href;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     item.append(link);
+    return link;
   }
 
-  return {status,row,action};
+  function joinCall(item, value, title) {
+    const href = typeof safeCallLink === "function" ? safeCallLink(value) : "";
+    if (!href) return false;
+    const link = action(item, "Join call", href);
+    link.className += " joinCall";
+    if (title) link.setAttribute("aria-label", link.textContent + ": " + title);
+    return true;
+  }
+
+  return {status,row,action,joinCall};
 })();

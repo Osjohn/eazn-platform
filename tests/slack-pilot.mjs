@@ -24,6 +24,9 @@ function backend(changes={}){
       const {sub}=JSON.parse(Buffer.from(access.split(".")[1],"base64url").toString());
       return reply({id:sub});
     }
+    if(path==="/rest/v1/rpc/eazn_workspace_allowed_for_service"){
+      const {p_user}=JSON.parse(init.body);return reply([owner,other].includes(p_user));
+    }
     if(path==="/rest/v1/eazn_slack_ephemeral"){
       assert.equal(init.headers.Authorization,"Bearer test-service-key");
       const matches=[...store.values()].filter(row=>[...url.searchParams].every(([field,where])=>{

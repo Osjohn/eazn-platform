@@ -1,2 +1,2 @@
-import { createGoogle } from "../_shared/google.js";
+import { createGoogle } from "./google.js";
 Deno.serve(createGoogle(name => Deno.env.get(name)).callback);

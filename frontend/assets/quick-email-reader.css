@@ -1,0 +1,51 @@
+/* A reading page keeps the existing Quick Actions header and scroll container.
+   The action sidebar sits outside the message body; it cannot obscure text. */
+#quickPicker[data-reader="true"] > .row h2 {
+  font-size: clamp(1.5rem, 3vw, 2.5rem);
+  overflow-wrap: anywhere;
+}
+#quickPicker[data-reader="true"] > .row > div { min-width: 0; }
+#quickPickerResults > .qaReaderToolbar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 12px 22px;
+  margin-bottom: 12px;
+}
+.qaReaderMeta { color: var(--qa-dim,var(--muted)); margin: 0; overflow-wrap:anywhere; min-width:0; }
+#quickPickerResults .qaReaderGrid {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(240px,300px);
+  gap: clamp(15px,2vw,28px); align-items:start; min-width:0;
+}
+.qaReaderMessage,.qaReaderActions {
+  min-width:0; background:var(--qa-glass,var(--surface));
+  border:1px solid var(--qa-edge,var(--line)); border-radius:18px;
+  padding:clamp(16px,2.2vw,30px); box-sizing:border-box;
+}
+.qaReaderMessage h3,.qaReaderActions h3 { margin:0 0 18px; font-size:1.13rem; color:var(--qa-ink,var(--ink)); }
+.qaReaderBody {
+  font:inherit; line-height:1.75; margin:0; white-space:pre-wrap; overflow-wrap:anywhere;
+  color:var(--qa-ink,var(--ink)); min-width:0;
+}
+.qaReaderNotice { color:var(--qa-dim,var(--muted)); margin:0 0 14px; }
+.qaReaderNotice:empty { display:none; }
+.qaReaderActions { position:sticky; top:0; }
+.qaReaderControls,.qaReaderControls > div {
+  display:flex; flex-direction:column; align-items:stretch; gap:10px;
+}
+.qaReaderControls p { font-size:.9rem; color:var(--qa-dim,var(--muted)); margin:0; overflow-wrap:anywhere; }
+#quickPicker .qaReaderControls > button,
+#quickPicker .qaReaderControls > div > button {
+  width:100%; text-align:left; min-height:46px; white-space:normal;
+}
+#quickPicker .qaReaderControls a { display:block; padding:8px 0; overflow-wrap:anywhere; }
+@media(max-width:760px) {
+  #quickPickerResults .qaReaderGrid { grid-template-columns:minmax(0,1fr); }
+  .qaReaderActions { position:static; }
+}
+
+/* The short brief is distinct from the full-text reader. */
+.qaBrief{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;width:100%;min-width:0}
+.qaBriefSection{padding:12px 16px;border-radius:12px;border:1px solid var(--qa-edge,var(--line));background:var(--qa-glass,var(--surface));min-width:0}
+.qaBriefSection h4{font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--qa-mint,var(--main));margin:0 0 6px}
+.qaBriefSection p,.qaBriefSection ul{margin:0;font-size:1rem;line-height:1.5;overflow-wrap:anywhere}
+.qaBriefSection ul{padding-left:1.2rem}
+.qaBriefNote{margin:0;color:var(--qa-dim,var(--muted));font-size:.85rem}
+@media(min-width:900px){.qaBrief{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}.qaBriefSection:first-child{grid-row:span 2}.qaBriefNote{grid-column:1/-1}}

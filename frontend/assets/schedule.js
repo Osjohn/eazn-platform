@@ -183,8 +183,9 @@ const scheduleView=(()=>{
   }
   function meetingTime(start,end){
     const from=new Date(start),to=new Date(end);
-    const date=d=>d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
-    const clock=d=>d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",hour12:true}).replace(/\s+/g," ");
+    const locale=typeof eaznLocale==="object"?eaznLocale.local():undefined;
+    const date=d=>d.toLocaleDateString(locale||"en-US",{month:"short",day:"numeric",year:"numeric"});
+    const clock=d=>d.toLocaleTimeString(locale||"en-US",{hour:"numeric",minute:"2-digit",hour12:!locale}).replace(/\s+/g," ");
     return date(from)+", "+clock(from)+" – "+(date(from)===date(to)?"":date(to)+", ")+clock(to);
   }
   function range(period,now=new Date()){
@@ -224,19 +225,43 @@ const scheduleView=(()=>{
       'Time and overlaps exclude all-day events and events marked free.'
     ]};
   }
+  const dayValue=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+  function localAt(day,clock){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!/^\d{2}:\d{2}$/.test(clock))return new Date(NaN);
+    const d=new Date(day+"T"+clock);
+    if(!Number.isFinite(+d)||dayValue(d)!==day||String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")!==clock)return new Date(NaN);
+    return d;
+  }
   function eventDraft(input,now=new Date()){
     const request=input.trim().replace(/[?.!]+$/,'').match(/^(?:(?:can|could|would) you )?(?:please )?(?:schedule|book|arrange|set up|plan|create|add)(?: me)? (?:an? |the |my )?(.+)$/i);
     if(!request||!(/\b(?:meeting|event|appointment|call|sync|check-in|reminder|google meet|zoom|microsoft teams)\b/i.test(request[1]))||
        /\b(?:email|mail|draft|delete|cancel|reschedule|send|reminder)\b/i.test(request[1]))return null;
-    const raw=request[1];
-    const conference=/\b(?:google meet|meet link)\b/i.test(raw)?'meet':/\b(?:microsoft teams|teams meeting|teams call|teams link|(?:on|via|using|with) teams)\b/i.test(raw)?'teams':/\bzoom\b/i.test(raw)?'zoom':'none';
-    const provider=/\b(?:outlook|microsoft 365)\b/i.test(raw)||conference==='teams'?'office':'google';
-    let text=raw.replace(/\s+/g,' ').replace(/\s+(?:to|on) my calendar\b/i,'')
-      .replace(/\b(?:on|via|using|with|in) (?:google meet|microsoft teams|teams|zoom|outlook|google calendar|microsoft 365)(?:\s+with (?:a )?(?:meeting|call) link)?\b/ig,' ')
+    const names=[];
+    const raw=request[1].replace(/"[^"]*"|“[^”]*”/g,value=>{
+      const ordinal=names.push(value)-1;
+      return "EaznQuotedTitle"+ordinal+"X";
+    });
+    const restore=(value,keepQuotes=false)=>value.replace(/EaznQuotedTitle(\d+)X/gi,(_,i)=>keepQuotes?names[i]:names[i].slice(1,-1));
+    const noLinkPattern=/\b(?:(?:with\s+)?no|without(?: an?| the)?|do not add(?: an?| the)?|don't add(?: an?| the)?)\s+(?:(?:a|an|any|the)\s+)?(?:(?:google meet|microsoft teams|zoom|meet|teams)(?: link)?|(?:video|call|meeting|conference|join|online meeting) links?)\b|\b(?:in[ -]person|on[ -]site)\b/i;
+    const noLink=noLinkPattern.test(raw);
+    const platformText=raw.replace(noLinkPattern," ");
+    const explicit=/\b(?:google meet|meet link|(?:on|via|using|with) meet)\b/i.test(platformText)?'meet':
+      /\b(?:microsoft teams|teams meeting|teams call|teams link|(?:on|via|using|with) teams)\b/i.test(platformText)?'teams':/\bzoom\b/i.test(platformText)?'zoom':'';
+    const provider=/\b(?:outlook|microsoft 365|microsoft calendar)\b/i.test(platformText)||explicit==='teams'?'office':'google';
+    const autoConference=!noLink&&!explicit&&/\b(?:call|meeting)s?\b/i.test(platformText);
+    const conference=noLink?'none':explicit||(autoConference?(provider==='office'?'teams':'meet'):'none');
+    const linkHint=autoConference?(conference==='teams'?'Microsoft Teams':'Google Meet')+' selected. ':'';
+    let text=platformText.replace(/\s+/g,' ').replace(/\s+(?:to|on) my calendar\b/i,'')
+      .replace(/\b(?:on|via|using|with|in) (?:google meet|microsoft teams|teams|zoom|outlook(?: calendar)?|google calendar|google|microsoft 365|microsoft calendar|meet)(?:\s+with (?:a )?(?:meeting|call) link)?\b/ig,' ')
       .replace(/\b(?:google meet|microsoft teams|zoom) (?=meeting|call)\b/ig,'')
       .replace(/\s+/g,' ').trim();
     const hint='Review the title and choose the local start and end times. No guests will be invited.';
-    const manual=()=>({title:text.length<=160?text:'',hint,conference,provider});
+    let draftDate="";
+    const manual=()=>{
+      const title=restore(text,true);
+      return {title:title.length<=160?title:'',hint:linkHint+(draftDate?'Date filled from your request. Choose the local start and end times. No guests will be invited.':hint),
+        conference,provider,autoConference,...(draftDate?{draftDate}:{})};
+    };
     if(/\b(?:every|daily|weekly|monthly|recurring|repeat|except|until further|and then|invite|utc|gmt|est|pst|wat|cet|time zone)\b/i.test(text))return manual();
     const days=text.match(/\b(?:today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{4}-\d{2}-\d{2})\b/gi);
     if(days?.length!==1||/\b(?:next|last|this) (?:mon|tue|wed|thu|fri|sat|sun)/i.test(text))return manual();
@@ -249,10 +274,20 @@ const scheduleView=(()=>{
       const weekday=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'].indexOf(day);
       date.setDate(date.getDate()+(day==='tomorrow'?1:(weekday-date.getDay()+7)%7||7));
     }
+    if(dayValue(date)>=dayValue(now))draftDate=dayValue(date);
     text=text.replace(/\b(?:(?:on|for) )?(?:today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{4}-\d{2}-\d{2})\b/i,' ').replace(/\s+/g,' ').trim();
     const length=text.match(/\bfor (\d+) (minutes?|mins?|hours?|hrs?)\b/i);
-    const duration=length?Number(length[1])*(/^h/i.test(length[2])?60:1):30;
+    const duration=length?Number(length[1])*(/^h/i.test(length[2])?60:1):60;
     if(length)text=text.replace(length[0],'').trim();
+    // A clock after “for” is a start time; numeric durations were handled above.
+    text=text.replace(/\bfor (?=(?:\d{1,2}(?::[0-5]\d)?\s*(?:a\.?m\.?|p\.?m\.?)\b|\d{1,2}:[0-5]\d\b|noon\b|midday\b|midnight\b))/i,"at ");
+    text=text.replace(/(?:[, ]+)(?:please|thanks|thank you)\s*$/i,"").replace(/[, ]+$/,"").trim();
+    // Also accept an unambiguous trailing time in short prompts: “call today 9am”.
+    // Never infer a clock from a bare number or override an explicit time range.
+    const explicitClock=/(?:^|\s)(\d{1,2}(?::[0-5]\d)?\s*[ap]\.?\s*m\.?|\d{1,2}:[0-5]\d|noon|midday|midnight)$/i;
+    const bare=text.match(explicitClock);
+    if(bare&&bare.index>0&&!/\b(?:at|from|between|before|after|by|until|for)\b/i.test(text.slice(0,bare.index)))
+      text=text.slice(0,bare.index)+" at "+bare[1];
     const time=text.match(/\b(?:at|from|between) (?:\d|noon|midday|midnight|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve).*/i);
     if(!time||duration<1||duration>1440)return manual();
     const normalized=normalizeQuestion(time[0].toLowerCase());
@@ -260,7 +295,7 @@ const scheduleView=(()=>{
     if(!clock||clock.error||!['at','between'].includes(clock.op)||clock.text.trim()!==normalized||length&&clock.to!==null)return manual();
     const start=new Date(date);
     start.setHours(Math.floor(clock.from/60),clock.from%60,0,0);
-    if(start<=now||start.getHours()*60+start.getMinutes()!==clock.from)return manual();
+    if(start.getHours()*60+start.getMinutes()!==clock.from)return manual();
     const end=new Date(+start+duration*60000);
     if(clock.to!==null){
       end.setTime(+date);
@@ -268,9 +303,25 @@ const scheduleView=(()=>{
       if(end<=start||end.getHours()*60+end.getMinutes()!==clock.to)return manual();
     }
     let title=text.slice(0,time.index).replace(/[, ]+$/,'').replace(/^(?:meeting|event|appointment|call) (?:called|named|titled|about) /i,'').replace(/^["“](.*)["”]$/,'$1');
-    if(!title||title.length>160||/\b(?:before|after|between|at \d|for \d)\b/i.test(title))return manual();
+    if(!title||/\b(?:before|after|between|at \d|for \d)\b/i.test(title))return manual();
+    title=restore(title);
+    if(title.length>160)return manual();
     title=title.charAt(0).toUpperCase()+title.slice(1);
-    return {title,start:+start,end:+end,conference,provider,hint:(!length&&clock.to===null?'I used 30 minutes. ':'')+'Review these local times. No guests will be invited. Review the details before confirming.'};
+    const past=+start<=+now;
+    const explanation=past?'The requested start time has already passed. Choose a future time before continuing. ':!length&&clock.to===null?'I used one hour. You can edit the end time. ':'';
+    return {title,start:+start,end:+end,conference,provider,autoConference,past,hint:explanation+linkHint+'Review these local times. No guests will be invited.'};
   }
-  return {eventDraft,focus,select,availability,openings,labels,parse,range,summarize,conflictsOnly,meetingTime};
+  // Calendar summaries live in the same normal scroll flow as the event cards.
+  // They are deliberately distinct from the mail digest layout.
+  function summaryCard(doc,title,lines,note=""){
+    const card=doc.createElement("li"),heading=doc.createElement("strong"),stats=doc.createElement("div");
+    card.className="calendarDigest";
+    heading.className="calendarDigestTitle";heading.textContent=title;
+    stats.className="calendarDigestStats"+(lines.length===1?" calendarDigestSingle":"");
+    for(const line of lines){const item=doc.createElement("span");item.textContent=line;stats.append(item)}
+    card.append(heading,stats);
+    if(note){const detail=doc.createElement("small");detail.className="calendarDigestNote";detail.textContent=note;card.append(detail)}
+    return card;
+  }
+  return {eventDraft,localAt,focus,select,availability,openings,labels,parse,range,summarize,conflictsOnly,meetingTime,summaryCard};
 })();

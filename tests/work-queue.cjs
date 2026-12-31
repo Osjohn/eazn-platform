@@ -36,3 +36,10 @@ for(const invalid of ["javascript:alert(1)","http://drive.google.com/file/d/demo
 assert.match(html,/id="tasksFilesTab"/);
 assert.match(html,/id="taskFileUrl"/);
 console.log("File link allowlist, preserved share parameters, edit/remove input, and Files tab entry point passed");
+assert.equal(q.source('outlook','AAMk+/==','A'.repeat(32)).source_type,'outlook');
+assert.equal(q.source('outlook','fake','bad').source_type,'manual');
+assert.equal(q.source('gmail','m123','B'.repeat(48)).mail_bookmark,'B'.repeat(48));
+assert.match(html,/id="taskDetail"/);
+assert.match(html,/Add to My To-Do/);
+assert.doesNotMatch(html,/id="queueMail"/);
+assert.match(html,/case "taskDetail": taskQueue.show/);

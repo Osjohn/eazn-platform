@@ -1,0 +1,36 @@
+#teamWorkPanel{width:min(1100px,96vw);max-height:92dvh;padding:0;overflow:auto;overscroll-behavior:contain}
+#desk[data-mode="quick"]:not([hidden]) ~ #teamWorkPanel[open]{position:fixed;inset:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;box-shadow:none}
+#teamWorkPanel .teamHead{display:flex;justify-content:space-between;gap:16px;align-items:start;padding:clamp(20px,3vw,42px);border-bottom:1px solid var(--line);background:var(--surface)}
+#teamWorkPanel h2{font-family:Instrument,serif;font-size:clamp(2rem,4vw,3.4rem);font-weight:400;margin:.3rem 0}
+#teamWorkPanel p{overflow-wrap:anywhere}#teamWorkPanel .teamHead p{margin:.4rem 0;color:var(--muted)}
+.teamContent{max-width:1180px;margin:auto;padding:clamp(16px,3vw,40px)}
+#teamWorkPanel button{min-height:42px;padding:9px 15px;border-radius:11px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700}
+#teamWorkPanel button:not(:disabled):hover{border-color:var(--ui-accent)}
+#teamWorkPanel button:disabled{opacity:.48;cursor:not-allowed}
+#teamWorkPanel #teamCreate,#teamWorkPanel button[type="submit"]{background:var(--main);color:var(--on)}
+.teamControls{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.teamControls>label{flex:1;min-width:200px}
+#teamWorkPanel label{display:grid;gap:6px;font-weight:700}
+#teamWorkPanel :is(input,textarea,select){width:100%;min-width:0;font:inherit;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:inherit}
+#teamWorkPanel textarea{resize:vertical}
+#teamWorkPanel #teamWorkForm:not([hidden]),.teamInline:not([hidden]){border:1px solid var(--line);border-radius:15px;padding:16px;background:var(--ui-panel);display:grid;gap:13px;margin:16px 0}
+.teamFormGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#teamWorkList{display:grid;gap:12px;margin:14px 0}
+.teamTask{border:1px solid var(--line);border-radius:16px;padding:clamp(14px,2vw,24px);background:var(--surface);min-width:0}
+.teamTaskTop{display:flex;justify-content:space-between;gap:12px;align-items:start}
+.teamTask h3,.teamInline h4{margin:0 0 7px;overflow-wrap:anywhere}
+.teamBadge{color:var(--ui-accent);background:var(--ui-panel);border-radius:9px;padding:4px 9px;font-size:.9rem;flex:none}
+.teamBadge[data-late="yes"]{color:#c53232}.dark .teamBadge[data-late="yes"]{color:#ff9c9c}
+.teamTask small,#teamPage{color:var(--muted);font-size:.9rem}
+.teamText,.teamResult p{white-space:pre-wrap;margin:10px 0;overflow-wrap:anywhere}
+.teamResult{margin:10px 0;background:var(--ui-panel);padding:11px;border-radius:10px}
+.teamButtons{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:9px}
+#teamWorkStatus{color:var(--ui-accent);min-height:1.3em}
+@media(max-width:650px){.teamFormGrid{grid-template-columns:1fr}.teamTaskTop{flex-direction:column;align-items:start}.teamControls>label{flex-basis:100%}}
+#teamWorkPanel .teamButtons{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;flex-wrap:wrap}
+#teamWorkPanel .teamButtons button{width:auto;flex:0 0 auto}
+
+#teamWorkPanel .teamReplyButtons button[data-decision="approved"]{background:var(--main);color:var(--on)}
+#teamWorkPanel .teamReplyButtons button[data-decision="denied"]{border-color:#c97a7a;color:var(--ink)}
+.teamClarification[data-decision="approved"]{border-left:3px solid var(--ui-accent)}
+.teamClarification[data-decision="denied"]{border-left:3px solid #c97a7a}

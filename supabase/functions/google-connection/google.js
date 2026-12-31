@@ -468,7 +468,8 @@ export function createGoogle(env){
          ...(sent?{to:(Array.isArray(m.toRecipients)?m.toRecipients:[]).slice(0,20).map(r=>typeof r?.emailAddress?.address==='string'?r.emailAddress.address.slice(0,254):'').filter(Boolean).join(', ').slice(0,1000),sent:true}:{}),
          summary:text,...(details?{brief:details}:{}),text,...(!sent?{bodyContext:text}:{}),date:Date.parse(sent?m.sentDateTime:m.receivedDateTime)||0,unread:!sent&&m.isRead===false,
          link:typeof m.webLink==='string'?m.webLink.slice(0,2048):'',
-         bodyProof:await protect(secret,inboxCtx('body-v1'),JSON.stringify({id:m.id,until:Date.now()+3600000}))});
+         bodyProof:await protect(secret,inboxCtx('body-v1'),JSON.stringify({id:m.id,until:Date.now()+3600000})),
+         ...(!sent?{taskBookmark:await protect(secret,inboxCtx('todo-v1'),JSON.stringify({id:m.id}))}:{})});
        }
        const next=outlookNext(data['@odata.nextLink'],filter);
        return json({service,items,more:!!data['@odata.nextLink'],cursor:next?await protect(secret,inboxCtx('page-v1'),JSON.stringify({providerCursor:next,queryKey,until:Date.now()+3600000})):null});
@@ -476,6 +477,18 @@ export function createGoogle(env){
      }
      if(action==='summary-body'){
       try{
+       if(options?.taskBookmark!==undefined){
+        if(typeof options.taskBookmark!=='string'||options.taskBookmark.length>4096)return json({error:'invalid_message'},400);
+        const proof=JSON.parse(await protect(secret,inboxCtx('todo-v1'),options.taskBookmark,true));
+        if(!outlookMessageId(proof.id))return json({error:'invalid_message'},400);
+        const response=await http('https://graph.microsoft.com/v1.0/me/messages/'+encodeURIComponent(proof.id)+'?$select=id,conversationId,subject,from,receivedDateTime,body,webLink,isDraft,bodyPreview',
+         {headers:{Authorization:'Bearer '+fresh.access_token,Prefer:'outlook.body-content-type="text"'}});
+        if(response.status===401||response.status===403)return json({connectRequired:true});
+        if(!response.ok)throw Error();
+        const m=await response.json();if(m.id!==proof.id||m.isDraft)throw Error();
+        const parsed=outlookBody(m.body);
+        return json({service,...parsed,mail:{id:m.conversationId||m.id,messageId:m.id,title:m.subject||'(No subject)',from:m.from?.emailAddress?.address||'',date:Date.parse(m.receivedDateTime)||0,link:m.webLink||'',bodyContext:parsed.body.slice(0,4000)}});
+       }
        if(typeof options?.bodyProof!=='string'||options.bodyProof.length>16384)return json({error:'invalid_message'},400);
        const proof=JSON.parse(await protect(secret,inboxCtx('body-v1'),options.bodyProof,true));
        if(!outlookMessageId(proof.id)||proof.until<=Date.now())return json({error:'invalid_message'},400);
@@ -1226,6 +1239,26 @@ export function createGoogle(env){
      if(!grant.token || !Number.isFinite(grant.until)||grant.until<=Date.now())return json({reconnect:true});
      try{
       const inboxCtx=purpose=>({user_id:id,subject:link.subject,ticket:link.linked_at,purpose:'gmail-inbox-'+purpose});
+      const todoCtx={user_id:id,subject:link.subject,ticket:'v1',purpose:'gmail-inbox-todo-v1'};
+      if(options?.taskBookmark!==undefined){
+       if(typeof options.taskBookmark!=='string'||options.taskBookmark.length>4096)return json({error:'invalid_message'},400);
+       const proof=JSON.parse(await protect(client_secret+'|'+key,todoCtx,options.taskBookmark,true));
+       if(!gmailMessageId(proof.id))return json({error:'invalid_message'},400);
+       const response=await http('https://gmail.googleapis.com/gmail/v1/users/me/messages/'+encodeURIComponent(proof.id)+'?format=full&fields=id,threadId,internalDate,labelIds,payload,snippet',{headers:{Authorization:'Bearer '+grant.token}});
+       if(response.status===401||response.status===403)return json({reconnect:true});
+       if(!response.ok)throw Error();
+       const m=await response.json();if(m.id!==proof.id||m.labelIds?.includes('DRAFT'))throw Error();
+       const header=name=>m.payload?.headers?.find(h=>h.name?.toLowerCase()===name)?.value||'';
+       const parsed=gmailBody(m.payload),mail={id:m.threadId||m.id,messageId:m.id,title:header('subject')||'(No subject)',from:header('from'),date:m.internalDate,bodyContext:parsed.body.slice(0,4000),sent:m.labelIds?.includes('SENT')===true};
+       const recipient=mail.from.match(/<([^<>]+)>\s*$/)?.[1]||mail.from.trim();
+       if(!mail.sent&&recipient&&header('message-id')&&m.threadId){
+        mail.replyProof=await protect(client_secret+'|'+key,{user_id:id,subject:link.subject,ticket:link.linked_at,purpose:'reply-source'},JSON.stringify({id:m.id,title:mail.title,recipient,from:mail.from.slice(0,300),threadId:m.threadId,messageId:header('message-id'),references:header('references').slice(-3000),until:Date.now()+3600000}));
+        const draft=makeDraft(mail,{optional:true});if(draft)mail.builtInDraft={version:4,...draft};
+        const receipts=await db('eazn_action_receipts',{...mine,status:'eq.sent',reply_account:'eq.'+link.subject,reply_source:'eq.'+m.id,select:'reply_recipient,follow_up_due',order:'created_at.desc',limit:'1'});
+        if(receipts?.length){mail.replyState=receipts[0].follow_up_due?'awaiting':'sent';mail.replyRecipient=receipts[0].reply_recipient;}
+       }
+       return json({service:'gmail',...parsed,mail});
+      }
       if(options?.bodyProof!==undefined){
        if(typeof options.bodyProof!=='string'||options.bodyProof.length>16384)return json({error:'invalid_message'},400);
        let proof;
@@ -1272,6 +1305,7 @@ export function createGoogle(env){
       };
       for(const item of data.items){
        const {replyMeta}=item;
+       if(gmailMessageId(item.messageId))item.taskBookmark=await protect(client_secret+'|'+key,todoCtx,JSON.stringify({id:item.messageId}));
        delete item.replyMeta;
        await proofFor(item,replyMeta,item.from);
        if(item.replyProof){

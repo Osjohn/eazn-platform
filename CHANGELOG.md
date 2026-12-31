@@ -1,5 +1,12 @@
 # Changelog
 
+## Hosted releases 151–153 source sync
+
+- Added workspace-delegated tasks, submission and manager review, assignment-scoped permissions and timestamped history.
+- Added manager approval/denial of waiting questions and role-specific Assign Task / Assigned Task labels.
+- Replaced Work Queue with My To-Do, a private list of manually created tasks and deliberately saved Gmail/Outlook emails. Reopens the exact message using an account-bound encrypted reference rather than storing its body.
+- Preserved Google OAuth scopes, existing tasks and confirmation rules.
+
 ## Hosted releases 149–150 source sync
 
 - Replaced n8n-dependent authenticated chat with a dedicated Supabase Edge Function calling Gemini directly; bounded thread context, token-authenticated worker, leases, retries and scheduled recovery.

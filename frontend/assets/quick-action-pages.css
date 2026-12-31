@@ -2,7 +2,7 @@
    dialog semantics, keyboard focus, close handlers and confirmation flows are
    retained. Chat mode keeps the original dialog sizes. */
 #desk[data-mode="quick"]:not([hidden]) ~ :is(
-  #quickPicker,#dailyBriefing,#taskQueue,#approvalPanel,#draftReview,
+  #quickPicker,#dailyBriefing,#taskQueue,#taskDetail,#approvalPanel,#draftReview,
   #cancelReview,#calendarResults,#outlookDialog,#zoomDialog,#bookingHandoffDialog,
   #taskEditor,#approvalEditor,#approvalMembersPanel
 )[open],

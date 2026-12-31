@@ -171,3 +171,14 @@ test('structured summaries for Gmail and Outlook use actual readable text, not r
   assert(!log.some(u=>/gemini|generativelanguage|n8n/i.test(u)));
  }finally{briefMode=false;}
 });
+test('My To-Do bookmarks reopen exact emails after the preview without persisting body or changing access scopes',async()=>{
+ user=ids[0];log=[];const [status,first]=await req('gmail','saved',plan);assert.equal(status,200);const saved=first.items[0].taskBookmark;assert.ok(saved);
+ const [ok,body]=await req('gmail','saved',{taskBookmark:saved});assert.equal(ok,200);assert.equal(body.body,full);assert.equal(body.mail.messageId,first.items[0].messageId);
+ user=ids[1];log=[];assert.notEqual((await req('gmail','saved',{taskBookmark:saved}))[0],200);assert(!log.some(x=>x.includes('gmail.googleapis.com')));
+ user=ids[0];const [s,ms]=await req('outlook-inbox','summary-page',{filter:'recent'});assert.equal(s,200);assert.ok(ms.items[0].taskBookmark);
+ const [os,out]=await req('outlook-inbox','summary-body',{taskBookmark:ms.items[0].taskBookmark});assert.equal(os,200);assert.equal(out.body,full);assert.equal(out.mail.messageId,ms.items[0].messageId);
+ user=ids[1];log=[];assert.notEqual((await req('outlook-inbox','summary-body',{taskBookmark:ms.items[0].taskBookmark}))[0],200);assert(!log.some(x=>x.includes('/me/messages/')));
+ user=ids[0];assert.notEqual((await req('gmail','saved',{taskBookmark:first.items[0].bodyProof}))[0],200);
+ const [sentResult,sent]=await req('gmail','saved',{...plan,filter:'sent'});assert.equal(sentResult,200);assert(!sent.items[0].taskBookmark);
+ assert(!methods.some(([url,method])=>/gmail.googleapis.com|graph.microsoft.com/.test(url)&&method!=='GET'));
+});

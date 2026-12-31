@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const root=path.join(__dirname,'..'),html=fs.readFileSync(path.join(root,'frontend/index.html'),'utf8');
-const source=file=>fs.readFileSync(path.join(root,'frontend/assets',file),'utf8');
+const source=file=>fs.readFileSync(path.join(root,'frontend','assets',file),'utf8');
 test('homepage examples are clearly illustrative and the email/calendar shortcuts use working routes',()=>{
  const c=vm.createContext({});
  for(const file of ['inbox.js','schedule.js'])vm.runInContext(source(file),c);
@@ -20,7 +20,7 @@ test('homepage examples are clearly illustrative and the email/calendar shortcut
 });
 
 test('redesigned sign-in retains real auth and Today links use live app handlers',()=>{
- for(const id of ["auth","recover","reset","email","pass","rememberDevice","todayOverview","todayWork","todayApprovals","todayTasks","filesOpen"]){
+ for(const id of ["auth","recover","reset","email","pass","rememberDevice","todayOverview","todayApprovals","todayTasks","filesOpen"]){
   assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
  }
  assert.match(html,/workspace-refresh\.css/);

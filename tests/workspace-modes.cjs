@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict"), fs=require("node:fs"), vm=require("node:vm"), path=require("node:path");
-const read=f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8");
+const read=f=>fs.readFileSync(path.join(__dirname,"..","frontend",f),"utf8");
 class Element {
  constructor(id){this.id=id;this.children=[];this.dataset={};this.hidden=false;this.open=false;this.scrollTop=0;this.handlers={};this.elements={};this.value="";}
  append(...els){for(const el of els){el.parent=this;this.children.push(el);}}
@@ -14,7 +14,7 @@ class Element {
 const map=new Map(), $=id=>{if(!map.has(id))map.set(id,new Element(id));return map.get(id)};
 let owner="user-a", posted=[];
 const storage=new Map(),ctx=vm.createContext({Date,document:{getElementById:$,createElement:t=>new Element(t)},FormData:class {constructor(){return posted;}}});
-vm.runInContext(read("frontend/assets/workspace-modes.js"),ctx);
+vm.runInContext(read("assets/workspace-modes.js"),ctx);
 const modes=vm.runInContext("workspaceModes",ctx);
 const now=new Date(2026,11,19,11);
 const event=modes.bookingPlan({provider:"office",day:"2026-12-20",title:"Team check-in",time:"540",duration:"30"},now);
@@ -69,7 +69,7 @@ assert.deepEqual(trace[2],["calendar","both","today"]);
 ui.clear();owner="user-b";ui.enter(owner);
 assert.equal($("desk").dataset.mode,"chat");
 assert.equal($("quickWorkspace").hidden,true);
-const html=read("frontend/index.html");
+const html=read("index.html");
 assert.doesNotMatch(html,/id="workspaceModeChooser"/);
 assert.match(html,/modes\.enter\(activeId,restored\?\.mode\)/);
 assert.match(html,/function clearSession\(\) \{\s*eaznTabNavigation\.clear\(sessionStorage\);\s*modes\.clear\(\);/);
@@ -77,10 +77,10 @@ assert.match(html,/else openDraft\("event","",plan\)/);
 assert.match(html,/cancelMeetings\.route\("Cancel "/);
 assert.match(html,/summary,\.\.\.inbox\.range\(filter\)/);
 assert.deepEqual($("quickTiles").children.map(b=>b["aria-label"]),["Book a call","Check calendars","Cancel a meeting","Check email","Summarize email","Send an email"]);
-assert.match(read("frontend/assets/workspace-modes.css"),/repeat\(3,minmax\(0,1fr\)\)/);
+assert.match(read("assets/workspace-modes.css"),/repeat\(3,minmax\(0,1fr\)\)/);
 const rail=html.match(/<nav class="qaRail"[\s\S]*?<\/nav>/)[0];
 assert.doesNotMatch(rail,/data-quick-open="(?:calendar|inbox)"/);
-assert.match(rail,/Action center[\s\S]*?Daily Briefing[\s\S]*?Work Queue[\s\S]*?Approvals[\s\S]*?Activity history/);
+assert.match(rail,/Action center[\s\S]*?Daily Briefing[\s\S]*?My To-Do[\s\S]*?Approvals[\s\S]*?Activity history/);
 assert.ok(modes.bookingPlan({provider:"office",day:"tomorrow",time:"690",duration:"30",title:"Call",conference:"meet"},now).error);
 assert.equal(modes.bookingPlan({provider:"zoom",day:"tomorrow",time:"690",duration:"60",title:"Call",conference:"zoom"},now).conference,"zoom");
 
@@ -110,5 +110,5 @@ assert.equal(trace.at(-1)[1].conference,"teams");
 assert.equal(trace.at(-1)[1].provider,"office");
 assert.equal($("quickPicker").open,false);
 assert.match(html,/id="quickZoomBooking"/);
-assert.match(read("frontend/assets/drafts.js"),/zoomMeetings.openBooking\(plan\)/);
+assert.match(read("assets/drafts.js"),/zoomMeetings.openBooking\(plan\)/);
 console.log("Mode choice, account-scoped preference, custom email drafting, booking and cancellation entry points verified");

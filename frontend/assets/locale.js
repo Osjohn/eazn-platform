@@ -141,7 +141,7 @@ const eaznLocale=(()=>{
     ["Tools","Outils","Herramientas"],
     ["Notifications","Notifications","Notificaciones"],
     ["Daily Briefing","Résumé du jour","Resumen del día"],
-    ["Work Queue","Liste de travail","Lista de trabajo"],
+    ["My To-Do","Mes tâches","Mis tareas"],
     ["Approvals","Approbations","Aprobaciones"],
     ["Activity history","Historique d’activité","Historial de actividad"],
     ["Book a call","Planifier un appel","Programar una llamada"],

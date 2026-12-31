@@ -9,7 +9,7 @@ const workspaceModes=(()=>{
     ["summary","file-text","Summarize email","Find out what needs your attention.","Email"],
     ["compose","send","Send an email","Choose a recipient and write your email.","Email"],
     ["brief","layout-dashboard","Daily Briefing","See meetings, unread email and approvals.","Workspace"],
-    ["queue","list-checks","Work Queue","Open your tasks or add one from a template.","Workspace"],
+    ["queue","list-checks","My To-Do","Open your tasks or add one from a template.","Workspace"],
     ["approvals","shield-check","Approvals","Review your purchase requests.","Workspace"]
   ];
   const slots=["540","600","690","840","930","990"].map((v,i)=>[v,["9:00 AM","10:00 AM","11:30 AM","2:00 PM","3:30 PM","4:30 PM"][i]]);
@@ -230,7 +230,8 @@ const workspaceModes=(()=>{
           for(const entry of data.items){
             if(reader){
               const meta=(sent?tr("To: ")+(entry.to||tr("Recipient unavailable")):(entry.from||""))+" · "+entry.provider+(entry.date?" · "+clockDate(Number(entry.date)):"")+(entry.unread?" · "+tr("Unread"):"");
-              list.append(item(entry.title,meta,button("Open email",()=>openEmail(entry,index))));
+              const row=item(entry.title,meta,button("Open email",()=>openEmail(entry,index)));
+              if(!sent)actions.saveMailTask?.(row,entry);list.append(row);
               continue;
             }
             const card=node("article",undefined,"qaSummaryEntry");
@@ -335,7 +336,7 @@ const workspaceModes=(()=>{
       if(id==="summary")return email("both","unread",true);
       if(id==="compose")return compose();
       if(id==="queue"){
-        frame("queue","WORK QUEUE","Open your tasks or add one from a template.","Review new task");
+        frame("queue","MY TO-DO","Open your tasks or add one from a template.","Review new task");
         const template=field("Task template","template",["Review meeting notes","Follow up on a quote","Check tomorrow’s calendar"]);
         results.append(button("Open work queue",()=>{picker.close();actions.queue();}));
         form.onsubmit=e=>{e.preventDefault();if(valid()&&picker.open){const title=template.value;picker.close();actions.queue(title);}};

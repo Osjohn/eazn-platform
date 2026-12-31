@@ -1,10 +1,10 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const html=fs.readFileSync(require.resolve('../frontend/index.html'),'utf8'),css=fs.readFileSync(require.resolve('../frontend/assets/quick-action-pages.css'),'utf8'),js=fs.readFileSync(require.resolve('../frontend/assets/workspace-modes.js'),'utf8');
 test('all nine Quick Actions tiles and handoff views use full page only in quick mode',()=>{
- assert.match(html,/quick-action-pages\.css\?v=133/);
+ assert.match(html,/quick-action-pages\.css\?v=153/);
  const selector=css.split('{')[0];
  assert.match(selector,/#desk\[data-mode="quick"\]:not\(\[hidden\]\)/);
- for(const id of ['quickPicker','dailyBriefing','taskQueue','approvalPanel','draftReview','cancelReview','calendarResults','outlookDialog','zoomDialog']){
+ for(const id of ['quickPicker','dailyBriefing','taskQueue','taskDetail','approvalPanel','draftReview','cancelReview','calendarResults','outlookDialog','zoomDialog']){
   assert.ok(selector.includes('#'+id),id);assert.match(html,new RegExp('<dialog id="'+id+'"'));
  }
  assert.match(css,/width:\s*100vw/);assert.match(css,/height:\s*100dvh/);

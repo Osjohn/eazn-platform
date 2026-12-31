@@ -1,6 +1,6 @@
 # EazN · Core AI, authentication and persistent memory
 
-**[Open EazN](https://eazn.com.ng/) · Hosted beta · [Release 150 source notes](docs/HOSTED-RELEASE-150.md)**
+**[Open EazN](https://eazn.com.ng/) · Hosted beta · [Release 153 source notes](docs/HOSTED-RELEASE-153.md)**
 
 The sign-in page is public. EazN workspace access is invite-only in the hosted beta; approved company admins may sponsor employee onboarding. Signup links return to the HTTPS sign-in page. Hosted chat now uses a Supabase Edge Function that calls Gemini directly, with database-backed context, retry and recovery. Neither exported n8n workflow is needed in the hosted app; both remain inactive historical templates.
 
@@ -56,7 +56,7 @@ The current hosted architecture uses the [Supabase chat worker](docs/HOSTED-RELE
 
 ## Review and testing
 
-Run `python tests/check.py` from the repository root. See the release 150 notes for the full offline regression command and sandbox prerequisites. See [verification](docs/VERIFICATION.md) for database and browser checks. Changes go through feature branches and owner review. Keep workflows inactive until separately approved. Use synthetic inputs because execution logs may contain model context.
+Run `python tests/check.py` from the repository root. See the release 153 notes for the full offline regression command and sandbox prerequisites. See [verification](docs/VERIFICATION.md) for database and browser checks. Changes go through feature branches and owner review. Keep workflows inactive until separately approved. Use synthetic inputs because execution logs may contain model context.
 
 [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Engineering decisions](docs/DECISIONS.md) · [Changelog](CHANGELOG.md) · [Agent policy](prompts/central-agent.md)
 

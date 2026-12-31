@@ -4,7 +4,7 @@
 const eaznTabNavigation=(()=>{
   const key="eazn-tab-navigation-v1";
   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  const screens=new Set(["quickPicker","dailyBriefing","taskQueue","approvalPanel","approvalMembersPanel","activityHistory","settings","dataInfo","noticeDialog","calendarResults","outlookDialog","zoomDialog","slackDmsDialog","taskEditor","approvalEditor","draftReview","cancelReview","discardReview","bookingHandoffDialog"]);
+  const screens=new Set(["quickPicker","dailyBriefing","taskQueue","taskDetail","teamWorkPanel","approvalPanel","approvalMembersPanel","activityHistory","settings","dataInfo","noticeDialog","calendarResults","outlookDialog","zoomDialog","slackDmsDialog","taskEditor","approvalEditor","draftReview","cancelReview","discardReview","bookingHandoffDialog"]);
   function read(storage,owner){
     try{
       const v=JSON.parse(storage.getItem(key)||"null");

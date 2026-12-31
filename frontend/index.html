@@ -21,7 +21,8 @@
   <link rel="stylesheet" href="./assets/notifications.css?v=50">
   <link rel="stylesheet" href="./assets/interface.css?v=3">
   <link rel="stylesheet" href="./assets/productivity.css?v=1">
-  <link rel="stylesheet" href="./assets/work-queue.css?v=6">
+  <link rel="stylesheet" href="./assets/work-queue.css?v=7">
+  <link rel="stylesheet" href="./assets/team-work.css?v=2">
   <link rel="stylesheet" href="./assets/approvals.css?v=148">
   <link rel="stylesheet" href="./assets/daily-briefing.css?v=2">
   <link rel="stylesheet" href="./assets/workspace-refresh.css?v=8">
@@ -31,9 +32,9 @@
   <link rel="stylesheet" href="./assets/locale.css?v=119">
   <link rel="stylesheet" href="./assets/calendar-preview-layout.css?v=132">
   <link rel="stylesheet" href="./assets/mail-reading-layout.css?v=132">
-  <link rel="stylesheet" href="./assets/quick-action-pages.css?v=133">
+  <link rel="stylesheet" href="./assets/quick-action-pages.css?v=153">
   <link rel="stylesheet" href="./assets/quick-email-reader.css?v=145">
-  <script src="./assets/locale.js?v=146"></script>
+  <script src="./assets/locale.js?v=153"></script>
   <script src="./assets/localized-commands.js?v=119"></script>
   <style>
     #threads .chatRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px}
@@ -136,9 +137,8 @@
       <div class="todayDecoration" aria-hidden="true"></div>
      </div>
      <nav class="todayCards" aria-label="Workspace shortcuts">
-      <button type="button" id="todayWork"><span class="todayGlyph"><i data-lucide="mail"></i></span><strong>Email actions</strong><small>Review replies and requests</small></button>
       <button type="button" id="todayApprovals"><span class="todayGlyph amber"><i data-lucide="clipboard-check"></i></span><strong>Approvals</strong><small>Open your decision queue</small></button>
-      <button type="button" id="todayTasks"><span class="todayGlyph lilac"><i data-lucide="list-checks"></i></span><strong>Your tasks</strong><small>See what’s due</small></button>
+      <button type="button" id="todayTasks"><span class="todayGlyph lilac"><i data-lucide="list-checks"></i></span><strong>My To-Do</strong><small>See what’s due</small></button>
      </nav>
     </div>
     <div class="compose">
@@ -147,7 +147,7 @@
        <button type="button" id="openWebLookup" class="memory" hidden aria-label="Check the web"><i data-lucide="search"></i>Check web</button></div>
       <button data-i18n-static id="queue" aria-label="Send message"><i data-lucide="arrow-up"></i></button></div></form>
      <small id="webSearchHint">Public questions about current information may use Tavily. Keep private details out of web queries.</small>
-     <button type="button" id="workQueueShortcut"><i data-lucide="list-checks"></i>Work Queue</button>
+     <button type="button" id="workQueueShortcut"><i data-lucide="list-checks"></i>My To-Do</button>
      <button type="button" id="briefingShortcut"><i data-lucide="calendar-days"></i>Daily Briefing</button>
      <details data-i18n-static class="shortcuts" aria-label="Suggested tasks"><summary>Suggested prompts</summary>
        <div class="shortcutHeading"><h2>Get started</h2><div class="modes" role="group" aria-label="Prompt categories">
@@ -164,7 +164,8 @@
     <nav class="workToolsNav" aria-label="Work shortcuts">
      <button type="button" id="briefingOpen"><i data-lucide="calendar-days"></i>Daily Briefing</button>
      <button type="button" id="approvalsOpen"><i data-lucide="clipboard-check"></i>Approvals</button>
-     <button type="button" id="workQueueOpen"><i data-lucide="list-checks"></i>Work Queue</button>
+     <button type="button" id="workQueueOpen"><i data-lucide="list-checks"></i>My To-Do</button>
+     <button type="button" id="teamWorkOpen"><i data-lucide="users"></i>Assigned Task</button>
     </nav>
     <section class="workToolsNotices" aria-labelledby="workToolsNoticesTitle">
      <h3 id="workToolsNoticesTitle">Notifications</h3>
@@ -186,7 +187,8 @@
       <span class="quickKicker" data-i18n-static>WORKSPACE</span>
       <button type="button" class="qaNav qaCurrent" aria-current="page" data-quick-open="home" data-i18n-static>Action center</button>
       <button type="button" class="qaNav" data-quick-open="brief" data-i18n-static>Daily Briefing</button>
-      <button type="button" class="qaNav" data-quick-open="queue" data-i18n-static>Work Queue</button>
+      <button type="button" class="qaNav" data-quick-open="queue" data-i18n-static>My To-Do</button>
+      <button type="button" id="quickTeamWorkOpen" class="qaNav">Assigned Task</button>
       <button type="button" class="qaNav" data-quick-open="approvals" data-i18n-static>Approvals</button>
       <button type="button" id="quickActivityHistoryOpen" class="qaNav" data-i18n-static>Activity history</button>
       <button type="button" id="quickProfile" class="qaProfile"><span class="qaAvatar avatar" id="quickAvatar" aria-hidden="true">E</span><span><strong data-i18n-static>Your workspace</strong><small data-i18n-static>Settings</small></span></button>
@@ -237,11 +239,11 @@
     <div class="briefCards"><section id="briefApprovals"></section><section id="briefGmail"></section><section id="briefGoogle"></section><section id="briefOutlook"></section></div>
   </dialog>
   <dialog id="taskQueue" aria-labelledby="taskQueueTitle">
-    <div class="row taskQueueHeader"><div><span class="taskKicker">EAZN WORKSPACE</span><h2 data-i18n-static id="taskQueueTitle">Work Queue</h2></div><button id="taskQueueClose" type="button" aria-label="Close Work Queue" class="qaPageBack"><span class="qaCloseIcon">×</span><span class="qaBackLabel" data-i18n-static>Back to Action Center</span></button></div>
-    <p>Your private tasks and suggested email actions. Nothing is added to your tasks or sent automatically.</p>
+    <div class="row taskQueueHeader"><div><span class="taskKicker">EAZN WORKSPACE</span><h2 data-i18n-static id="taskQueueTitle">My To-Do</h2></div><button id="taskQueueClose" type="button" aria-label="Close My To-Do" class="qaPageBack"><span class="qaCloseIcon">×</span><span class="qaBackLabel" data-i18n-static>Back to Action Center</span></button></div>
+    <p>Your private list of tasks and emails saved for later. Nothing is added or sent automatically.</p>
     <div class="taskQueueActions">
-      <div role="group" aria-label="Work Queue views"><button id="tasksOpenTab" type="button" aria-pressed="true">Open</button> <button id="tasksDoneTab" type="button" aria-pressed="false">Done</button> <button id="tasksFilesTab" type="button" aria-pressed="false">Files</button></div>
-      <div><button id="taskRefresh" type="button">Refresh</button> <button id="taskAdd" type="button">New task</button></div>
+      <div role="group" aria-label="My To-Do views"><button id="tasksOpenTab" type="button" aria-pressed="true">Open</button> <button id="tasksDoneTab" type="button" aria-pressed="false">Done</button> <button id="tasksFilesTab" type="button" aria-pressed="false">Files</button></div>
+      <div><button id="teamWorkFromQueue" type="button">Assigned Task</button> <button id="taskRefresh" type="button">Refresh</button> <button id="taskAdd" type="button">New task</button></div>
     </div>
     <div class="taskWorkspace" id="taskWorkspace">
       <section aria-labelledby="queueTaskHeading"><h3 id="queueTaskHeading">Your tasks</h3>
@@ -249,22 +251,31 @@
         <ul id="taskItems" aria-label="Tasks"></ul>
         <button id="taskMore" type="button" hidden>Load more tasks</button>
       </section>
-      <section id="queueMail" aria-labelledby="queueMailHeading" hidden>
-        <h3 id="queueMailHeading">Email actions</h3>
-        <p class="queueMailNote">Checks up to 20 recent Gmail messages when this view opens or you refresh. Tracked follow-ups are in Daily Briefing. Suggestions may miss replies sent outside EazN. Dismissals last for this session.</p>
-        <p id="queueMailStatus" role="status"></p>
-        <button id="queueMailConnect" type="button" hidden>Review Gmail connection</button>
-        <div class="queueOutlookControls">
-          <button id="queueOutlookToggle" type="button" aria-pressed="false">Show Outlook actions</button>
-          <p id="queueOutlookStatus" role="status"></p>
-          <button id="queueOutlookConnect" type="button" hidden>Review Outlook connection</button>
-        </div>
-        <div id="queueMailList"></div>
-      </section>
+
+    </div>
+  </dialog>
+  <dialog id="taskDetail" aria-labelledby="taskDetailTitle">
+    <div class="row taskQueueHeader"><div><span class="taskKicker">MY TO-DO · TASK DETAILS</span><h2 id="taskDetailTitle">Task details</h2></div><button type="button" id="taskDetailClose">Back to My To-Do</button></div>
+    <p id="taskDetailStatus" role="status"></p><div id="taskDetailContent"></div>
+  </dialog>
+  <dialog id="teamWorkPanel" aria-labelledby="teamWorkTitle">
+    <header class="teamHead"><div><span class="taskKicker">EAZN · DELEGATED ASSISTANCE</span><h2 id="teamWorkTitle">Assigned Task</h2><p>Delegate selected work, not account access. Private email and calendars remain private.</p></div><button type="button" id="teamWorkClose" class="qaPageBack" aria-label="Back from Team Work Queue">Back</button></header>
+    <div class="teamContent">
+      <div class="teamControls"><label>Organization workspace<select id="teamWorkspace" aria-label="Select organization workspace"></select></label><button id="teamRefresh" type="button">Refresh</button><button id="teamCreate" type="button" hidden>Assign a task</button></div>
+      <p id="teamWorkStatus" role="status" aria-live="polite"></p>
+      <form id="teamWorkForm" hidden>
+        <h3>Delegate a task</h3><p>Only share information needed for this task. Do not include account credentials or private inbox content. The assignee can submit work for your review, but cannot send or book using your account.</p>
+        <div class="teamFormGrid"><label>Assign to<select id="teamAssignee" required></select></label><label>Due date<input id="teamDue" type="date" min="2000-01-01" max="2100-12-31" required></label></div>
+        <label>Task title<input id="teamTitle" maxlength="160" required placeholder="Follow up on a supplier quotation"></label>
+        <label>Instructions<textarea id="teamInstructions" rows="5" maxlength="3000" required placeholder="Explain the work and expected result."></textarea></label>
+        <div class="teamButtons"><button type="submit">Assign task</button><button type="button" id="teamCreateCancel">Cancel</button></div>
+      </form>
+      <div id="teamWorkList" aria-label="Assigned and delegated tasks"></div>
+      <nav class="teamButtons" aria-label="Task pages"><button id="teamPrev" type="button" disabled>Previous</button><span id="teamPage">Page 1</span><button id="teamNext" type="button" disabled>Next</button></nav>
     </div>
   </dialog>
   <dialog id="taskEditor" aria-labelledby="taskEditorTitle">
-    <span class="taskKicker">WORK QUEUE</span><h2 id="taskEditorTitle">Review new task</h2>
+    <span class="taskKicker">MY TO-DO</span><h2 id="taskEditorTitle">Review new task</h2>
     <p>Only the information below is saved. This task is private to you.</p>
     <form id="taskForm" autocomplete="off">
       <label>Task title<input id="taskName" maxlength="160" required autofocus placeholder="Send the revised quote"></label>
@@ -721,8 +732,8 @@
   <script src="./assets/notifications.js?v=134"></script>
   <script src="./assets/reply-times.js?v=2"></script>
   <script src="./assets/booking-handoff.js?v=136"></script>
-  <script src="./assets/queue-mail.js?v=3"></script>
-  <script src="./assets/work-queue.js?v=5"></script>
+  <script src="./assets/work-queue.js?v=6"></script>
+  <script src="./assets/team-work.js?v=3"></script>
   <script src="./assets/approvals.js?v=148"></script>
   <script src="./assets/approval-history.js?v=1"></script>
   <script src="./assets/activity-history.js?v=144"></script>
@@ -733,8 +744,8 @@
   <script src="./assets/approval-members.js?v=147"></script>
   <script src="./assets/daily-briefing.js?v=109"></script>
   <script src="./assets/drafts.js?v=143"></script>
-  <script src="./assets/tab-navigation.js?v=134"></script>
-  <script src="./assets/workspace-modes.js?v=145"></script>
+  <script src="./assets/tab-navigation.js?v=153"></script>
+  <script src="./assets/workspace-modes.js?v=153"></script>
   <script src="./assets/settings-pages.js?v=146"></script>
   <div id="status" role="status"></div>
   <script src="./assets/ui.min.js"></script>
@@ -799,7 +810,7 @@
       if($("draftReview").open)$("draftReview").close();
       mailActions.reset();
       for (const provider of ["google","gmail","outlook"]) resultsWorkspace.status(provider,"unknown");
-      briefingView.clear();taskQueue.clear();approvalsView.clear();approvalMemberSettings.clear();messageNotifications.stop();slackDms.clear();bookingHandoff.clear();calendarSave.clear();actionLinks.clear();zoomMeetings.clear();outlookView.clear();calendarResults.close();endGmail();resetConnections();
+      briefingView.clear();taskQueue.clear();teamWorkView.clear();teamWorkView.resetLabels();approvalsView.clear();approvalMemberSettings.clear();messageNotifications.stop();slackDms.clear();bookingHandoff.clear();calendarSave.clear();actionLinks.clear();zoomMeetings.clear();outlookView.clear();calendarResults.close();endGmail();resetConnections();
       seq++;
       publicWebTurns.length=0;savedWebTurns=[];
       active=null;
@@ -1468,6 +1479,7 @@
       const restored=eaznTabNavigation.read(sessionStorage,activeId);
       if(restored?.thread)thread=restored.thread;
       modes.enter(activeId,restored?.mode);
+      void teamWorkView.refreshLabels();
       personalize("");watchReplies(activeId);messageNotifications.start();slackDms.checkAvailability();
       try{await Promise.all([refresh(),loadMemory()])}catch(e){tell(e.message)}
       if(active===client&&restored)await restoreTabPage(restored);
@@ -2208,32 +2220,46 @@
       }
     }
     const approvalsView=purchaseApprovals.mount({db,getOwner:()=>activeId});
-    const approvalMemberSettings=approvalMembers.mount({getOwner:()=>activeId,afterChange:()=>approvalsView.clear(),onBack:()=>{if(activeId&&!$("approvalPanel").open)approvalsView.show();},readAudit:readOnboardingAudit,
+    const approvalMemberSettings=approvalMembers.mount({getOwner:()=>activeId,afterChange:()=>{approvalsView.clear();void teamWorkView.refreshLabels();},onBack:()=>{if(activeId&&!$("approvalPanel").open)approvalsView.show();},readAudit:readOnboardingAudit,
       request:data=>api("/functions/v1/approval-members","POST",data)});
     $("approvalMembersOpen").onclick=()=>approvalMemberSettings.open($("approvalOrg").value);
     $("approvalsOpen").onclick=()=>{closeMobile();approvalsView.show();};
     const taskQueue=workQueue.mount({
-      db,getOwner:()=>activeId,notify:tell,mail:{
-        getGrant:()=>tabMail?.owner===activeId&&tabMail.until>Date.now()?tabMail.pass:null,
-        request:actionLinks.request,intent:mailAssistance.queueIntent,
-        openGmail:()=>openNotificationGmail(false),
-        openOutlook:()=>document.querySelector('[data-notice="outlook-inbox"]')?.click()
-      },openChat:async(id)=>{
+      db,getOwner:()=>activeId,notify:tell,loadMail:taskMailData,
+      mailActions:(row,mail)=>renderEmailActions(row,mail,null,true,false),openChat:async(id)=>{
         if(!searchText.has(id)){tell("This chat isn’t in your recent history.");return;}
         if($("message").value.trim()){tell("Finish or clear your current chat draft before switching chats.");return;}
         modes.showChat();closeMobile();thread=id;try{await refresh()}catch{tell("Couldn’t open the source chat.");}
       }
     });
+    const teamWorkView=teamWork.mount({getOwner:()=>activeId,request:(action,details)=>db("rpc/eazn_team_work","POST",{p_action:action,p_data:details})});
+    $("teamWorkOpen").onclick=()=>{closeMobile();teamWorkView.show();};
+    $("quickTeamWorkOpen").onclick=()=>teamWorkView.show();
+    $("teamWorkFromQueue").onclick=()=>{$("taskQueue").close();teamWorkView.show();};
     $("workQueueOpen").onclick=()=>{closeMobile();taskQueue.show();};
     $("workQueueShortcut").onclick=()=>taskQueue.show();
-    $("todayWork").onclick=()=>taskQueue.show("open");
     $("todayTasks").onclick=()=>taskQueue.show("open");
     $("filesOpen").onclick=()=>{closeMobile();taskQueue.show("files");};
     $("todayApprovals").onclick=()=>approvalsView.show("assigned");
     function addMailTask(item,message){
-      const b=document.createElement("button");b.type="button";b.className="mailTask";b.textContent="Create task";
-      b.onclick=()=>taskQueue.openEditor({kind:"gmail",ref:message.id,title:message.title?"Follow up: "+message.title:"Follow up on email"});
+      if(message.sent)return;
+      const b=document.createElement("button");b.type="button";b.className="mailTask";b.textContent="Add to My To-Do";
+      const kind=message.provider==="Outlook"?"outlook":"gmail";
+      b.onclick=()=>{
+        if(!message.taskBookmark||!message.messageId){tell("Open this email through Check email to save its full message reference.");return;}
+        taskQueue.openEditor({kind,ref:message.messageId,proof:message.taskBookmark,title:message.title?"Reply: "+message.title:"Reply to email"});
+      };
       item.append(b);
+    }
+    async function taskMailData(task){
+      const owner=activeId;
+      if(!owner||!task.mail_bookmark||!["gmail","outlook"].includes(task.source_type))throw Error("Message unavailable.");
+      const tab=tabMail?.owner===owner&&tabMail.until>Date.now()?tabMail.pass:null;
+      const data=task.source_type==="gmail"
+        ?await actionLinks.request("gmail",tab?"reuse":"saved",{...(tab?{pass:tab}:{}),options:{taskBookmark:task.mail_bookmark}})
+        :await actionLinks.request("outlook-inbox","summary-body",{options:{taskBookmark:task.mail_bookmark}});
+      if(owner!==activeId||data.reconnect||data.connectRequired||data.mail?.messageId!==task.source_ref||typeof data.body!=="string")throw Error("Message unavailable.");
+      return data;
     }
     async function readPendingApprovals(owner){
         const pending="?select=item,amount,currency,updated_at&status=eq.pending&order=updated_at.asc,id.asc&limit=7";
@@ -2329,6 +2355,30 @@
       }catch{}
       return "https://outlook.live.com/mail/0/inbox/";
     }
+    function renderEmailActions(row,mail,picker,reader=false,allowSave=true){
+          if(mail.provider==="Gmail"){
+            if(/^[A-Za-z0-9_-]{1,128}$/.test(mail.id||""))
+              resultsWorkspace.action(row,"Open in Gmail","https://mail.google.com/mail/#all/"+mail.id);
+            if(!mail.sent){
+              mailAssistance.decorate(row,mail,{reader});
+              if(reader&&allowSave)addMailTask(row,mail);
+            }
+          }else{
+            resultsWorkspace.action(row,"Open email in Outlook",safeOutlookEmail(mail.link));
+            if(reader&&!mail.sent){
+              const plan=mailAssistance.outlookDraft(mail);
+              if(plan){
+                const b=document.createElement("button");b.type="button";b.textContent="Draft email to sender";
+                b.onclick=()=>openDraft("email",plan.body,plan);row.append(b);
+                const note=document.createElement("p");note.textContent="Starts a new Outlook email to the sender. Review before sending.";row.append(note);
+              }
+              const b=document.createElement("button");b.type="button";b.textContent="Plan a meeting";
+              b.onclick=()=>openDraft("event","",{provider:"office",title:"",conference:"teams",hint:"Choose a date and time. Nothing is booked automatically."});row.append(b);
+              if(allowSave)addMailTask(row,mail);
+              const hint=document.createElement("p");hint.textContent="Automatic booking-reply detection is available for Gmail threads.";row.append(hint);
+            }
+          }
+        }
     const modes=workspaceModes.mount({
       getOwner:()=>activeId,
       storage:{getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)},
@@ -2353,31 +2403,8 @@
         },
         listMail:quickMailData,loadMailBody:mailBodyData,
         mailLink:resultsWorkspace.action,
-        messageActions:(row,mail,picker,reader=false)=>{
-          if(mail.provider==="Gmail"){
-            if(/^[A-Za-z0-9_-]{1,128}$/.test(mail.id||""))
-              resultsWorkspace.action(row,"Open in Gmail","https://mail.google.com/mail/#all/"+mail.id);
-            if(!mail.sent){
-              mailAssistance.decorate(row,mail,{reader});
-              if(reader)addMailTask(row,mail);
-            }
-          }else{
-            resultsWorkspace.action(row,"Open email in Outlook",safeOutlookEmail(mail.link));
-            if(reader&&!mail.sent){
-              const plan=mailAssistance.outlookDraft(mail);
-              if(plan){
-                const b=document.createElement("button");b.type="button";b.textContent="Draft email to sender";
-                b.onclick=()=>openDraft("email",plan.body,plan);row.append(b);
-                const note=document.createElement("p");note.textContent="Starts a new Outlook email to the sender. Review before sending.";row.append(note);
-              }
-              const b=document.createElement("button");b.type="button";b.textContent="Plan a meeting";
-              b.onclick=()=>openDraft("event","",{provider:"office",title:"",conference:"teams",hint:"Choose a date and time. Nothing is booked automatically."});row.append(b);
-              const task=document.createElement("button");task.type="button";task.textContent="Create task";
-              task.onclick=()=>taskQueue.openEditor({title:mail.title?"Follow up: "+mail.title:"Follow up on email"});row.append(task);
-              const hint=document.createElement("p");hint.textContent="Automatic booking-reply detection is available for Gmail threads.";row.append(hint);
-            }
-          }
-        },
+        messageActions:renderEmailActions,
+        saveMailTask:addMailTask,
         book:plan=>{closeMobile();if(plan.provider==="zoom")zoomMeetings.openBooking(plan);else openDraft("event","",plan);},
         calendar:(provider,range)=>{
           const scope=provider==="google"?"Google Calendar ":provider==="office"?"Outlook ":"";
@@ -2428,6 +2455,7 @@
         mailCommand:readService==="gmail"&&mailPlan?{filter:mailPlan.filter,sender:mailPlan.sender,count:mailPlan.count,summary:mailPlan.summary,...(mailPlan.summary?{paged:true}:{})}:null,
         notice:messageNotifications.currentService(),calendar:calendarResults.currentQuery(),outlook:outlookView.currentQuery()
       };
+      if(screen==="taskDetail")v.taskId=taskQueue.detailId();
       if(screen==="taskEditor")v.newTask=$("taskEditorTitle").textContent==="Review new task";
       if(screen==="approvalEditor")v.newApproval=$("approvalEditorTitle").textContent==="New purchase request";
       if(screen==="draftReview"){
@@ -2452,6 +2480,8 @@
           case "quickPicker": await modes.restorePage(v.quick);break;
           case "dailyBriefing": briefingView.open();break;
           case "taskQueue": taskQueue.show(v.taskTab);break;
+          case "taskDetail": taskQueue.show(v.taskTab);await taskQueue.openDetail(v.taskId);break;
+          case "teamWorkPanel": await teamWorkView.show();break;
           case "taskEditor": taskQueue.show(v.taskTab);if(v.newTask)taskQueue.openEditor();tell(notice);break;
           case "approvalPanel": await approvalsView.show(v.approvalTab,false,v.org,v.approvalQueueStatus);break;
           case "approvalMembersPanel": await approvalsView.show(v.approvalTab,false,v.org);await approvalMemberSettings.open(v.adminOrg,v.orgSettingsPage);break;

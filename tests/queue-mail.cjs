@@ -1,6 +1,6 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
 const root=path.join(__dirname,".."),context=vm.createContext({TextDecoder,atob,URL});
-for(const f of ["mail-assistance.js","queue-mail.js"])vm.runInContext(fs.readFileSync(path.join(root,"frontend/assets",f),"utf8"),context);
+for(const f of ["mail-assistance.js","queue-mail.js"])vm.runInContext(fs.readFileSync(path.join(root,"frontend","assets",f),"utf8"),context);
 const [m,q]=vm.runInContext("[mailAssistance,queueMail]",context);
 const mail=(id,body,extra={})=>({id,messageId:id+"-msg",title:"Quote "+id,from:"Ada <ada@example.org>",bodyContext:body,date:3,...extra});
 const data=[mail("act","Hi John. Please upload the signed invoice by Friday."),mail("reply","What is your current price?"),mail("fyi","Sharing this for your records."),mail("reply","Older email: Please send the order.",{date:1,messageId:"old"}),mail("sent","Can you send the quote?",{replyState:"sent"}),mail("old","Thanks.\nOn Tuesday, Ada wrote:\n> Please upload the invoice."),mail("bot","Can you reply?",{from:"no-reply@example.org"})];
@@ -15,10 +15,10 @@ const briefingSource=fs.readFileSync(path.join(root,"frontend/assets/daily-brief
 assert.match(briefingSource,/Gmail follow-ups/);
 assert.match(briefingSource,/briefing-reuse/);
 const html=fs.readFileSync(path.join(root,"frontend/index.html"),"utf8");
-assert.match(html,/id="queueMail"/);
+assert.doesNotMatch(html,/id="queueMail"/);
 assert.match(html,/taskWorkspace/);
 const ui=fs.readFileSync(path.join(root,"frontend/assets/work-queue.js"),"utf8");
-assert.match(ui,/email\?\.hide\(true\)/);
+assert.doesNotMatch(ui,/queueMail\.mount/);
 console.log("Email queue: tested sorting, latest message only, genuine request vs FYI, no invented deadlines, and dismissal.");
 for(const body of [
  "Your account was updated. What's next? We'll contact you shortly.",
